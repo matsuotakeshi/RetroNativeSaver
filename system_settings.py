@@ -82,6 +82,10 @@ def fields_for(data):
 def update_system(data, changes):
     result = deepcopy(data)
     for path, value in changes.items():
+        if path == ('startup_start_games',) and data.get('id') == 'neocd':
+            from neocd_start import validate_games
+            result[path[0]] = validate_games(value)
+            continue
         if len(path) == 2 and path[0] == 'core_options':
             name = path[1]
             if not isinstance(name, str) or not name.strip() or any(c in name for c in ('\0', '\n', '\r')):
@@ -150,15 +154,19 @@ class SystemDraft:
         self.values = {f.path: display_value(f, data.get(f.path[0], default_value(f, data, common))) for f in self.fields}
         self.inherited = {f.path: f.path[0] not in data for f in self.fields if f.inherit}
         self.options = deepcopy(data.get('core_options', {}))
+        self.start_games = deepcopy(data.get('startup_start_games', []))
         self.accept_saved()
 
     def accept_saved(self):
         self.initial = deepcopy(self.values)
         self.initial_inherited = dict(self.inherited)
         self.initial_options = deepcopy(self.options)
+        self.initial_start_games = deepcopy(self.start_games)
 
     def changes(self):
         changes = {}
+        if self.document.data['id'] == 'neocd' and self.start_games != self.initial_start_games:
+            changes[('startup_start_games',)] = deepcopy(self.start_games)
         for field in self.fields:
             path = field.path
             if field.inherit and self.inherited[path]:

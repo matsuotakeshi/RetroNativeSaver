@@ -6,7 +6,7 @@ python initialize_config.py
 if errorlevel 1 exit /b 1
 
 echo ========================================
-echo Retro Native Saver v0.22.3 build
+echo Retro Native Saver v0.23 build
 echo ========================================
 
 if exist build rmdir /s /q build
@@ -38,6 +38,17 @@ if errorlevel 1 exit /b 1
 copy /y "THIRD_PARTY_NOTICES.md" "dist\RetroNativeSaver\THIRD_PARTY_NOTICES.md" >nul
 if errorlevel 1 exit /b 1
 xcopy /e /i /y "third_party" "dist\RetroNativeSaver\third_party" >nul
+if errorlevel 1 exit /b 1
+
+echo.
+echo Copy manuals...
+copy /y "MANUAL.html" "dist\RetroNativeSaver\MANUAL.html" >nul
+if errorlevel 1 exit /b 1
+copy /y "MANUAL.ja.html" "dist\RetroNativeSaver\MANUAL.ja.html" >nul
+if errorlevel 1 exit /b 1
+copy /y "README.md" "dist\RetroNativeSaver\README.md" >nul
+if errorlevel 1 exit /b 1
+copy /y "README.ja.md" "dist\RetroNativeSaver\README.ja.md" >nul
 if errorlevel 1 exit /b 1
 
 echo.

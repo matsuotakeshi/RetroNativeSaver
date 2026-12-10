@@ -2952,7 +2952,7 @@ class LibretroCore:
                 from favorite_input import input_summary
                 print(f"[favorite-input] {self._startup_input_label} {input_summary(self._startup_input.config)} pressed", flush=True)
             else:
-                print(f"[startup-input] {self._startup_input_label} START {self._startup_input.count}/2", flush=True)
+                print(f"[startup-input] {self._startup_input_label} START {self._startup_input.count}/{getattr(self._startup_input, 'total', 2)}", flush=True)
 
         if self.hw_context and self.frame_rebind_context:
             from wgl_safety import checked
@@ -3007,7 +3007,7 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
                           systems, catalogs, cfg, temp_root,
                           failed_roms, max_attempts=5, worker_mode=False,
                           cycle_number=0, cycle_group_usage=None, favorite_retries=None, favorite_inputs=None,
-                          cycle_picks=None):
+                          cycle_picks=None, *, single_core_process=False):
     """
     Start one slot. If a selected ROM/core fails to load, mark that ROM as failed
     for this run and retry with another candidate. The whole saver continues.
@@ -3068,7 +3068,12 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
             )
 
             startup.point("core_preparation", slot=slot_index + 1, system=sid, rom=str(rom), cycle=cycle_number, attempt=attempt)
-            startup.measure("core_copy", shutil.copy2, source_core, slot_core)
+            # Each independent tile owns a fresh process, so the core's writable
+            # state stays isolated even when the DLL image is shared.
+            if single_core_process:
+                slot_core = source_core
+            else:
+                startup.measure("core_copy", shutil.copy2, source_core, slot_core)
             actual_rom = startup.measure("rom_prepare", prepare_rom, system, rom, slot_dir)
 
             from startup_preparation import prepare_environment
@@ -3084,7 +3089,7 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
             startup.measure("core_initialize", core.initialize)
             av = startup.measure("core_load", core.load_game, actual_rom)
             from startup_preparation import apply_loaded_core_settings
-            apply_loaded_core_settings(core, system, sid)
+            apply_loaded_core_settings(core, system, sid, rom=rom, app_dir=APP_DIR)
 
             write_runtime_trace(
                 "START_RETURN",

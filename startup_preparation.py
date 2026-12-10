@@ -204,7 +204,7 @@ def create_configured_core(core_factory, slot_core, system_dir, save_dir, assets
     return core
 
 
-def apply_loaded_core_settings(core, system, sid):
+def apply_loaded_core_settings(core, system, sid, rom=None, app_dir=None):
     if '_favorite_startup_input' in system:
         from favorite_input import FavoritePress
         core._startup_input = FavoritePress(system['_favorite_startup_input'])
@@ -213,6 +213,12 @@ def apply_loaded_core_settings(core, system, sid):
         from startup_input import StartTwice
         core._startup_input = StartTwice()
         core._startup_input_label = sid
+    if sid == 'neocd' and '_favorite_startup_input' not in system:
+        from neocd_start import configured_delay, GameStart
+        delay = configured_delay(system, rom, app_dir or Path.cwd())
+        if delay is not None:
+            core._startup_input = GameStart(delay, boot_start=system.get('startup_start_twice', True))
+            core._startup_input_label = sid
     if sid in {"dreamcast", "ps2"} and system.get("saver_memory_cards", True):
         from memory_cards import attach_controller
         attach_controller(core.dll, 4 if sid == "dreamcast" else 2)

@@ -147,7 +147,8 @@ def run_slot(api, spec_path):
     with tempfile.TemporaryDirectory(prefix='rns_tile_', dir=spec['content_dir'],
                                      ignore_cleanup_errors=True) as folder:
         core, av, _, _ = api.start_slot_with_retry(index, system, rom, [system],
-            {system['id']: [rom]}, cfg, Path(folder), set(), max_attempts=1, worker_mode=True)
+            {system['id']: [rom]}, cfg, Path(folder), set(), max_attempts=1, worker_mode=True,
+            single_core_process=True)
         duration = spec['duration']
         fade = max(0, float(cfg.get('fade_duration_ms', 800)) / 1000) if cfg.get('fade_enabled', True) else 0
         pacer = FramePacer(av.timing.fps, cfg.get('independent_max_fps', 30), time.monotonic())

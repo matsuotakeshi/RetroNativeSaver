@@ -51,7 +51,8 @@ class LanguageTests(unittest.TestCase):
 
     def test_all_dialog_messages_and_field_labels_have_translations(self):
         modules = ('settings_dialog', 'settings_store', 'system_settings', 'system_settings_editor',
-                   'favorites', 'favorite_input', 'favorite_input_editor', 'favorite_titles', 'rom_list_editor', 'native_saver')
+                   'favorites', 'favorite_input', 'favorite_input_editor', 'favorite_titles', 'rom_list_editor', 'native_saver',
+                   'neocd_start', 'neocd_start_editor')
         for name in modules:
             tree = ast.parse(Path(__file__).with_name(name + '.py').read_text(encoding='utf-8'))
             for node in ast.walk(tree):

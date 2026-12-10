@@ -19,6 +19,7 @@
   "render_backend": "software",
   "isolated_save_dir": true,
   "startup_start_twice": true,
+  "startup_start_games": [],
   "resource_group": "heavy_cd",
   "resource_weight": 1,
   "core_options": {}

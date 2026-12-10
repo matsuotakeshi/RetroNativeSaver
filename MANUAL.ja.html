@@ -1,0 +1,127 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RetroNativeSaver — 導入・設定・登録マニュアル</title><style>
+:root{color-scheme:light;--ink:#172535;--muted:#4f5e6d;--line:#ced8e1;--accent:#126051}
+*{box-sizing:border-box}body{margin:0;background:#eef2f5;color:var(--ink);font:16px/1.8 system-ui,"Yu Gothic",Meiryo,sans-serif}
+main{max-width:980px;margin:30px auto;background:white;padding:clamp(20px,5vw,54px);border-radius:12px}header{border-bottom:3px solid var(--accent);padding-bottom:24px}h1{font-size:clamp(25px,4vw,36px);line-height:1.5}h2{font-size:24px;line-height:1.5}h3{font-size:19px}a{color:var(--accent);text-underline-offset:3px}p,li,td{overflow-wrap:anywhere}li{margin-bottom:10px}section{padding:26px 0;border-top:1px solid var(--line);scroll-margin-top:12px}nav ol{columns:2;column-gap:40px}nav li{break-inside:avoid}table{width:100%;border-collapse:collapse;margin:20px 0;font-size:14px}th,td{border:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}th{background:#edf6f3}code{font:0.92em Consolas,monospace;background:#eef2f5;padding:2px 4px;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#172535;color:#f5faf9;padding:18px;font:14px/1.8 Consolas,monospace;border-radius:6px}aside{background:#f3f7df;border-left:4px solid #9aa84f;padding:16px 20px;margin:20px 0}details{border:1px solid var(--line);padding:16px;margin:20px 0}summary{cursor:pointer;font-weight:700}.meta,footer{color:var(--muted);font-size:14px}footer{border-top:1px solid var(--line);padding-top:22px}@media(max-width:600px){main{margin:0;border-radius:0}nav ol{columns:1}table{font-size:12px}th,td{padding:7px}h2{font-size:21px}}@media print{body{background:white;font-size:11pt}main{margin:0;padding:0;max-width:none}nav{display:none}section{break-inside:auto}h2,h3{break-after:avoid}tr,aside{break-inside:avoid}pre{background:#f3f3f3;color:black}a{color:inherit}details>summary{display:none}details>*{display:block}}
+</style></head><body><main><header><p><a href="MANUAL.html" lang="en">English</a></p><p class="meta">RetroNativeSaver v0.22.6 · 2026-11-04</p><h1>導入・設定・登録マニュアル</h1></header><nav aria-label="目次"><h2>目次</h2><ol><li><a href="#route">初回導入か、既存環境の更新かを選ぶ</a></li><li><a href="#prepare">必要なファイルを用意する</a></li><li><a href="#folders">作業場所と実行場所を分ける</a></li><li><a href="#build">初回用の実行フォルダーを作る</a></li><li><a href="#settings">設定画面で使用機種とパスを指定する</a></li><li><a href="#catalog">ROM一覧を作成する</a></li><li><a href="#test">登録前に実際の表示と終了を確認する</a></li><li><a href="#register">Windowsへ登録して自動起動を確認する</a></li><li><a href="#update">既存環境をv0.22.6へ更新する</a></li><li><a href="#controls">起動中の操作とお気に入り</a></li><li><a href="#trouble">うまく進まない場合</a></li><li><a href="#blacklist">付録：MSXのブラックリスト登録と取り消し</a></li></ol></nav><section id="route"><h2>1. 初回導入か、既存環境の更新かを選ぶ</h2>
+<p>このマニュアルは<strong>RetroNativeSaver v0.22.6</strong>を対象に、準備、機種設定、ROM一覧作成、動作確認、Windowsへの登録の順に説明します。インターネット接続なしでも本文を読めます。外部リンクを開く場合だけ接続が必要です。</p>
+<table><thead><tr><th>現在の状態</th><th>進む手順</th></tr></thead><tbody>
+<tr><td>まだ使ったことがない</td><td>2〜8章。公開ソースから実行フォルダーを作成します。</td></tr>
+<tr><td>すでに正常に動く環境がある</td><td><a href="#update">9章「既存環境の更新」</a>。初期化や再ビルドは不要です。</td></tr>
+<tr><td>設定済みのEXE・SCR・_internal・config.json・systemsがそろっている</td><td>3章の配置先を確認してから、5〜8章へ進みます。</td></tr>
+<tr><td>MSXのブラックリスト登録を知りたい</td><td><a href="#blacklist">12章</a>へ進みます。</td></tr></tbody></table>
+<aside><strong>配布ZIPの違い：</strong><code>RetroNativeSaver-v0.22.6-update-windows-x64.zip</code>は更新用です。初回設定の<code>config.json</code>・<code>systems/</code>や、<code>test_saver.bat</code>・<code>install_saver.bat</code>は入っていません。名前に<code>source</code>があるZIPがソース一式です。更新用ZIPだけを空のフォルダーへ展開しても、初回設定済みにはなりません。</aside>
+</section><section id="prepare"><h2>2. 必要なファイルを用意する</h2>
+<ol><li>Windows x64のPCを用意します。本体・Python・コアDLLのビット数をそろえてください。初回のソースビルドでは<strong>Python 3.14の64-bit版</strong>を使うと、開発時に確認した系列に合わせられます。</li>
+<li><a href="https://www.python.org/downloads/windows/">Python公式のWindows向け配布ページ</a>から通常の64-bit版を用意します。コマンドプロンプトを開き、<code>python --version</code>で3.14系が表示されることを確認します。コマンドが見つからない場合はPythonのインストール・PATHを確認してから先へ進みます。</li>
+<li>使う機種の<strong>Windows x64用libretroコア（.dll）</strong>を用意します。RetroArchのコアダウンローダーを利用できます。配置場所はRetroArchの「設定 → ディレクトリ → コア」で確認してください。<a href="https://docs.libretro.com/guides/download-cores/">コアの導入方法（Libretro公式）</a>。</li>
+<li>ご自身で用意したゲームファイルと、コアが要求するBIOS・補助データを配置します。必要なBIOS名やフォルダー構成は機種・コアで異なります。<a href="https://docs.libretro.com/guides/change-directories/">RetroArchのディレクトリ設定</a>も確認してください。ROM・BIOS・コアDLLは本体の更新ZIPに含まれません。</li>
+<li>RetroArchへゲームを引き継ぎたい場合は<code>retroarch.exe</code>も用意します。各タイルの再生には本体がコアDLLを直接使い、RetroArchのウィンドウを並べるわけではありません。</li></ol>
+<p>最初は、手元で起動を確認できている1機種・数本のROMから始めると、パスやコアの取り違えを確認しやすくなります。X1の2ドライブ用コアは別途<a href="https://github.com/matsuotakeshi/RetroNativeSaver/blob/v0.22.6/cores/X1_BUILD.md">専用ビルド</a>が必要です。</p>
+</section><section id="folders"><h2>3. 作業場所と実行場所を分ける</h2>
+<p>次は配置例です。ドライブやフォルダー名は実際の環境に合わせて変更できます。</p>
+<pre>ソース作業用  %USERPROFILE%\Documents\RetroNativeSaver-source
+実行用        %LOCALAPPDATA%\RetroNativeSaver
+コア例        C:\RetroArch-win64\cores\picodrive_libretro.dll
+BIOS例        C:\RetroArch-win64\system
+ゲーム例      C:\ROMs\megadrive</pre>
+<ol><li>エクスプローラーのアドレス欄へ<code>%LOCALAPPDATA%</code>と入力し、開いた場所に<code>RetroNativeSaver</code>フォルダーを作ります。</li>
+<li>実行フォルダーには、現在のWindowsユーザーでファイルを作成・更新できる場所を選びます。ログがオフでも設定、お気に入り、<code>state/</code>などを保存します。<code>Program Files</code>や<code>C:\Windows\System32</code>へ実行ファイルだけを置く構成は避けてください。</li>
+<li>登録後はこの実行フォルダーを移動しない運用にします。後で移動する場合は、移動先からWindowsへの登録をやり直します。</li></ol>
+<aside><code>build.bat</code>はソース作業フォルダー内の<code>build/</code>と<code>dist/</code>を作り直します。運用中の設定・save・stateを、そのビルド出力の中だけに置いたまま再ビルドしないでください。</aside>
+</section><section id="build"><h2>4. 初回用の実行フォルダーを作る</h2>
+<ol><li><a href="https://github.com/matsuotakeshi/RetroNativeSaver/releases/tag/v0.22.6">v0.22.6 Release</a>から<code>RetroNativeSaver-v0.22.6-source.zip</code>を取得し、ZIPを<strong>すべて展開</strong>します。ZIPを開いた状態のままバッチを実行しないでください。</li>
+<li><code>build.bat</code>・<code>initialize_config.py</code>・<code>requirements.txt</code>が見えるソースフォルダーを開きます。エクスプローラーのアドレス欄に<code>cmd</code>と入力すると、その場所でコマンドプロンプトを開けます。</li>
+<li>次のコマンドを1行ずつ実行します。依存パッケージの導入にはインターネット接続が必要です。</li></ol>
+<pre>python --version
+python -c "import struct; print(struct.calcsize('P') * 8)"
+python -m pip install -r requirements.txt
+python initialize_config.py
+build.bat</pre>
+<p>2行目で<code>64</code>と表示されることを確認してください。初期化は<code>config.json</code>、空のお気に入り、機種設定、ホワイトリストを不足分だけ作り、既存ファイルを上書きしません。ビルド完了後はソース側の<code>dist\RetroNativeSaver</code>を開きます。</p>
+<ol start="4"><li>出力フォルダーに<code>RetroNativeSaver.exe</code>、<code>RetroNativeSaver.scr</code>、<code>_internal/</code>、<code>config.json</code>、<code>systems/</code>、<code>configure_saver.bat</code>、<code>update_rom_catalog.bat</code>、<code>test_saver.bat</code>、<code>install_saver.bat</code>があることを確認します。</li>
+<li><code>dist\RetroNativeSaver</code>の<strong>中身を全部</strong>、3章の実行フォルダーへコピーします。以後は実行フォルダー側のバッチを使います。</li></ol>
+<p>このガイドは配布ファイルとビルド処理に基づく手順です。新規Windows環境へのPython導入から登録までを今回一括で実機試験した、という意味ではありません。</p>
+</section><section id="settings"><h2>5. 設定画面で使用機種とパスを指定する</h2>
+<ol><li>実行フォルダーの<code>configure_saver.bat</code>を開きます。<strong>全般 → Language / 言語</strong>で日本語を選んだ場合は、適用して一度閉じ、開き直すと切り替わります。</li>
+<li><strong>機種別</strong>タブを開き、上部の選択欄から使う機種を選びます。まず1機種を設定し、未準備の機種は「この機種を使用する」をオフにしてください。</li>
+<li>使う機種の「基本」で次の項目を指定します。参照ボタンで選ぶ場合は引用符を入力する必要はありません。</li></ol>
+<table><thead><tr><th>項目</th><th>指定するもの</th><th>Mega Driveの例</th></tr></thead><tbody>
+<tr><td>この機種を使用する</td><td>準備できた機種をオン</td><td>オン</td></tr>
+<tr><td>libretroコア（DLL）</td><td>フォルダーではなく.dllファイル</td><td><code>C:\RetroArch-win64\cores\picodrive_libretro.dll</code></td></tr>
+<tr><td>ROMフォルダー</td><td>対象機種のゲームがあるフォルダー</td><td><code>C:\ROMs\megadrive</code></td></tr>
+<tr><td>BIOSフォルダー</td><td>コアが要求するBIOS・補助データの置き場</td><td><code>C:\RetroArch-win64\system</code></td></tr>
+<tr><td>セーブフォルダー</td><td>書き込み可能な保存先。共通設定の継承も可</td><td>共通／既定を使用</td></tr></tbody></table>
+<ol start="4"><li>「ROM・起動」の拡張子が手元のファイルと合うことを確認します。ゲームを下位フォルダーに置いた場合は「サブフォルダーも検索する」を必要に応じてオンにします。アーカイブの扱い・複数ディスクの起動方式・コアオプションは、まず機種ごとの設定例を使ってください。</li>
+<li>「全般」のRetroArchのEXEは、Enterでゲームを引き継ぐ場合に指定します。空欄は自動検出です。</li>
+<li>初回確認では「全般 → 縦タイル数」を<code>1</code>にし、「グループ表示 → グループ表示を抽選に含める」をオフにすると、機種や負荷を確認しやすくなります。これは試験用の設定例で、必須ではありません。</li>
+<li><strong>適用</strong>で保存します。機種を選び直すだけでは保存しません。<strong>OK</strong>は保存して終了、<strong>キャンセル</strong>は未保存の変更だけを破棄します。</li></ol>
+<p>設定項目全体の説明は<a href="https://retronativesaver.site/settings.ja.html">スクリーンショット付き設定ガイド</a>にあります。設定は従来どおりJSONへ保存されます。</p>
+</section><section id="catalog"><h2>6. ROM一覧を作成する</h2>
+<ol><li>設定を保存した後、設定画面の<strong>ROM一覧を更新</strong>を押すか、実行フォルダーの<code>update_rom_catalog.bat</code>を実行します。</li>
+<li>完了まで待ちます。バッチでは<code>COMPLETE: state\rom_catalog.json</code>が目印です。失敗時は<code>UPDATE FAILED</code>と表示され、既存の一覧は保持されます。</li>
+<li>設定画面で実行した場合も、完了してから閉じます。一覧作成中にエミュレーターは起動しません。</li></ol>
+<p>ROMの追加・移動、ROMフォルダー、拡張子、再帰検索や除外条件を変更したときは、保存後に一覧を更新します。MSXのDisk 1／A選択は既存一覧の読み込み時にも適用されるため、v0.22.6へ更新したという理由だけでの再作成は不要です。</p>
+</section><section id="test"><h2>7. 登録前に実際の表示と終了を確認する</h2>
+<ol><li>実行フォルダーの<code>test_saver.bat</code>を開きます。更新用ZIPのみを使った環境でバッチがない場合は、そのフォルダーでコマンドプロンプトを開き、<code>RetroNativeSaver.scr /s</code>を実行できます。</li>
+<li>黒い背景だけでなく、<strong>ゲーム映像が出ること</strong>を確認します。起動時間は機種・ROM・ストレージで異なります。</li>
+<li>マウスを動かしてデスクトップへ戻れることを確認します。タッチや終了用キーでも終了します。矢印・Insert・Delete・Enter・PageUp/PageDownは設定によって専用操作になるため、終了確認にはマウスが分かりやすい方法です。</li>
+<li>複数モニターを使う場合は各画面を確認します。次に使う機種を少しずつ増やし、希望の段数や通常／グループ比率へ調整します。</li></ol>
+<p>Windows設定画面の小さなプレビュー枠と、全画面の実行は別です。最初は上記の全画面テストでゲーム映像と終了を確認してください。</p>
+</section><section id="register"><h2>8. Windowsへ登録して自動起動を確認する</h2>
+<ol><li>実行フォルダーの<code>install_saver.bat</code>を、スクリーンセーバーを使うWindowsユーザーで実行します。登録先は現在のユーザーの設定（HKCU）です。別の管理者アカウントとして実行する必要はありません。</li>
+<li><code>Retro Native Saver registered:</code>の下に、実際の実行フォルダー内の<code>RetroNativeSaver.scr</code>が表示されることを確認します。バッチが表示する案内だけで終わらせず、次のWindows画面でも確認してください。</li>
+<li>Windowsの<strong>設定 → 個人用設定 → ロック画面 → スクリーン セーバー</strong>を開きます。画面の名称や配置はWindowsの版で多少異なります。開いたままだった場合は閉じて開き直します。</li>
+<li>選択欄が<strong>RetroNativeSaver</strong>であることを確認します。「設定」で本体の設定画面が開くこと、「プレビュー」でゲームが表示されることを確認します。</li>
+<li>待ち時間を指定します。最初は1〜2分など確認しやすい値にし、確認後に希望の値へ戻せます。「再開時にログオン画面に戻る」は、ご自身のWindowsの利用方針に合わせて選び、<strong>適用 → OK</strong>で保存します。</li>
+<li>キーボードやマウスに触れずに待ち、自動起動と解除を確認します。画面の自動消灯・スリープが先に働く設定では、セーバーが見えないことがあります。それぞれの待ち時間も確認してください。</li></ol>
+<p><a href="https://support.microsoft.com/en-us/windows/experience/configure-a-screen-saver-in-windows">Windowsでのスクリーンセーバー設定（Microsoft公式）</a>。</p>
+<details><summary>install_saver.batがない場合の登録</summary><p>既存の実行フォルダーに必要なファイルがそろっている場合は、そこで<strong>コマンドプロンプト</strong>を開いて次を実行できます。PowerShell用の書式ではありません。最初のコマンドが成功したことを確認して次へ進み、その後は上記のWindows画面で選択先を確認します。</p>
+<pre>reg add "HKCU\Control Panel\Desktop" /v SCRNSAVE.EXE /t REG_SZ /d "%CD%\RetroNativeSaver.scr" /f
+reg add "HKCU\Control Panel\Desktop" /v ScreenSaveActive /t REG_SZ /d "1" /f</pre>
+<p>待ち時間や再開時の認証設定は、この2行では変更しません。</p></details>
+<p><strong>RandomSaverを使う場合：</strong>Windows側で選ぶのはRandomSaverのままとし、RandomSaver側の対象に実行フォルダーの<code>RetroNativeSaver.scr</code>を追加します。<code>install_saver.bat</code>はWindowsの選択をRetroNativeSaverへ切り替えるため、RandomSaver経由で使うときの必須手順ではありません。RandomSaverの画面名・追加方法は使用版に従ってください。</p>
+</section><section id="update"><h2>9. 既存環境をv0.22.6へ更新する</h2>
+<ol><li>スクリーンセーバーと設定・お気に入り・ROMリストの管理画面を閉じます。更新作業中に自動起動しないよう、必要ならWindowsの選択を一時的に「なし」にします。</li>
+<li>実行フォルダーをバックアップします。特に<code>config.json</code>、<code>systems/</code>、<code>favorites.json</code>、<code>state/</code>、セーブやステート、使用コアを残します。保存先を外部フォルダーに指定している場合は、その保存先も対象です。</li>
+<li>v0.22.6のWindows x64更新ZIPを別の作業フォルダーへ展開します。</li>
+<li><strong>RetroNativeSaver.exe、RetroNativeSaver.scr、_internalフォルダーを同じ配布版で一緒に差し替えます。</strong>ZIPの<code>RetroNativeSaver</code>フォルダーの中身を、既存の実行フォルダーへ対応させてください。同梱の補助バッチ・説明書・ライセンス文書も更新します。実行フォルダーの中へさらに<code>RetroNativeSaver</code>を作る二重配置にしないでください。</li>
+<li>既存の設定・ROM・BIOS・save・state・お気に入りは維持します。ソースZIPの初期設定例を上から丸ごとコピーする必要はありません。</li>
+<li><a href="#test">7章の表示・終了テスト</a>を行います。実行フォルダーが同じなら通常は再登録不要です。場所を変更した場合は8章で登録し直してください。一時的に「なし」にした場合は選択を戻します。</li></ol>
+<p>通常4段表示の候補数を増やしたい場合は、「機種別 → 表示・負荷」でGB・GBC・Game Gear・Master System・Mega Drive・NES・SNES・PC Engine・SG-1000の「通常表示の同時起動数」を必要に応じて各<code>6</code>へ変更します。v0.22.6の設定例はこの値ですが、既存の機種別JSONへは自動で書き込みません。負荷上限や候補ROM数により空き枠が残る場合があります。</p>
+</section><section id="controls"><h2>10. 起動中の操作とお気に入り</h2>
+<p>「全般」で非同期表示と「矢印・Insert・Delete・Enter操作を使う」を有効にした場合の操作です。PageUp/PageDownには別の有効設定があります。</p>
+<table><thead><tr><th>キー</th><th>動作</th></tr></thead><tbody>
+<tr><td>左・右</td><td>対象タイルを選ぶ。操作が途切れると選択枠が消えます。</td></tr>
+<tr><td>Insert</td><td>選択したゲームをお気に入りへ追加。</td></tr>
+<tr><td>Delete</td><td>通常枠はブラックリスト登録、お気に入り枠はお気に入りから削除。その枠を入れ替えます。</td></tr>
+<tr><td>上／下</td><td>上はモード・グループも再抽選して全枠を入れ替え。下はお気に入り枠だけ入れ替え。</td></tr>
+<tr><td>Enter</td><td>セーバーを終了して選んだゲームをRetroArchで起動。認証が必要なデスクトップでは引き継ぎを中止します。</td></tr>
+<tr><td>PageUp／PageDown</td><td>全画面の縦段数を増減しJSONへ保存。マウスホイールは終了操作です。</td></tr></tbody></table>
+<p>お気に入りの確認・削除・起動後の連続入力は<code>configure_favorites.bat</code>、または設定画面の「お気に入り・キー入力…」から編集します。お気に入り枠はブラックリストを無視するため、除外したいROMが登録されていたら、お気に入りの登録も確認してください。</p>
+</section><section id="trouble"><h2>11. うまく進まない場合</h2>
+<table><thead><tr><th>症状</th><th>確認するところ</th></tr></thead><tbody>
+<tr><td>config.jsonがない／設定が開けない</td><td>更新用ZIPだけで初回導入していないか。初回は4章で設定を作成します。既存環境なら元の設定を復元します。</td></tr>
+<tr><td>黒背景のままでゲームが出ない</td><td>有効な機種、DLLの場所とビット数、ROM・BIOSの場所、ROM一覧の作成結果。まず1機種で確認します。</td></tr>
+<tr><td>ゲームを増やしたのに抽選されない</td><td>保存後にROM一覧を更新したか。拡張子、下位フォルダー検索、除外条件、ブラックリストも確認します。</td></tr>
+<tr><td>一部のタイルが空く／多数表示が重い</td><td>候補ROM数、機種別の同時起動数、resource上限、起動失敗を確認。段数や有効機種を減らして比較します。FBNeoの64枠は負荷が高くなる場合があります。</td></tr>
+<tr><td>スクリーンセーバー一覧に出ない</td><td>実行場所が固定されているか、登録先SCRが存在するか。登録後にWindowsの設定画面を開き直します。</td></tr>
+<tr><td>プレビューでは動くが自動起動しない</td><td>待ち時間、スリープ・消灯時間、Windowsでの選択と適用、RandomSaverを使う場合はその対象設定。</td></tr>
+<tr><td>設定保存に失敗する</td><td>実行ユーザーの書き込み権限と空き容量、別画面や外部エディターで同時編集していないか。開き直して最新の値で編集します。</td></tr></tbody></table>
+<p>調査するときは「全般 → ログを出力する」をオンにして保存し、セーバーを起動し直します。初期値はオフです。問題が起きた<strong>日時、機種、ROMファイル名、通常／グループ表示、症状</strong>を控え、実行フォルダーの<code>logs/</code>にできた当日分のログを確認します。</p>
+<p>利用を止める場合はWindowsのスクリーンセーバー設定で「なし」か別のセーバーを選び、適用します。保存データを消す必要はありません。</p>
+</section><section id="blacklist"><h2>12. 付録：MSXのブラックリスト登録と取り消し</h2>
+<p>これは表示から除外する操作で、ROMファイル自体の削除・修復ではありません。MSXのDisk 1／A選択は自動ですが、番号のない別版の起動可否はタイトルごとに確認します。<code>[a]</code>付きだけを一律に除外しないでください。</p>
+<ol><li>機種名だけでなく、対象の<strong>ROMファイル名・ディスク番号・[a]等の別版表記</strong>を確認します。「BASIC画面で止まる」「タイトルまで進む」など、確認できた状態も控えます。</li>
+<li>セーバー表示中に左・右キーで対象の<strong>通常枠</strong>を選び、Deleteを押します。マウスを動かすとセーバーが終了するので、選択はキーで行います。</li>
+<li>登録成功の表示と、その枠のゲームが入れ替わることを確認します。保存に失敗した場合は成功扱いにしないでください。お気に入り枠でDeleteを押した場合は、お気に入りからの削除になり、ブラックリスト登録ではありません。</li>
+<li>セーバーを終了し、<code>configure_rom_lists.bat</code>または設定画面の「ブラック／ホワイトリスト…」を開きます。検索欄へタイトルの一部を入力し、機種・ROMファイル・状態・直近の理由を確認します。手動登録では理由に「手動登録」が表示されます。</li>
+<li>次回起動で通常枠の除外に反映されます。お気に入りに同じROMが残っている場合は、そちらも別途見直します。ROM一覧の再作成は、このブラックリスト登録だけなら不要です。</li></ol>
+<aside><strong>管理画面からブラックリストを新規登録するボタンはありません。</strong>この画面はブラックリストの確認とホワイトリストへの追加用です。除外する操作はセーバーの通常枠でDeleteを使います。</aside>
+<h3>誤って除外したROMを再表示させる</h3>
+<ol><li>上記の管理画面で対象の行を選びます。Ctrl／Shiftで複数選択できます。</li><li>「選択したROMをホワイトリストへ登録」を押し、登録完了と「登録済み（許可）」を確認します。</li><li>次回起動から許可が反映されます。ブラックリストの履歴は残ります。実行中に異常が発生したROMは、その起動回だけ除外される場合があります。</li></ol>
+<p>通常枠で再びDeleteを押すと、対象ROMのホワイトリスト登録も取り除いて手動除外します。設定でホワイトリストが無効な場合は、管理画面に注意が表示され、有効になるまで許可は適用されません。</p>
+<table><thead><tr><th>調査したタイトル</th><th>起動を確認したディスク</th><th>BASICで止まったディスク</th></tr></thead><tbody>
+<tr><td>Mission A</td><td><code>[a]</code>付き</td><td><code>[a]</code>なし</td></tr>
+<tr><td>Mask II</td><td><code>[a]</code>なし</td><td><code>[a]</code>付き</td></tr></tbody></table>
+<p>上表は2026年11月2日に手元のディスクをコピーし、同じMSX2／blueMSX条件で比較した結果です。すべての同名ファイルに一般化できません。起動側にはAUTOEXEC.BASがあり、停止側にはなかったという調査結果であり、ROMの修正やユーザーのブラックリスト編集は行っていません。</p>
+</section><footer><p>本体の公開ソースと配布物に基づく手順。GPL-3.0-only。外部ソフトのUI・必要データは各公式文書も確認してください。</p><p><a href="https://github.com/matsuotakeshi/RetroNativeSaver/releases/tag/v0.22.6">v0.22.6 Release</a> · <a href="https://chat.retronativesaver.site/chat.cgi">サポートチャット</a></p></footer></main></body></html>

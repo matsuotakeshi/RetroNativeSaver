@@ -106,6 +106,10 @@ class SystemSettingsEditor:
             page.columnconfigure(1, weight=1)
             ttk.Label(page, text=notes[section], wraplength=660, foreground='#555555').grid(row=0, column=0, columnspan=2, sticky='w', pady=(0, 10))
             rows[section] = 1
+        if draft.document.data['id'] == 'neocd':
+            ttk.Button(self.pages['ROM・起動'], text=_tr('ゲーム別Start入力…'),
+                       command=self.edit_start_games).grid(row=rows['ROM・起動'], column=0, columnspan=2, sticky='w', pady=(0, 10))
+            rows['ROM・起動'] += 1
         for field in draft.fields:
             page, row = self.pages[field.section], rows[field.section]
             rows[field.section] += 1
@@ -149,6 +153,24 @@ class SystemSettingsEditor:
                 ttk.Checkbutton(holder, text=_tr('共通／既定を使用'), variable=inherit, command=state).grid(row=1, column=0, columnspan=2, sticky='w', pady=(3, 0))
                 state()
         self.render_options()
+
+    def edit_start_games(self):
+        from tkinter import messagebox
+        from neocd_start_editor import GameStartEditor
+        from neocd_start import validate_games
+        if self.current is None or self.current.document.data['id'] != 'neocd':
+            return
+        self.capture()
+        draft = self.current
+        try:
+            entries = validate_games(draft.start_games)
+        except ValueError as exc:
+            messagebox.showerror(_tr('自動入力の設定を確認してください'), str(exc), parent=self.frame)
+            return
+        system = dict(draft.document.data, rom_dir=draft.values[('rom_dir',)])
+        dialog = GameStartEditor(self.frame, entries, system, self.app_dir,
+                                 lambda value: setattr(draft, 'start_games', value))
+        self.frame.wait_window(dialog)
 
     def render_options(self):
         self.options.delete(*self.options.get_children())

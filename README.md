@@ -2,9 +2,13 @@
 
 # RetroNativeSaver
 
-A Windows screensaver that displays multiple games in a tiled layout. Each tile runs a libretro core in its own child process. Grouped mode supports **up to 64 simultaneous game displays across multiple monitors**. Current version: **v0.22.6**.
+A Windows screensaver that displays multiple games in a tiled layout. Each tile runs a libretro core in its own child process. Grouped mode supports **up to 64 simultaneous game displays across multiple monitors**. Current version: **v0.23**.
+
+In v0.23, independent tile processes load the configured libretro DLL directly for every system. ROM selection uses the existing catalogs and settings.
 
 The project is licensed under **GNU GPL v3 (GPL-3.0-only)**. Third-party code, including X1/libretro components, retains its [own licenses](THIRD_PARTY_NOTICES.md).
+
+**Detailed setup:** [Installation, settings and Windows registration manual](MANUAL.html) · [日本語](MANUAL.ja.html)
 
 ## Features
 
@@ -184,6 +188,28 @@ The default selection ratio is 50% normal mode / 50% grouped mode. Adjust the ra
 Systems listed in `single_system_mode.disabled_systems` are excluded from grouped mode. The sample uses `["fbneo"]` to disable FBNeo in grouped mode; set it to `[]` to enable it again. This does not affect system settings for normal mode. The display update limit is the lower of `single_system_mode.max_fps` and the shared `independent_max_fps` setting. The default is 25 fps.
 
 The PC Engine / CD-ROM² group also supports PC-FX. For an existing explicit group list, add `"pcfx"` to the same group, or run `enable_pcfx_group.bat` from the installation folder after updating to v0.21.23 or later. The batch backs up `config.json` and preserves other setting values. PC-FX uses its existing core/BIOS and `heavy_cd` weight of 1; no automatic startup button input is added. Dense mode uses its configured resource limit, while normal-mode limits remain unchanged. Performance of a dense group containing PC-FX still needs checking on your hardware.
+
+## Per-game Start input for Neo Geo CD
+
+In v0.22.7, open **Settings → Systems → Neo Geo CD → ROM / Startup → Per-game Start input…** to send one extra Start press to selected games. The list is empty by default.
+
+1. Enter “Seconds from startup” and use “Add ROMs…” to select CHD/CUE files (multiple selection supported).
+2. Select entries and use “Change delay for selected games” to update their timing, or “Remove” to exclude them. Adding the same ROM again neither duplicates it nor replaces its delay.
+3. Click OK in the list, then Apply / OK in the parent settings window. Changes apply on the next screensaver launch; a ROM catalog refresh is not required.
+
+The delay is measured **from the first emulation frame**, not from automatically detected game readiness. Choose a non-negative number, including decimals, that suits the game's loading time and fits within its display duration.
+
+The existing two CD boot Start presses (after five seconds, then one second later) remain enabled by default. The extra press waits until both have finished and a release frame has been exposed. With the boot-input checkbox off, listed games still receive their one extra press at the requested time. Each tile has an independent timer on each game launch; no Windows input or input to other tiles is generated.
+
+A game with a custom Favorites input sequence uses that sequence instead, without this extra press. Include any required Start press in the Favorites sequence. Favorites without a custom sequence use this list normally.
+
+Entries are stored in `startup_start_games` in the existing `systems/neocd.json`. Files within the ROM folder use paths relative to it; files elsewhere use absolute paths. A different file with the same name in another folder does not match. Saving retains the existing backup and concurrent-edit protection.
+
+```json
+"startup_start_games": [
+  {"rom": "Example Game.chd", "delay_seconds": 15}
+]
+```
 
 ## Development and tests
 

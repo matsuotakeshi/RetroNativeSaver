@@ -121,6 +121,7 @@ class RuntimePolicyTests(unittest.TestCase):
             self.assertLessEqual(core.run_frame.call_count, 62)
             self.assertGreaterEqual(win.present.call_count, 25)
             self.assertLessEqual(win.present.call_count, 28)
+            self.assertIs(api.start_slot_with_retry.call_args.kwargs['single_core_process'], True)
             api.hard_exit_process.assert_called_once_with(75)
 
 

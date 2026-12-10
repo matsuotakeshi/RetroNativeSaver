@@ -34,7 +34,8 @@ class StartupCompatibilityTests(unittest.TestCase):
         cls.before = functions(root / 'tests_fixtures/legacy_startup_v068.py')
         cls.after = functions(root / 'native_saver.py')
 
-    def run_case(self, code, changes=None, cfg=None, fail=None, recycle=False, worker=False, retry=False):
+    def run_case(self, code, changes=None, cfg=None, fail=None, recycle=False, worker=False, retry=False,
+                 **startup_kwargs):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             events = []
@@ -112,7 +113,8 @@ class StartupCompatibilityTests(unittest.TestCase):
                     result = ns['start_slot_with_retry'](2, system, bad, [system], {system['id']:[bad,good]},
                         cfg, root, failed, max_attempts=2 if retry else 1, worker_mode=worker,
                         cycle_number=7, cycle_group_usage=usage,
-                        favorite_retries=[(system,bad),(system,good)] if retry else None)
+                        favorite_retries=[(system,bad),(system,good)] if retry else None,
+                        **startup_kwargs)
                     core, av, selected, selected_rom = result
                     startup = getattr(core, '_startup_input', None)
                     value = ('ok', av, selected, selected_rom,
@@ -139,6 +141,21 @@ class StartupCompatibilityTests(unittest.TestCase):
         actual = self.run_case(self.after, **kwargs)
         self.assertEqual(actual, expected)
         return actual
+
+    def test_independent_tiles_load_original_dll_for_every_system(self):
+        self.compare(changes={'id': 'fbneo'}, worker=True)
+        self.compare(changes={'id': 'test'}, worker=True)
+        for sid in ('fbneo', 'mame', 'test'):
+            with self.subTest(system=sid):
+                value, events, _, files, failed, _, _ = self.run_case(
+                    self.after, changes={'id': sid}, worker=True, single_core_process=True)
+                self.assertEqual(value[0], 'ok')
+                self.assertEqual(value[3], 'bad.chd')
+                self.assertFalse(failed)
+                core_args, _ = next(args for name, args in events if name == 'core')
+                self.assertEqual(str(core_args[0]).replace('\\', '/'), '<root>/core.dll')
+                self.assertNotIn('copy', [name for name, _ in events])
+                self.assertFalse(any(name == 'slot_2_1_core.dll' for name, _ in files))
 
     def test_save_precedence_defaults_and_invalid_settings(self):
         for changes in ({}, {'isolated_save_dir':True}, {'save_dir':'per-system'},

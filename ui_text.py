@@ -315,5 +315,15 @@ ENGLISH = {
     "表示・負荷": "Display / Load",
     "ROM・起動": "ROM / Startup",
     "基本": "Basic",
-    "詳細": "Advanced"
+    "詳細": "Advanced",
+    'ゲーム別Start入力…': 'Per-game Start input…',
+    'Neo Geo CD — ゲーム別Start入力': 'Neo Geo CD — Per-game Start input',
+    'ゲーム別Start入力はJSON配列にしてください。': 'Per-game Start input must be a JSON array.',
+    'ゲーム別Start入力にはROMファイルと秒数を指定してください。': 'Specify a ROM file and delay for each per-game Start input.',
+    'ROMファイルのパスを確認してください。': 'Check the ROM file path.',
+    '同じROMファイルが重複しています。': 'The same ROM file is listed more than once.',
+    '登録したゲームだけにStartを1回追加します。秒数はエミュレーション開始から数えます。\nCD起動用の2回のStartが有効なら、その完了・解放を待ちます。\nお気に入りに個別の自動入力があるゲームは、お気に入り側の設定を優先します。': 'Send one extra Start press only to listed games, timed from the first emulation frame.\nIf the two CD boot presses are enabled, wait for them to finish and release first.\nA game with a custom Favorites input sequence uses that sequence instead.',
+    '選択したゲームの秒数を変更': 'Change delay for selected games',
+    'ここでのOKは設定画面へ反映するだけです。親画面の「適用／OK」で保存し、次回起動から反映します。': 'OK here updates the settings draft. Save with Apply / OK in the parent window; changes take effect on the next launch.',
+    'Startを追加するROMを選択（複数選択可）': 'Select ROMs for an extra Start press (multiple selection allowed)'
 }
