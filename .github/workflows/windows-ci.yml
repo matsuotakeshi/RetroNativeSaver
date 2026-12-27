@@ -1,0 +1,115 @@
+name: Windows CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    name: Ruff baseline (advisory)
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - name: Install pinned development tooling
+        shell: pwsh
+        run: |
+          python -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m ruff --version
+          exit $LASTEXITCODE
+      - name: Record lint and formatting baseline (no fixes)
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          $env:PYTHONIOENCODING = 'utf-8'
+          $reports = Join-Path $env:RUNNER_TEMP 'ruff-reports'
+          New-Item -ItemType Directory -Force $reports | Out-Null
+          python -m ruff check . --show-files | Set-Content -Encoding utf8 (Join-Path $reports 'files.txt')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = @(Get-Content (Join-Path $reports 'files.txt')).Count
+          Write-Host "Lint target files: $files"
+          python -m ruff check . --statistics
+          $lintStatus = $LASTEXITCODE
+          if ($lintStatus -notin 0, 1) { exit $lintStatus }
+          python -m ruff check . --output-format json | Set-Content -Encoding utf8 (Join-Path $reports 'lint.json')
+          $jsonStatus = $LASTEXITCODE
+          if ($jsonStatus -notin 0, 1) { exit $jsonStatus }
+          $findings = @(Get-Content -Raw (Join-Path $reports 'lint.json') | ConvertFrom-Json)
+          Write-Host "Lint findings: $($findings.Count)"
+          python -m ruff format --check . | Tee-Object -FilePath (Join-Path $reports 'format.txt')
+          $formatStatus = $LASTEXITCODE
+          if ($formatStatus -notin 0, 1) { exit $formatStatus }
+          if ($lintStatus -eq 1 -or $formatStatus -eq 1) {
+            Write-Host "::warning::Existing Ruff findings are advisory during staged adoption."
+          }
+          exit 0
+      - name: Upload quality baseline
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruff-baseline
+          path: ${{ runner.temp }}/ruff-reports
+          if-no-files-found: error
+          retention-days: 30
+  regression:
+    name: Windows regression and package
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - name: Prepare Windows regression
+        id: prepare
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          python --version
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip freeze
+          python initialize_config.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Existing unittest suite
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $tempRoot = Join-Path $env:RUNNER_TEMP 'rn-regression'
+          New-Item -ItemType Directory -Force $tempRoot | Out-Null
+          $env:TEMP = $tempRoot
+          $env:TMP = $tempRoot
+          $env:PYTHONUTF8 = '1'
+          $env:PYTHONIOENCODING = 'utf-8'
+          python -c "import tempfile, pathlib; p = pathlib.Path(tempfile.gettempdir()); print('temp:', p, 'resolved:', p.resolve()); print('UTF-8 regression environment')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -u -m unittest discover -v
+          exit $LASTEXITCODE
+      - name: Existing Windows package build
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          cmd.exe /d /c "call build.bat < NUL"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = 'dist/RetroNativeSaver'
+          $required = @('RetroNativeSaver.exe', 'RetroNativeSaver.scr', 'config.json', '_internal', 'systems')
+          foreach ($file in $required) {
+            if (-not (Test-Path (Join-Path $root $file))) { throw "Missing package entry: $file" }
+          }
+          Get-ChildItem $root
+          Get-ChildItem $root -File | Where-Object { $_.Extension -in '.exe', '.scr' } | Get-FileHash -Algorithm SHA256

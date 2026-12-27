@@ -1,0 +1,2 @@
+# Development-only tooling; not part of runtime/package dependencies.
+ruff==0.14.10
