@@ -1,0 +1,51 @@
+name: RN-00b Windows baseline
+on:
+  push:
+    branches:
+      - 'ci/rn-00b-baseline-20261227'
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - name: Record baseline and prepare
+        id: prepare
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          git log -1 --format=%H HEAD^
+          if ((git rev-parse HEAD^) -ne '9eee2fb29403ae4cdf89f42966c51b679113b1ce') { throw 'Unexpected baseline parent' }
+          python --version
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip freeze
+          python initialize_config.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Existing unittest suite
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          python -u -m unittest discover -v
+          exit $LASTEXITCODE
+      - name: Existing Windows package build
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          cmd.exe /d /c "call build.bat < NUL"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = 'dist/RetroNativeSaver'
+          $required = @('RetroNativeSaver.exe', 'RetroNativeSaver.scr', 'config.json', '_internal', 'systems')
+          foreach ($file in $required) {
+            if (-not (Test-Path (Join-Path $root $file))) { throw "Missing package entry: $file" }
+          }
+          Get-ChildItem $root
+          Get-ChildItem $root -File | Where-Object { $_.Extension -in '.exe', '.scr' } | Get-FileHash -Algorithm SHA256
