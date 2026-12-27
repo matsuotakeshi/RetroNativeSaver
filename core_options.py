@@ -39,8 +39,7 @@ def lookup_variable(key, variables, overrides, trace):
     if trace:
         value_text = val.decode("utf-8", errors="replace") if val is not None else "<null>"
         print(
-            f"[corevar] GET key={key} "
-            f"value={value_text!r} source={source}",
+            f"[corevar] GET key={key} value={value_text!r} source={source}",
             flush=True,
         )
     return val

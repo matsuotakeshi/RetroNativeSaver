@@ -46,9 +46,6 @@ jobs:
           if ($jsonStatus -notin 0, 1) { exit $jsonStatus }
           $findings = @(Get-Content -Raw (Join-Path $reports 'lint.json') | ConvertFrom-Json)
           Write-Host "Lint findings: $($findings.Count)"
-          # Temporary RN-02a targeted format diagnostic (removed before merge).
-          python -m ruff format --diff core_options.py startup_timing.py
-          if ($LASTEXITCODE -notin 0, 1) { exit $LASTEXITCODE }
           python -m ruff format --check . | Tee-Object -FilePath (Join-Path $reports 'format.txt')
           $formatStatus = $LASTEXITCODE
           if ($formatStatus -notin 0, 1) { exit $formatStatus }

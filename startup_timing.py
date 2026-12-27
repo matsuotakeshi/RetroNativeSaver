@@ -54,9 +54,9 @@ def _process_identity(pid):
         try:
             times = [W.FILETIME() for _ in range(4)]
             if kernel.GetProcessTimes(handle, *(C.byref(t) for t in times)):
-                result["creation_filetime"] = (
-                    (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
-                )
+                result["creation_filetime"] = (times[0].dwHighDateTime << 32) | times[
+                    0
+                ].dwLowDateTime
         finally:
             kernel.CloseHandle(handle)
     return result
