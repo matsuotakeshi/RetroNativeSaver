@@ -1,0 +1,15 @@
+# Shared RetroNative coding-standard baseline.
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+indent-width = 4
+# Historical compatibility snapshots must remain unchanged.
+extend-exclude = ["tests_fixtures", "third_party", "cores"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
