@@ -11,6 +11,9 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: '9eee2fb29403ae4cdf89f42966c51b679113b1ce'
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
@@ -20,8 +23,7 @@ jobs:
         shell: pwsh
         run: |
           git rev-parse HEAD
-          git log -1 --format=%H HEAD^
-          if ((git rev-parse HEAD^) -ne '9eee2fb29403ae4cdf89f42966c51b679113b1ce') { throw 'Unexpected baseline parent' }
+          if ((git rev-parse HEAD) -ne '9eee2fb29403ae4cdf89f42966c51b679113b1ce') { throw 'Unexpected source baseline' }
           python --version
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
           python -m pip install -r requirements.txt
