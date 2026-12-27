@@ -5,6 +5,7 @@ ordinary file, resolving its parent once is equivalent to resolving that file.
 Reparse points, unusual spellings, missing entries and unreadable directories
 use Path's original operations. No cache survives a scan or favorite refresh.
 """
+
 import os
 from pathlib import Path
 import stat
@@ -16,7 +17,7 @@ class CatalogPaths:
         self.parents = {}
 
     def ordinary_entry(self, path):
-        if os.name != 'nt':
+        if os.name != "nt":
             return None
         parent = path.parent
         if parent not in self.directories:
@@ -29,10 +30,11 @@ class CatalogPaths:
         if entry is not None:
             try:
                 info = entry.stat(follow_symlinks=False)
-                attributes = getattr(info, 'st_file_attributes', None)
+                attributes = getattr(info, "st_file_attributes", None)
                 if attributes is not None and not attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                     return entry
             except OSError:
+                # Unreadable metadata falls back to the original Path operation.
                 pass
         return None
 
@@ -51,15 +53,18 @@ class CatalogPaths:
                     # a partial lexical resolution into a false favorite match.
                     self.parents[parent] = None
                     self.parents[parent] = parent.resolve(strict=True)
-                resolved = (self.parents[parent] / entry.name
-                            if self.parents[parent] is not None else path.resolve())
+                resolved = (
+                    self.parents[parent] / entry.name
+                    if self.parents[parent] is not None
+                    else path.resolve()
+                )
             else:
                 resolved = path.resolve()
-            return str(resolved).replace('\\', '/').casefold()
+            return str(resolved).replace("\\", "/").casefold()
         except (OSError, RuntimeError):
             # Preserve the original full-path fallback (including non-strict
             # resolution when only the parent optimization failed).
             try:
-                return str(path.resolve()).replace('\\', '/').casefold()
+                return str(path.resolve()).replace("\\", "/").casefold()
             except (OSError, RuntimeError):
-                return str(path).replace('\\', '/').casefold()
+                return str(path).replace("\\", "/").casefold()
