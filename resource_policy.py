@@ -7,7 +7,8 @@ policy. No group (including heavy_cd) is special.
 
 def _resource_weight(system):
     """Shared weight conversion; callers preserve their own error/skip policy."""
-    return max(0, int(system.get('resource_weight', 1)))
+    return max(0, int(system.get("resource_weight", 1)))
+
 
 def _resource_group_limit(cfg, group_name):
     groups = cfg.get("resource_groups", {})
@@ -23,6 +24,7 @@ def _resource_group_limit(cfg, group_name):
     except Exception:
         return None
 
+
 def _resource_group_info(system):
     group_name = str(system.get("resource_group", "")).strip()
     if not group_name:
@@ -34,6 +36,7 @@ def _resource_group_info(system):
         weight = 1
 
     return group_name, weight
+
 
 def _resource_group_can_add(system, group_usage, cfg, replacing_system=None):
     """
@@ -58,18 +61,19 @@ def _resource_group_can_add(system, group_usage, cfg, replacing_system=None):
 
     return usage.get(group_name, 0) + weight <= limit
 
+
 def _resource_group_add_usage(system, group_usage):
     group_name, weight = _resource_group_info(system)
     if group_name:
-        group_usage[group_name] = (
-            group_usage.get(group_name, 0) + weight
-        )
+        group_usage[group_name] = group_usage.get(group_name, 0) + weight
+
 
 def _resource_group_usage_from_picks(picks):
     usage = {}
     for system, _rom in picks:
         _resource_group_add_usage(system, usage)
     return usage
+
 
 def _resource_group_remove_usage(system, usage):
     group, weight = _resource_group_info(system)
@@ -86,21 +90,21 @@ def replace_cycle_usage(old_system, new_system, usage):
 def independent_usage(occupied):
     counts, usage = {}, {}
     for system, rom in occupied:
-        sid = system['id']
+        sid = system["id"]
         counts[sid] = counts.get(sid, 0) + 1
         _resource_group_add_usage(system, usage)
     return counts, usage
 
 
 def independent_can_add(system, counts, usage, cfg):
-    if counts.get(system['id'], 0) >= int(system.get('max_concurrent', 999)):
+    if counts.get(system["id"], 0) >= int(system.get("max_concurrent", 999)):
         return False
     return _resource_group_can_add(system, usage, cfg)
 
 
 def independent_fits(system, picks, cfg):
     """Use the same group interpretation for favorite reservations and selection."""
-    sid = system['id']
-    if sum(s['id'] == sid for s, _ in picks) >= int(system.get('max_concurrent', 999)):
+    sid = system["id"]
+    if sum(s["id"] == sid for s, _ in picks) >= int(system.get("max_concurrent", 999)):
         return False
     return _resource_group_can_add(system, _resource_group_usage_from_picks(picks), cfg)
