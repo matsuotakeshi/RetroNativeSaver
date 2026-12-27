@@ -98,8 +98,10 @@ class SystemDraftTests(unittest.TestCase):
     def test_retroarch_path_is_a_text_path_and_empty_retains_auto_detection(self):
         for value in ('C:/Retro Arch/retroarch.exe', ''):
             self.assertEqual(updated_config({}, {('retroarch_path',): value}), {'retroarch_path': value})
-        with self.assertRaisesRegex(ValueError, 'パス'):
-            updated_config({}, {('retroarch_path',): 'bad\npath'})
+        for language, expected in (("ja", "パス"), ("en", "path")):
+            with self.subTest(language=language), patch("ui_text._language", language):
+                with self.assertRaisesRegex(ValueError, expected):
+                    updated_config({}, {("retroarch_path",): "bad\npath"})
 
 
 class SystemEditorTests(unittest.TestCase):
@@ -108,7 +110,10 @@ class SystemEditorTests(unittest.TestCase):
         from settings_dialog import SettingsDialog
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root_dir = Path(self.temp.name)
+        # The settings store resolves paths; use the same canonical temp directory.
+        self.root_dir = Path(self.temp.name).resolve()
+        # SettingsDialog changes the process-wide language. Restore it after each test.
+        self.enterContext(patch("ui_text._language", "ja"))
         systems = self.root_dir / 'machines'
         systems.mkdir()
         self.files = [systems / 'a.json', systems / 'b.json']
@@ -116,7 +121,15 @@ class SystemEditorTests(unittest.TestCase):
             path.write_text(json.dumps(dict(id=sid, name=sid, core='core.dll', rom_dir='roms',
                 cycle_seconds=180, core_options={'option': 'old'}, other=['keep'])), encoding='utf-8')
         self.config = self.root_dir / 'custom.json'
-        self.config.write_text(json.dumps({'systems_dir': 'machines', 'cycle_seconds': 150, 'unknown': 9}), encoding='utf-8')
+        self.config.write_text(
+            json.dumps({
+                "systems_dir": "machines",
+                "cycle_seconds": 150,
+                "unknown": 9,
+                "ui_language": "ja",
+            }),
+            encoding="utf-8",
+        )
         self.originals = {p: p.read_bytes() for p in [self.config, *self.files]}
         self.root = tk.Tk()
         self.root.withdraw()
