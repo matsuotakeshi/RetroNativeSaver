@@ -11,12 +11,12 @@ def rotate_frame(frame_bytes, width, height, pitch, bytes_per_pixel, rotation):
     if rotation == 0:
         return frame_bytes, width, height, pitch
     if rotation not in (1, 2, 3):
-        raise ValueError('Invalid software frame rotation')
+        raise ValueError("Invalid software frame rotation")
     if bytes_per_pixel not in (2, 4) or width <= 0 or height <= 0:
-        raise ValueError('Invalid software frame dimensions or pixel size')
+        raise ValueError("Invalid software frame dimensions or pixel size")
     row_bytes = width * bytes_per_pixel
     if pitch < row_bytes or len(frame_bytes) < (height - 1) * pitch + row_bytes:
-        raise ValueError('Incomplete software frame or invalid pitch')
+        raise ValueError("Incomplete software frame or invalid pitch")
     out_w, out_h = (height, width) if rotation & 1 else (width, height)
     out_pitch = out_w * bytes_per_pixel
     packed = bytearray(out_pitch * out_h)
@@ -25,19 +25,21 @@ def rotate_frame(frame_bytes, width, height, pitch, bytes_per_pixel, rotation):
         if rotation == 2:
             src = (height - 1 - y) * pitch
             for channel in range(bytes_per_pixel):
-                packed[dst + channel:dst + out_pitch:bytes_per_pixel] = (
-                    frame_bytes[src + channel:src + row_bytes:bytes_per_pixel][::-1])
+                packed[dst + channel : dst + out_pitch : bytes_per_pixel] = frame_bytes[
+                    src + channel : src + row_bytes : bytes_per_pixel
+                ][::-1]
         else:
             x = width - 1 - y if rotation == 1 else y
             src = x * bytes_per_pixel
             for channel in range(bytes_per_pixel):
-                column = frame_bytes[src + channel:height * pitch:pitch]
-                packed[dst + channel:dst + out_pitch:bytes_per_pixel] = (
-                    column if rotation == 1 else column[::-1])
+                column = frame_bytes[src + channel : height * pitch : pitch]
+                packed[dst + channel : dst + out_pitch : bytes_per_pixel] = (
+                    column if rotation == 1 else column[::-1]
+                )
     return bytes(packed), out_w, out_h, out_pitch
 
-def pack_dib_rows( frame_bytes: bytes, src_w: int, src_h: int,
-                   src_pitch: int, bytes_per_pixel: int):
+
+def pack_dib_rows(frame_bytes: bytes, src_w: int, src_h: int, src_pitch: int, bytes_per_pixel: int):
     """
     libretro's pitch is the byte distance between source rows and may be
     wider than width * bytes_per_pixel. StretchDIBits does not accept an
@@ -60,9 +62,10 @@ def pack_dib_rows( frame_bytes: bytes, src_w: int, src_h: int,
         src_start = row * src_pitch
         src_end = src_start + row_bytes
         dst_start = row * dib_stride
-        dst[dst_start:dst_start + row_bytes] = src[src_start:src_end]
+        dst[dst_start : dst_start + row_bytes] = src[src_start:src_end]
 
     return bytes(packed), dib_stride
+
 
 def colorref_from_hex(value: str, default="#B8B8B8"):
     s = str(value or default).strip().lstrip("#")
