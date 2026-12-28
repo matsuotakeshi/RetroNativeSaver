@@ -20,6 +20,11 @@ jobs:
         with:
           python-version: '3.14'
           architecture: x64
+      - name: Verify tracked line endings
+        shell: pwsh
+        run: |
+          python tools/check_line_endings.py
+          exit $LASTEXITCODE
       - name: Install pinned development tooling
         shell: pwsh
         run: |
