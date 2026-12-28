@@ -164,7 +164,9 @@ class GroupedModeTests(unittest.TestCase):
         group = ["msx", "x1", "x68000", "pc88", "pc98"]
         selected = [
             json.loads(
-                (Path(__file__).parent / "systems" / f"{sid}.json").read_text(encoding="utf-8-sig")
+                (Path(__file__).parent / "systems.example" / f"{sid}.json").read_text(
+                    encoding="utf-8-sig"
+                )
             )
             for sid in group
         ]
