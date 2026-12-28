@@ -1,6 +1,5 @@
 import ast
 import contextlib
-import copy
 import ctypes
 import io
 from pathlib import Path
@@ -52,7 +51,6 @@ class WglCreationTests(unittest.TestCase):
         for compiled in CODES:
             events = []
             attempts = [0]
-            context_switches = [0]
             def event(name, *args):
                 events.append((name, *args))
                 if len(events) == fail_at:

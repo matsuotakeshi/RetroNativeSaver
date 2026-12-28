@@ -1,5 +1,4 @@
 import ast
-import copy
 import ctypes
 from pathlib import Path
 import random
@@ -20,7 +19,7 @@ CODES = (code(OLD), code(NEW))
 
 class CaptureModel:
     def __init__(self, compiled=CODES[1], shared=False, read_error=False, setup_error=False):
-        from wgl_readback import PACK_VALUES, PIXEL_PACK_BUFFER_BINDING, READ_FRAMEBUFFER_BINDING, READ_BUFFER
+        from wgl_readback import PIXEL_PACK_BUFFER_BINDING, READ_FRAMEBUFFER_BINDING, READ_BUFFER
         self.state = {0x0D05: 8, 0x0D02: 37, 0x0D03: 9, 0x0D04: 11,
                       PIXEL_PACK_BUFFER_BINDING: 99, READ_FRAMEBUFFER_BINDING: 77, READ_BUFFER: 0x405}
         self.initial = self.state.copy()

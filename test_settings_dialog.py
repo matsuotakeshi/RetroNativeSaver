@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from settings_store import (SettingsDocument, display_values, group_rows, updated_config,
-                            FIELDS, WEIGHTS, DISABLED)
+                            WEIGHTS, DISABLED)
 from settings_dialog import parse_config_args, management_command, SettingsDialog
 
 

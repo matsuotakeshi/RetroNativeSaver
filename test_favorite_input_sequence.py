@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock
 
 import favorite_input as inputs
-from favorites import validate_favorites, save_favorites, load_favorites, favorite_candidates
+from favorites import save_favorites, load_favorites, favorite_candidates
 from startup_preparation import apply_loaded_core_settings
 
 

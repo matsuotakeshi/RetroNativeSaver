@@ -1,10 +1,8 @@
 import ast
-import json
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
-from unittest.mock import Mock
 import core_lifecycle as lifecycle
 from launch_options import load_config, load_supervisor_config
 from runtime_policy import DEFAULT_CYCLE_SECONDS

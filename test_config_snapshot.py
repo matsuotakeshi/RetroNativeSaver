@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from config_snapshot import ConfigSnapshot, load_worker_config, ENV_KEY, MAX_BYTES
+from config_snapshot import ConfigSnapshot, load_worker_config, ENV_KEY
 
 
 @unittest.skipUnless(os.name == "nt", "Windows named mappings")

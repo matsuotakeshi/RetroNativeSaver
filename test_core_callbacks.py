@@ -1,4 +1,3 @@
-import ast
 import ctypes as C
 import io
 import os
