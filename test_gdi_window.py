@@ -51,7 +51,8 @@ def norm(v):
 def code(source):
     support = []
     abi_tree = ast.parse((ROOT / "win32_abi.py").read_text(encoding="utf-8"))
-    for n in (*abi_tree.body, *ast.parse(NEW).body):
+    runtime_tree = ast.parse((ROOT / "win32_runtime.py").read_text(encoding="utf-8"))
+    for n in (*abi_tree.body, *runtime_tree.body, *ast.parse(NEW).body):
         if isinstance(n, ast.Assign) and any(
             isinstance(t, ast.Name)
             and (

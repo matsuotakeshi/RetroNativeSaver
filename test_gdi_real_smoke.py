@@ -18,6 +18,10 @@ def exercise_surface():
     ):
         import native_saver as native
 
+    import win32_runtime
+
+    if native.gdi32 is not win32_runtime.gdi32 or native.user32 is not win32_runtime.user32:
+        raise AssertionError("Native runtime must reuse the already bound Win32 DLL handles")
     surface = native.GDIDrawingSurface()
     surface.hwnd = native.user32.GetDesktopWindow()
     if not surface.hwnd:

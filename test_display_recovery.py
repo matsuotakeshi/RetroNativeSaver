@@ -24,7 +24,8 @@ class DisplayRecoveryTests(unittest.TestCase):
             "wait_for_display_resume",
         }
         nodes = []
-        for node in (*abi_tree.body, *tree.body):
+        runtime_tree = ast.parse(SOURCE.with_name("win32_runtime.py").read_text(encoding="utf-8"))
+        for node in (*abi_tree.body, *runtime_tree.body, *tree.body):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name in names:
                 nodes.append(node)
             elif isinstance(node, ast.Assign) and len(node.targets) == 1:
