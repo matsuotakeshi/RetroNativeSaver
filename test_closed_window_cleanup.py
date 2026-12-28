@@ -3,7 +3,7 @@
 import ast
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import unittest
 import process_cleanup
 
@@ -19,13 +19,15 @@ class ClosedWindowCleanupTests(unittest.TestCase):
         ns = dict(
             win=win,
             slots=slots,
-            exit_record=Mock(),
-            retain=process_cleanup.retain,
-            close_trace=process_cleanup.close_trace,
-            shutil=SimpleNamespace(rmtree=remove),
+            dispose_slot=process_cleanup.dispose_slot,
         )
         exec(compile(ast.Module(body=[fn], type_ignores=[]), "<actual dispose>", "exec"), ns)
-        return ns["dispose"], remove
+
+        def dispose(index):
+            with patch.object(process_cleanup.shutil, "rmtree", remove):
+                ns["dispose"](index)
+
+        return dispose, remove
 
     def test_closed_window_cleanup_finishes_and_reaps_every_child(self):
         for reason in ("key-down", "system-key-down", "mouse-move", "tile-user-exit", "WM_CLOSE"):

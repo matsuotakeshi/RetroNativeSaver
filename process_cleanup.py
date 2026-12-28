@@ -4,6 +4,8 @@ Independent steps still run after failures. A live child's files are retained;
 the entry point terminates the host so OS-owned Jobs/handles are reclaimed.
 """
 
+import shutil
+
 _retained = []
 
 
@@ -46,6 +48,32 @@ def preserve_temp(temp):
     finalizer = getattr(temp, "_finalizer", None)
     if finalizer is not None:
         finalizer.detach()
+
+
+def dispose_slot(slots, index):
+    """Reap one slot before releasing its trace and content directory."""
+    record = slots[index]
+    if record is None:
+        return False
+    proc = record["proc"]
+    try:
+        if proc.poll() is None:
+            proc.kill()
+    except Exception:
+        # Termination may have raced with exit. Confirm with wait before
+        # deciding whether the child's files can be removed.
+        pass
+    try:
+        proc.wait(timeout=5)
+    except BaseException:
+        retain(record)
+        raise
+    try:
+        close_trace(record["trace"])
+    finally:
+        shutil.rmtree(record["content_dir"], ignore_errors=True)
+        slots[index] = None
+    return True
 
 
 def cleanup_scheduler(api, job, slots, dispose, temp):

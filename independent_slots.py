@@ -5,12 +5,11 @@ import json
 import mmap
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from process_cleanup import close_job, close_trace, cleanup_scheduler, retain
+from process_cleanup import close_job, close_trace, cleanup_scheduler, dispose_slot
 
 from favorites import load_favorites, favorite_candidates
 from runtime_policy import (
@@ -297,30 +296,10 @@ def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title
         print(f"[retroarch] requested system={system['id']} rom={rom}; stopping saver", flush=True)
 
     def dispose(index):
-        record = slots[index]
-        if record is None:
-            return
-        proc = record["proc"]
-        try:
-            if proc.poll() is None:
-                proc.kill()
-        except Exception:
-            # Termination may have raced with exit. Confirm with wait before
-            # deciding whether the child's files can be removed.
-            pass
-        try:
-            proc.wait(timeout=5)
-        except BaseException:
-            retain(record)
-            raise
-        try:
-            close_trace(record["trace"])
-        finally:
-            shutil.rmtree(record["content_dir"], ignore_errors=True)
-            slots[index] = None
+        disposed = dispose_slot(slots, index)
         # Input/WM_CLOSE may already have destroyed the scheduler window.
         # Repaint only during live tile replacement, never after an exit request.
-        if not win.should_close:
+        if disposed and not win.should_close:
             win.present()  # WS_CLIPCHILDREN protects all the remaining tiles.
 
     def fail(record, snapshot, reason, exit_code=None):

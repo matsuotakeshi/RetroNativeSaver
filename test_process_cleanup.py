@@ -170,9 +170,6 @@ class CleanupTests(unittest.TestCase):
             self.assertEqual(events, ["job"] if fail == "temp" else ["job", "temp"])
 
     def test_dispose_wait_failure_keeps_slot_and_files(self):
-        source = ast.parse(Path(independent_slots.__file__).read_text(encoding="utf-8"))
-        run = next(n for n in source.body if getattr(n, "name", "") == "run_scheduler")
-        dispose = next(n for n in run.body if getattr(n, "name", "") == "dispose")
         proc = Mock()
         proc.poll.return_value = None
         proc.kill.side_effect = OSError("kill")
@@ -181,25 +178,17 @@ class CleanupTests(unittest.TestCase):
         record = dict(proc=proc, trace=trace, content_dir="not-deleted")
         slots = [record]
         remove = Mock()
-        ns = dict(
-            slots=slots,
-            exit_record=lambda *a, **k: None,
-            retain=cleanup.retain,
-            close_trace=cleanup.close_trace,
-            shutil=SimpleNamespace(rmtree=remove),
-            win=Mock(),
-        )
-        exec(compile(ast.Module(body=[dispose], type_ignores=[]), "<dispose>", "exec"), ns)
-        with self.assertRaises(TimeoutError):
-            ns["dispose"](0)
-        self.assertIs(slots[0], record)
-        trace.close.assert_not_called()
-        remove.assert_not_called()
-        proc.wait.side_effect = None
-        ns["dispose"](0)
-        self.assertIsNone(slots[0])
-        trace.close.assert_called_once()
-        remove.assert_called_once()
+        with patch.object(cleanup.shutil, "rmtree", remove):
+            with self.assertRaises(TimeoutError):
+                cleanup.dispose_slot(slots, 0)
+            self.assertIs(slots[0], record)
+            trace.close.assert_not_called()
+            remove.assert_not_called()
+            proc.wait.side_effect = None
+            cleanup.dispose_slot(slots, 0)
+            self.assertIsNone(slots[0])
+            trace.close.assert_called_once()
+            remove.assert_called_once()
 
     def test_entry_forces_exit_when_process_resources_remain(self):
         source = (Path(__file__).parent / "native_saver.py").read_text(encoding="utf-8")
