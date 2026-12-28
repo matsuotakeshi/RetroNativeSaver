@@ -5,6 +5,8 @@ import json
 import locale
 from pathlib import Path
 
+from product_ui_text import PRODUCT_GENERAL_TEXT, PRODUCT_SYSTEM_TEXT
+
 _language = "ja"
 LANGUAGES = ("auto", "en", "ja")
 LANGUAGE_LABELS = ("Automatic (Windows) / 自動", "English", "日本語")
@@ -79,6 +81,7 @@ ENGLISH = {
         "Save the language with Apply / OK, then reopen the window to use it."
     ),
     "RetroNativeSaver {v0} — 設定": "RetroNativeSaver {v0} — Settings",
+    **PRODUCT_GENERAL_TEXT,
     "設定は次回のスクリーンセーバー起動から反映されます。": "Settings take effect the next time the screensaver starts.",
     "全般": "General",
     (
@@ -253,6 +256,7 @@ ENGLISH = {
     "変更の保存": "Save Changes",
     "変更を保存して閉じますか？": "Save changes before closing?",
     "ROMを追加…": "Add ROMs…",
+    **PRODUCT_SYSTEM_TEXT,
     "自動入力を適用": "Apply Startup Input",
     "選択した項目を削除": "Remove Selected",
     "閉じる": "Close",
