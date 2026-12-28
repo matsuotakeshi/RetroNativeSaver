@@ -11,6 +11,7 @@ import uuid
 
 
 from settings_field import Field as Field
+from product_settings import PRODUCT_FIELDS
 
 
 GENERAL = (
@@ -55,7 +56,7 @@ GROUP = (
     Field(("single_system_mode", "grouped_weight"), "グループ表示の割合", 50),
     Field(("single_system_mode", "max_fps"), "グループ表示の上限 FPS", 25, minimum=1),
 )
-FIELDS = {field.path: field for field in (*GENERAL, *TITLE, *GROUP)}
+FIELDS = {field.path: field for field in (*GENERAL, *TITLE, *GROUP, *PRODUCT_FIELDS)}
 WEIGHTS = (GROUP[1].path, GROUP[2].path)
 DISABLED = ("single_system_mode", "disabled_systems")
 
