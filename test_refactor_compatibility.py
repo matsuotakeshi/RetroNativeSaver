@@ -53,9 +53,11 @@ class RefactorCompatibilityTests(unittest.TestCase):
                   dict(id='b',resource_group='heavy_cd',resource_weight=3)]:
             picks=[(a,Path('a')),(b,Path('b'))]
             self.assertEqual(legacy._resource_group_usage_from_picks(picks),policy._resource_group_usage_from_picks(picks))
-            expected={'heavy_cd':1}; actual=expected.copy()
+            expected={'heavy_cd':1}
+            actual=expected.copy()
             group,weight=legacy._resource_group_info(a)
-            if group: expected[group]=max(0,expected.get(group,0)-weight)
+            if group:
+                expected[group]=max(0,expected.get(group,0)-weight)
             legacy._resource_group_add_usage(b,expected)
             policy.replace_cycle_usage(a,b,actual)
             self.assertEqual(expected,actual)
@@ -94,7 +96,8 @@ class RefactorCompatibilityTests(unittest.TestCase):
             cfg=rng.choice([{}, {'resource_groups':{'heavy_cd':{'max_weight':rng.choice([0,1,3,'2',-1])}}}])
             banned={(s['id'],str(r)) for s,r in picks[:seed%2]}
             suspended={'2'} if seed%3 else set()
-            left_rng=random.Random(seed); right_rng=random.Random(seed)
+            left_rng=random.Random(seed)
+            right_rng=random.Random(seed)
             args=(seed%3,systems,catalogs,cfg,occupied,favorites,banned,suspended)
             snapshot=copy.deepcopy(args)
             self.assertEqual(outcome(legacy.select_slot,*args,rng=left_rng,normal_occupied=normal),
@@ -120,7 +123,8 @@ class RefactorCompatibilityTests(unittest.TestCase):
                 args=SimpleNamespace(system=name,force_system=enabled,no_hw_readback=enabled,
                     env_trace_frames=3 if enabled else 0,disable_log_interface=enabled,
                     disable_perf_interface=enabled,no_frame_rebind=enabled,trace_core_vars=enabled)
-                left=copy.deepcopy(source); right=copy.deepcopy(source)
+                left=copy.deepcopy(source)
+                right=copy.deepcopy(source)
                 self.assertEqual(outcome(legacy.apply_cli_system_overrides,left,args),outcome(system_config.apply_cli_system_overrides,right,args))
                 self.assertEqual(left,right)
 

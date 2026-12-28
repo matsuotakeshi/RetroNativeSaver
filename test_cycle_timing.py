@@ -41,11 +41,13 @@ class CycleTimingTests(unittest.TestCase):
         for module in (old, current):
             events = []
             class Timing:
-                def __init__(self, value): self.value = value
+                def __init__(self, value):
+                    self.value = value
                 @property
                 def fps(self):
                     events.append(self.value)
-                    if self.value == 'bad': raise ValueError('bad fps')
+                    if self.value == 'bad':
+                        raise ValueError('bad fps')
                     return self.value
             values = [SimpleNamespace(timing=Timing(v)) for v in (50, 'bad', 60)]
             outcomes.append((outcome(module.cycle_frame_timing, values), events))

@@ -19,21 +19,27 @@ class CatalogPipelineTests(unittest.TestCase):
         main=source.index('def main():')
         marker='    from rom_catalog import build_catalogs\n'
         start=source.find(marker,main)
-        if start<0:start=source.index('    catalogs = {}',main)
+        if start<0:
+            start=source.index('    catalogs = {}',main)
         end=source.index('    favorite_catalogs = catalogs',start)
         cls.current='def build_catalogs(systems, title_maps, worker_mode, session_quarantine, write_runtime_trace):\n'+source[start:end]+'    return catalogs\n'
 
     def compare(self,systems,roms,titles=None,worker=True,quarantine=None,fail=None):
         def run(code):
-            data=copy.deepcopy((systems,titles or {},quarantine or {})); original=copy.deepcopy(data)
-            events=[]; log=io.StringIO()
+            data=copy.deepcopy((systems,titles or {},quarantine or {}))
+            original=copy.deepcopy(data)
+            events=[]
+            log=io.StringIO()
             def trace(phase,**kwargs):
                 events.append(('trace',phase,kwargs))
-                if fail=='trace':raise OSError('trace failed')
+                if fail=='trace':
+                    raise OSError('trace failed')
             def scan(system,progress=None):
                 events.append(('scan',copy.deepcopy(system)))
-                if fail==system['id']:raise OSError('scan failed')
-                if progress:progress(128)
+                if fail==system['id']:
+                    raise OSError('scan failed')
+                if progress:
+                    progress(128)
                 return list(roms.get(system['id'],[]))
             def key(path):
                 events.append(('title_key',path))
@@ -43,11 +49,14 @@ class CatalogPipelineTests(unittest.TestCase):
             # Compare the existing live-scan path; fixed-file hits/failures have
             # dedicated integration tests in test_fixed_rom_catalog.
             with contextlib.redirect_stdout(log),patch('fixed_rom_catalog.read_catalog',return_value={}),patch.object(rom_catalog,'scan_roms',side_effect=scan),patch.object(rom_catalog,'_title_key',side_effect=key,create=True):
-                try:result=('ok',ns['build_catalogs'](data[0],data[1],worker,data[2],trace))
-                except Exception as exc:result=('error',type(exc).__name__,str(exc))
+                try:
+                    result=('ok',ns['build_catalogs'](data[0],data[1],worker,data[2],trace))
+                except Exception as exc:
+                    result=('error',type(exc).__name__,str(exc))
             self.assertEqual(data,original)
             return result,events,log.getvalue()
-        old=run(self.legacy); new=run(self.current)
+        old=run(self.legacy)
+        new=run(self.current)
         self.assertEqual(new,old)
         return new
 
@@ -87,4 +96,5 @@ class CatalogPipelineTests(unittest.TestCase):
                 self.compare([system],{'a':[Path('game.zip')]},titles)
 
 
-if __name__=='__main__': unittest.main()
+if __name__=='__main__':
+    unittest.main()

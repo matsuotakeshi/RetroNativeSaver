@@ -16,10 +16,13 @@ def outcome(fn,*args):
     with contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
         try:
             value=fn(*args)
-            if hasattr(value,'__dict__'):value=vars(value)
+            if hasattr(value,'__dict__'):
+                value=vars(value)
             result=('ok',value)
-        except SystemExit as exc:result=('SystemExit',exc.code)
-        except Exception as exc:result=('error',type(exc).__name__,str(exc))
+        except SystemExit as exc:
+            result=('SystemExit',exc.code)
+        except Exception as exc:
+            result=('error',type(exc).__name__,str(exc))
     return result,out.getvalue(),err.getvalue()
 
 
@@ -74,7 +77,8 @@ class CliCompatibilityTests(unittest.TestCase):
                 a=self.current.parse_main_args(argv,Path('C:/App'))
                 b=old.parse_main_args(argv,Path('C:/App'))
                 self.assertEqual(str(a.cycle_seconds),str(b.cycle_seconds))
-            else:self.compare('parse_main_args',argv,Path('C:/App'))
+            else:
+                self.compare('parse_main_args',argv,Path('C:/App'))
 
     def test_cli_errors_help_and_abbreviations(self):
         for argv in (['--help'],['--unknown'],['--slots','bad'],['--cycle-seconds'],
@@ -111,7 +115,8 @@ class RunSettingsCompatibilityTests(unittest.TestCase):
             for slots in (None,0,-1,4,'3','bad'):
                 for value in (None,0,-2,6,'5','bad'):
                     self.compare('requested_slot_count',{'preview_slot_count':value,'windowed_slot_count':value},SimpleNamespace(slots=slots),preview)
-        for preview in (True,False):self.compare('requested_slot_count',{},SimpleNamespace(slots=None),preview)
+        for preview in (True,False):
+            self.compare('requested_slot_count',{},SimpleNamespace(slots=None),preview)
         self.assertEqual(self.current.requested_slot_count({'windowed_slot_count':0},SimpleNamespace(slots=None),False),0)
         self.assertEqual(self.current.requested_slot_count({},SimpleNamespace(slots=0),False),1)
 
@@ -124,16 +129,20 @@ class RunSettingsCompatibilityTests(unittest.TestCase):
                     self.compare('cycle_settings',cfg,SimpleNamespace(cycle_seconds=cli),preview)
         normal=self.current.cycle_settings({},SimpleNamespace(cycle_seconds=None),False)
         preview=self.current.cycle_settings({},SimpleNamespace(cycle_seconds=None),True)
-        self.assertEqual(normal[:2],(True,240.0));self.assertEqual(preview[:2],(False,30.0))
+        self.assertEqual(normal[:2],(True,240.0))
+        self.assertEqual(preview[:2],(False,30.0))
 
     def test_conversion_order_and_overlay_identity(self):
         for field in ('cycle_seconds','startup_retry_attempts','fade_duration_ms','runtime_heartbeat_seconds'):
             for value in (None,'bad',[],0,-1):
                 self.compare('cycle_settings',{field:value},SimpleNamespace(cycle_seconds=None),False)
         self.compare('cycle_settings',dict(cycle_seconds='bad',startup_retry_attempts=None,fade_duration_ms=[]),SimpleNamespace(cycle_seconds=None),False)
-        overlay={'enabled':True}; cfg={'overlay':overlay}; before=copy.deepcopy(cfg)
+        overlay={'enabled':True}
+        cfg={'overlay':overlay}
+        before=copy.deepcopy(cfg)
         result=self.current.cycle_settings(cfg,SimpleNamespace(cycle_seconds=None),False)
-        self.assertIs(result[3],overlay);self.assertEqual(cfg,before)
+        self.assertIs(result[3],overlay)
+        self.assertEqual(cfg,before)
 
 
 class LaunchSystemCompatibilityTests(unittest.TestCase):
@@ -143,17 +152,20 @@ class LaunchSystemCompatibilityTests(unittest.TestCase):
         cls.current=system_config
 
     def compare(self,name,*args):
-        before=copy.deepcopy(args); after=copy.deepcopy(args)
+        before=copy.deepcopy(args)
+        after=copy.deepcopy(args)
         expected=outcome(getattr(old,name),*before)
         actual=outcome(getattr(self.current,name),*after)
-        self.assertEqual(actual,expected);self.assertEqual(after,before)
+        self.assertEqual(actual,expected)
+        self.assertEqual(after,before)
         return actual,after
 
     def test_preview_filter_order_and_truthiness(self):
         systems=[dict(id='a'),dict(id='b',process_recycle_required=True),dict(id='c',process_recycle_required='false'),dict(id='d',process_recycle_required=False)]
         result,_=self.compare('filter_preview_systems',systems)
         self.assertEqual([s['id'] for s in result[0][1]],['a','d'])
-        for systems in ([],[{}],[{'process_recycle_required':None}]):self.compare('filter_preview_systems',systems)
+        for systems in ([],[{}],[{'process_recycle_required':None}]):
+            self.compare('filter_preview_systems',systems)
 
     def test_session_mutation_names_counts_and_errors(self):
         systems=[dict(id='a',name='A',enabled=True),dict(id='b'),dict(id='c',name=None),dict(id='d',name='A')]
@@ -161,7 +173,10 @@ class LaunchSystemCompatibilityTests(unittest.TestCase):
             for quarantine in ({},{'A':{'x','y'}},{'A':None}):
                 self.compare('apply_session_suspensions',systems,quarantine,disabled)
         result,mutated=self.compare('apply_session_suspensions',systems,{}, {'A'})
-        self.assertIsNone(result[0][1]);self.assertFalse(mutated[0][0]['enabled']);self.assertFalse(mutated[0][3]['enabled'])
+        self.assertIsNone(result[0][1])
+        self.assertFalse(mutated[0][0]['enabled'])
+        self.assertFalse(mutated[0][3]['enabled'])
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

@@ -28,7 +28,8 @@ ROOT = Path(__file__).parent
 class ExitGuards(unittest.TestCase):
     def setUp(self):
         quiet = contextlib.redirect_stdout(io.StringIO())
-        quiet.__enter__(); self.addCleanup(quiet.__exit__, None, None, None)
+        quiet.__enter__()
+        self.addCleanup(quiet.__exit__, None, None, None)
 
     def test_repeated_abnormal_restarts_stop_and_normal_cycles_are_unlimited(self):
         budget = RestartBudget()
@@ -43,7 +44,8 @@ class ExitGuards(unittest.TestCase):
         case = test_supervisor_session.SupervisorSessionTests()
         for code, phase, count in ((75, 'ROM_CATALOG', 3), (0xC0000005, 'RUN_ENTER', 3), (76, 'ROM_CATALOG', 1)):
             result, error, events, launches, _ = case.run_session([(code, 0)] * count, final_snapshot={'phase': phase})
-            self.assertIsNone(error); self.assertNotEqual(result, 0)
+            self.assertIsNone(error)
+            self.assertNotEqual(result, 0)
             self.assertEqual(len(launches), count)
             self.assertIn(('job_close', 123), events)
 
@@ -57,10 +59,13 @@ class ExitGuards(unittest.TestCase):
         snap = {'phase': 'CLOSE_ENTER'}
         terminate = Mock(return_value=True)
         monitor = WorkerWatchdog({}, .25, lambda _: snap, terminate)
-        proc = Mock(pid=1); proc.poll.return_value = None
-        monitor.check(proc, 1, object()); monitor.check(proc, 45, object())
+        proc = Mock(pid=1)
+        proc.poll.return_value = None
+        monitor.check(proc, 1, object())
+        monitor.check(proc, 45, object())
         terminate.assert_not_called()
-        monitor.check(proc, 46, object()); terminate.assert_called_once_with(proc)
+        monitor.check(proc, 46, object())
+        terminate.assert_called_once_with(proc)
         self.assertFalse(worker_runtime_failure(snap, 75, True, NATIVE_CRASH_CODES))
         self.assertEqual(watchdog_timeout('CLOSE_ENTER', {'worker_close_hang_timeout_seconds': 90}), 90)
         self.assertEqual(watchdog_timeout('START_CLOSE_ENTER', {}), 45)
@@ -70,17 +75,24 @@ class ExitGuards(unittest.TestCase):
         terminate.assert_called_once()  # User exit does not recycle the worker.
 
     def test_failed_terminate_api_uses_kill_and_failed_kill_closes_session(self):
-        proc = Mock(pid=1, _handle=123); proc.poll.return_value = None
-        kernel = Mock(); kernel.TerminateProcess.return_value = False
-        self.assertTrue(terminate_hung_worker(proc, kernel, 75)); proc.kill.assert_called_once()
+        proc = Mock(pid=1, _handle=123)
+        proc.poll.return_value = None
+        kernel = Mock()
+        kernel.TerminateProcess.return_value = False
+        self.assertTrue(terminate_hung_worker(proc, kernel, 75))
+        proc.kill.assert_called_once()
         proc.kill.side_effect = OSError('denied')
         self.assertFalse(terminate_hung_worker(proc, kernel, 75))
-        proc.poll.return_value = 0; kernel.reset_mock(); proc.kill.reset_mock()
+        proc.poll.return_value = 0
+        kernel.reset_mock()
+        proc.kill.reset_mock()
         self.assertTrue(terminate_hung_worker(proc, kernel, 75))
-        kernel.TerminateProcess.assert_not_called(); proc.kill.assert_not_called()
+        kernel.TerminateProcess.assert_not_called()
+        proc.kill.assert_not_called()
 
     def test_successful_termination_request_must_really_exit(self):
-        proc = Mock(pid=1); proc.poll.return_value = None
+        proc = Mock(pid=1)
+        proc.poll.return_value = None
         for accepted in (False, True):
             terminate = Mock(return_value=accepted)
             monitor = WorkerWatchdog({'worker_run_hang_timeout_seconds': 1}, .25,
@@ -95,12 +107,15 @@ class ExitGuards(unittest.TestCase):
 
 class FileTransactions(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
 
     def test_stale_favorite_editor_cannot_remove_new_registration(self):
         path = self.root / 'favorites.json'
-        a, b = self.root / 'a.rom', self.root / 'b.rom'; a.touch(); b.touch()
+        a, b = self.root / 'a.rom', self.root / 'b.rom'
+        a.touch()
+        b.touch()
         save_favorites(path, {'items': [{'system': 's', 'rom': str(a)}]})
         stale, original = load_favorites_snapshot(path)
         add_favorite(path, {'id': 's'}, b, {'s': [a, b]})
@@ -111,23 +126,28 @@ class FileTransactions(unittest.TestCase):
     def test_transient_replace_denial_retries_but_never_overwrites_intervening_edit(self):
         from file_transaction import replace_checked
         path, temp = self.root/'state.json', self.root/'new.tmp'
-        path.write_bytes(b'old'); temp.write_bytes(b'new')
-        denied = PermissionError('busy'); denied.winerror = 32
+        path.write_bytes(b'old')
+        temp.write_bytes(b'new')
+        denied = PermissionError('busy')
+        denied.winerror = 32
         real = os.replace
         attempts = []
         def replace(source, target):
             attempts.append(1)
-            if len(attempts) == 1: raise denied
+            if len(attempts) == 1:
+                raise denied
             return real(source, target)
         with patch('file_transaction.os.replace', side_effect=replace):
             replace_checked(temp, path, b'old')
-        self.assertEqual(path.read_bytes(), b'new'); self.assertEqual(len(attempts), 2)
+        self.assertEqual(path.read_bytes(), b'new')
+        self.assertEqual(len(attempts), 2)
         temp.write_bytes(b'overwrite')
         def intervening(source, target):
             path.write_bytes(b'external edit')
             raise denied
         with patch('file_transaction.os.replace', side_effect=intervening):
-            with self.assertRaises(RuntimeError): replace_checked(temp, path, b'new')
+            with self.assertRaises(RuntimeError):
+                replace_checked(temp, path, b'new')
         self.assertEqual(path.read_bytes(), b'external edit')
 
     def test_stale_failure_state_merges_manual_registration_and_preserves_corrupt_file(self):
@@ -155,7 +175,9 @@ class FileTransactions(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, error.decode(errors='replace'))
         finally:
             for proc in procs:
-                if proc.poll() is None: proc.kill(); proc.wait(timeout=5)
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=5)
         self.assertEqual(len(json.loads(path.read_text(encoding='utf-8'))['systems']['s']), 20)
 
     def test_lock_released_after_process_crash_and_timeout_is_bounded(self):
@@ -168,13 +190,17 @@ class FileTransactions(unittest.TestCase):
         try:
             self.assertEqual(proc.stdout.readline().strip(), b'locked')
             with self.assertRaises(TimeoutError):
-                with file_lock(path, timeout=.1): pass
+                with file_lock(path, timeout=.1):
+                    pass
             proc.communicate(b'go\n', timeout=10)
             self.assertEqual(proc.returncode, 75)
             with file_lock(path, timeout=.1):
-                with file_lock(path, timeout=.1): pass  # same-thread reentrancy
+                with file_lock(path, timeout=.1):
+                    pass  # same-thread reentrancy
         finally:
-            if proc.poll() is None: proc.kill(); proc.wait(timeout=5)
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
 
 
 class RetryReservations(unittest.TestCase):
@@ -195,11 +221,14 @@ class RetryReservations(unittest.TestCase):
         usage = _resource_group_usage_from_picks(picks)
         failed = set()
         class Core:
-            def initialize(self): pass
+            def initialize(self):
+                pass
             def load_game(self, rom):
-                if rom.stem != 'h': raise RuntimeError('bad ROM')
+                if rom.stem != 'h':
+                    raise RuntimeError('bad ROM')
                 return 'av'
-            def close(self): pass
+            def close(self):
+                pass
         ns = dict(Path=Path, APP_DIR=ROOT, LibretroCore=Core, shutil=Mock(),
                   resolve_app_relative_path=lambda *a: ROOT, prepare_rom=lambda s,r,d:r,
                   write_runtime_trace=lambda *a,**k:None, is_native_access_violation=lambda e:False)
@@ -230,7 +259,9 @@ class WorkspaceOwnership(unittest.TestCase):
             ('TerminateJobObject', [ctypes.c_void_p,ctypes.c_uint], ctypes.c_bool),
             ('CloseHandle', [ctypes.c_void_p], ctypes.c_bool),
         ):
-            fn = getattr(kernel,name); fn.argtypes=args; fn.restype=result
+            fn = getattr(kernel,name)
+            fn.argtypes=args
+            fn.restype=result
         tree = ast.parse((ROOT/'native_saver.py').read_text(encoding='utf-8'))
         names = {'JOBOBJECT_BASIC_LIMIT_INFORMATION','IO_COUNTERS','JOBOBJECT_EXTENDED_LIMIT_INFORMATION',
                  '_create_worker_job_object','_assign_worker_to_job'}
@@ -238,7 +269,8 @@ class WorkspaceOwnership(unittest.TestCase):
         ns = dict(vars(ctypes), ctypes=ctypes, kernel32=kernel,
                   JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=0x2000, JobObjectExtendedLimitInformation=9)
         exec(compile(ast.Module(body=nodes,type_ignores=[]),'<Job helpers>','exec'),ns)
-        workspace = WorkerWorkspace(); job = ns['_create_worker_job_object']()
+        workspace = WorkerWorkspace()
+        job = ns['_create_worker_job_object']()
         self.assertTrue(job)
         proc = None
         script = ('import sys,subprocess,os; from pathlib import Path; sys.stdin.readline(); '
@@ -260,9 +292,11 @@ class WorkspaceOwnership(unittest.TestCase):
         finally:
             kernel.TerminateJobObject(job,0)
             if proc is not None:
-                if proc.poll() is None: proc.kill()
+                if proc.poll() is None:
+                    proc.kill()
                 proc.wait(timeout=5)
-                for pipe in (proc.stdin,proc.stdout,proc.stderr): pipe.close()
+                for pipe in (proc.stdin,proc.stdout,proc.stderr):
+                    pipe.close()
             workspace.cleanup(kernel,job)
             kernel.CloseHandle(job)
 
@@ -278,13 +312,17 @@ class WorkspaceOwnership(unittest.TestCase):
         self.assertFalse(workspace.path.exists())
 
     def test_live_or_unverifiable_descendants_keep_their_files(self):
-        workspace = WorkerWorkspace(); self.addCleanup(workspace.cleanup, None, None)
-        kernel = Mock(); kernel.TerminateJobObject.return_value = False
+        workspace = WorkerWorkspace()
+        self.addCleanup(workspace.cleanup, None, None)
+        kernel = Mock()
+        kernel.TerminateJobObject.return_value = False
         with patch('worker_workspace.active_processes', return_value=1):
-            with self.assertRaises(OSError): workspace.cleanup(kernel, 1)
+            with self.assertRaises(OSError):
+                workspace.cleanup(kernel, 1)
         self.assertTrue(workspace.path.exists())
         with patch('worker_workspace.active_processes', side_effect=OSError('query')):
-            with self.assertRaises(OSError): workspace.cleanup(kernel, 1)
+            with self.assertRaises(OSError):
+                workspace.cleanup(kernel, 1)
         self.assertTrue(workspace.path.exists())
         kernel.TerminateJobObject.return_value = True
         with patch('worker_workspace.active_processes', side_effect=[1,1,0]):
@@ -292,4 +330,5 @@ class WorkspaceOwnership(unittest.TestCase):
         self.assertFalse(workspace.path.exists())
 
 
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':
+    unittest.main()

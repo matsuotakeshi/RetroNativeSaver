@@ -23,16 +23,21 @@ class CatalogCompatibilityTests(unittest.TestCase):
     def compare(self,system,fail_progress=False):
         before=copy.deepcopy(system)
         def run(fn):
-            progress=[]; log=io.StringIO()
+            progress=[]
+            log=io.StringIO()
             def callback(count):
                 progress.append(count)
-                if fail_progress: raise RuntimeError('progress callback failed')
+                if fail_progress:
+                    raise RuntimeError('progress callback failed')
             with contextlib.redirect_stdout(log):
-                try: result=('ok',fn(system,callback))
-                except Exception as exc: result=('error',type(exc).__name__,str(exc))
+                try:
+                    result=('ok',fn(system,callback))
+                except Exception as exc:
+                    result=('error',type(exc).__name__,str(exc))
             self.assertEqual(system,before)
             return result,progress,log.getvalue()
-        expected=run(legacy.scan_roms); actual=run(self.ns['scan_roms'])
+        expected=run(legacy.scan_roms)
+        actual=run(self.ns['scan_roms'])
         self.assertEqual(actual,expected)
         return actual
 
@@ -55,7 +60,8 @@ class CatalogCompatibilityTests(unittest.TestCase):
         for name,entries in [('valid.zip',{'a.ROM':b'yes'}),('wrong.zip',{'a.txt':b'no'}),
                              ('dir.zip',{'a.rom/':b''}),('mixed.zip',{'a.txt':b'no','sub/game.ROM':b'yes'})]:
             with zipfile.ZipFile(self.root/name,'w') as z:
-                for key,value in entries.items(): z.writestr(key,value)
+                for key,value in entries.items():
+                    z.writestr(key,value)
         (self.root/'broken.zip').write_bytes(b'broken')
         for validate in (True,False):
             for mode in ('extract','auto','passthrough','EXTRACT'):
@@ -80,7 +86,8 @@ class CatalogCompatibilityTests(unittest.TestCase):
             opened.assert_not_called()
 
     def test_progress_count_and_callback_failure(self):
-        for i in range(300): (self.root/f'{i:03}.rom').touch()
+        for i in range(300):
+            (self.root/f'{i:03}.rom').touch()
         result=self.compare(self.system())
         self.assertEqual(result[1],[128,256])
         self.assertEqual(len(result[0][1]),300)
@@ -90,7 +97,8 @@ class CatalogCompatibilityTests(unittest.TestCase):
 
     def test_empty_diagnostic_top_extensions_and_failure(self):
         for index in range(16):
-            for count in range(index%3+1): (self.root/f'{count}.ext{index:02}').touch()
+            for count in range(index%3+1):
+                (self.root/f'{count}.ext{index:02}').touch()
         (self.root/'plain').touch()
         self.compare(self.system(extensions=['.unsupported']))
         # The first directory traversal succeeds; the diagnostic's second one fails.
@@ -98,7 +106,8 @@ class CatalogCompatibilityTests(unittest.TestCase):
         calls=[0]
         def iterate(path):
             calls[0]+=1
-            if calls[0]%2==0: raise OSError('diagnostic failed')
+            if calls[0]%2==0:
+                raise OSError('diagnostic failed')
             return real(path)
         with patch.object(Path,'iterdir',new=iterate):
             result=self.compare(self.system(extensions=['.unsupported']))
@@ -115,4 +124,5 @@ class CatalogCompatibilityTests(unittest.TestCase):
             self.assertEqual(result[0],('error','OSError','scan denied'))
 
 
-if __name__=='__main__': unittest.main()
+if __name__=='__main__':
+    unittest.main()

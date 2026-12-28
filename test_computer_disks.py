@@ -70,7 +70,8 @@ class ComputerDiskTests(unittest.TestCase):
     def test_zip_two_disks(self):
         source=self.root/'game.zip'
         with zipfile.ZipFile(source,'w') as z:
-            for n in (1,2,3): z.writestr(f'Game (Disk {n}).hdm',bytes([n]))
+            for n in (1,2,3):
+                z.writestr(f'Game (Disk {n}).hdm',bytes([n]))
         result=d.prepare({'id':'pc98'},source,self.root/'out')
         self.assertTrue(result.read_text().startswith('np2kai "'))
         self.assertEqual((result.parent/'drive2.hdm').read_bytes(),b'\x02')
@@ -81,11 +82,13 @@ class ComputerDiskTests(unittest.TestCase):
         with zipfile.ZipFile(source,'w') as z:
             z.writestr('Game (Disk A).hdm',b'a')
             z.writestr('Other (Disk A).hdm',b'b')
-        with self.assertRaises(ValueError): d.prepare({'id':'pc98'},source,self.root/'out')
+        with self.assertRaises(ValueError):
+            d.prepare({'id':'pc98'},source,self.root/'out')
 
     def test_zip_paths_cannot_escape(self):
         source=self.root/'game.zip'
-        with zipfile.ZipFile(source,'w') as z: z.writestr('../../outside.hdm',b'a')
+        with zipfile.ZipFile(source,'w') as z:
+            z.writestr('../../outside.hdm',b'a')
         result=d.prepare({'id':'pc98'},source,self.root/'out')
         self.assertEqual((result.parent/'drive1.hdm').read_bytes(),b'a')
         self.assertFalse((self.root/'outside.hdm').exists())
@@ -119,7 +122,8 @@ class ComputerDiskTests(unittest.TestCase):
         source=self.root/'game.zip'
         with zipfile.ZipFile(source,'w') as z:
             for ext in ('.d88','.nfd'):
-                for letter in ('A','B'): z.writestr(f'Game (Disk {letter}){ext}',ext.encode())
+                for letter in ('A','B'):
+                    z.writestr(f'Game (Disk {letter}){ext}',ext.encode())
         result=d.prepare({'id':'pc98'},source,self.root/'out')
         self.assertEqual((result.parent/'drive1.nfd').read_bytes(),b'.nfd')
 

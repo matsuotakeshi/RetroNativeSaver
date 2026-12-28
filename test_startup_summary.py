@@ -36,7 +36,8 @@ class StartupSummaryTests(unittest.TestCase):
         self.assertFalse(result['physical_visibility_verified'])
 
     def test_missing_tile_never_reports_all_complete(self):
-        rows=self.fixture();rows.pop()
+        rows=self.fixture()
+        rows.pop()
         result=summarize(rows)[0]
         self.assertEqual(result['missing_slots'],[2])
         self.assertIsNone(result['metrics']['first_game_gdi_submit']['all_initial'])
@@ -49,7 +50,8 @@ class StartupSummaryTests(unittest.TestCase):
         self.assertEqual(result['metrics']['first_game_gdi_submit']['first'],3.2)
 
     def test_failed_first_generation_is_not_completed_by_replacement(self):
-        rows=self.fixture(); rows[2]['rows']=rows[2]['rows'][:1]
+        rows=self.fixture()
+        rows[2]['rows']=rows[2]['rows'][:1]
         rows[1]['rows'] += [point('tile_spawn_begin',110.),point('tile_spawned',110.1,target_pid=3,slot=1)]
         rows.append(process(3,999,rows[2]['parent'],[
             dict(event='process_entry',monotonic=110.5),point('first_game_gdi_submit',111.,slot=1)]))
@@ -57,4 +59,5 @@ class StartupSummaryTests(unittest.TestCase):
         self.assertIsNone(result['metrics']['first_game_gdi_submit']['all_initial'])
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

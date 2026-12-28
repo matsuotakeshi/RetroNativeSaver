@@ -17,7 +17,8 @@ class CoreOptionCompatibilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         root=Path(__file__).parent
-        source=(root/'native_saver.py').read_text(encoding='utf-8'); tree=ast.parse(source)
+        source=(root/'native_saver.py').read_text(encoding='utf-8')
+        tree=ast.parse(source)
         decode=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='decode_cstr')
         core=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='LibretroCore')
         from test_environment_boundaries import restore_environment_core
@@ -38,20 +39,29 @@ class CoreOptionCompatibilityTests(unittest.TestCase):
         results=[]
         for api in self.apis:
             core=SimpleNamespace(variables=copy.deepcopy(initial or {}),core_option_overrides=copy.deepcopy(overrides or {}),trace_core_vars=trace)
-            variables=core.variables; override_map=core.core_option_overrides
-            log=io.StringIO(); events=[]
+            variables=core.variables
+            override_map=core.core_option_overrides
+            log=io.StringIO()
+            events=[]
             with contextlib.redirect_stdout(log):
                 for batch in registrations:
                     array=(Variable*(len(batch)+1))()
-                    for i,(key,value) in enumerate(batch):array[i].key=key; array[i].value=value
-                    try:events.append(('set',api(core,16,ctypes.addressof(array))))
-                    except Exception as exc:events.append(('error',type(exc).__name__,str(exc)))
+                    for i,(key,value) in enumerate(batch):
+                        array[i].key=key
+                        array[i].value=value
+                    try:
+                        events.append(('set',api(core,16,ctypes.addressof(array))))
+                    except Exception as exc:
+                        events.append(('error',type(exc).__name__,str(exc)))
                 for key in queries:
                     value=Variable(key,b'old')
-                    try:events.append(('get',api(core,15,ctypes.addressof(value)),value.value))
-                    except Exception as exc:events.append(('error',type(exc).__name__,str(exc),value.value))
+                    try:
+                        events.append(('get',api(core,15,ctypes.addressof(value)),value.value))
+                    except Exception as exc:
+                        events.append(('error',type(exc).__name__,str(exc),value.value))
                 events.append(('null',api(core,15,None)))
-            self.assertIs(core.variables,variables); self.assertIs(core.core_option_overrides,override_map)
+            self.assertIs(core.variables,variables)
+            self.assertIs(core.core_option_overrides,override_map)
             results.append((events,core.variables,core.core_option_overrides,log.getvalue()))
         self.assertEqual(*results)
         return results[1]

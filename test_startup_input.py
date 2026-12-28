@@ -20,7 +20,9 @@ class StartupInputTests(unittest.TestCase):
         self.assertEqual(inputs.count,2)
 
     def test_no_input_to_other_buttons_devices_or_ports(self):
-        inputs=StartTwice(); inputs.advance(0); inputs.advance(5)
+        inputs=StartTwice()
+        inputs.advance(0)
+        inputs.advance(5)
         for args in [(1,1,0,3),(0,3,0,3),(0,1,1,3),(0,1,0,0),(0,1,0,8)]:
             self.assertEqual(inputs.state(*args),0)
         self.assertEqual(StartTwice().state(0,1,0,3),0)

@@ -42,7 +42,8 @@ class StartupBoundaryCompatibilityTests(harness.StartupCompatibilityTests):
                        {'resolve_app_relative_path','prepare_dolphin_user_config','start_slot_with_retry'}]
                 fn=next(n for n in nodes if n.name=='start_slot_with_retry')
                 setup='favorite_retries = None\n'
-                if exhausted: setup+='catalogs = {initial_system["id"]: [initial_rom]}\n'
+                if exhausted:
+                    setup+='catalogs = {initial_system["id"]: [initial_rom]}\n'
                 fn.body[1:1]=ast.parse(setup).body
                 code=compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),str(path),'exec')
                 outcomes.append(self.run_case(code,retry=True))
@@ -64,19 +65,25 @@ class NormalRetryCandidateTests(unittest.TestCase):
         cls.legacy=staticmethod(ns['choose'])
 
     def compare(self,args,seed=0):
-        results=[]; saved=random.getstate()
+        results=[]
+        saved=random.getstate()
         try:
             for fn in (self.legacy,slot_selection.normal_retry_candidate):
-                data=copy.deepcopy(args); before=copy.deepcopy(data)
-                random.seed(seed); log=io.StringIO()
+                data=copy.deepcopy(args)
+                before=copy.deepcopy(data)
+                random.seed(seed)
+                log=io.StringIO()
                 with contextlib.redirect_stdout(log):
-                    try: result=('ok',fn(*data))
-                    except Exception as exc: result=('error',type(exc).__name__,str(exc))
+                    try:
+                        result=('ok',fn(*data))
+                    except Exception as exc:
+                        result=('error',type(exc).__name__,str(exc))
                 self.assertEqual(data,before)
                 results.append((result,log.getvalue(),random.getstate()))
             self.assertEqual(*results)
             return results[1][0]
-        finally: random.setstate(saved)
+        finally:
+            random.setstate(saved)
 
     def test_preferred_system_and_replacement_budget(self):
         a={'id':'a','resource_group':'heavy_cd','resource_weight':1}
