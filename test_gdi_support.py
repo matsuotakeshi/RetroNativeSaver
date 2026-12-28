@@ -4,18 +4,24 @@ import ast
 from pathlib import Path
 
 
-def drawing_nodes(source):
+def drawing_nodes(source, legacy_title=False):
     tree = ast.parse(source)
-    if any(isinstance(n, ast.ImportFrom) and n.module == "gdi_surface" for n in tree.body):
-        surface = ast.parse(Path(__file__).with_name("gdi_surface.py").read_text(encoding="utf-8"))
-        return [*surface.body, *tree.body]
-    return tree.body
+    nodes = []
+    for module in ("gdi_surface", "gdi_window"):
+        if any(isinstance(n, ast.ImportFrom) and n.module == module for n in tree.body):
+            content = Path(__file__).with_name(module + ".py").read_text(encoding="utf-8")
+            if module == "gdi_window" and legacy_title:
+                content = content.replace(
+                    'f"Retro Native Saver {APP_VERSION}"', '"Retro Native Saver v0.20.100"'
+                )
+            nodes.extend(ast.parse(content).body)
+    return [*nodes, *tree.body]
 
 
-def drawing_classes(source, keep):
+def drawing_classes(source, keep, legacy_title=False):
     classes = [
         n
-        for n in drawing_nodes(source)
+        for n in drawing_nodes(source, legacy_title)
         if isinstance(n, ast.ClassDef) and n.name in ("GDIDrawingSurface", "GDIWindow")
     ]
     for cls in classes:

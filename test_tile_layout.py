@@ -173,12 +173,13 @@ class PersistenceTests(unittest.TestCase):
 
 class LiveTests(unittest.TestCase):
     def test_actual_window_proc_consumes_page_keys_but_retains_exit_paths(self):
-        source = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
+        source = ast.parse(Path(__file__).with_name("gdi_window.py").read_text(encoding="utf-8"))
+        abi_tree = ast.parse(Path(__file__).with_name("win32_abi.py").read_text(encoding="utf-8"))
         cls = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == "GDIWindow")
         proc = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "_proc")
         constants = [
             n
-            for n in source.body
+            for n in abi_tree.body
             if isinstance(n, ast.Assign)
             and any(isinstance(t, ast.Name) and t.id.startswith("WM_") for t in n.targets)
         ]
