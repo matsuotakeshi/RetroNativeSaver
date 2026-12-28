@@ -9,6 +9,7 @@ import libretro_abi as abi
 
 SOURCE = Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8")
 TREE = ast.parse(SOURCE)
+ABI_TREE = ast.parse(Path(__file__).with_name("win32_abi.py").read_text(encoding="utf-8"))
 STRUCTURES = {
     "RECT",
     "POINT",
@@ -73,7 +74,7 @@ CONSTANTS = {
 }
 NODES = [
     n
-    for n in TREE.body
+    for n in (*ABI_TREE.body, *TREE.body)
     if (isinstance(n, ast.ClassDef) and n.name in STRUCTURES | {"GDIDrawingSurface", "GDIWindow"})
     or (
         isinstance(n, ast.Assign)

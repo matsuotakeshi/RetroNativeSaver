@@ -19,7 +19,8 @@ def gdi(source):
 
 @cache
 def drawing_code(source):
-    tree = ast.parse(source)
+    abi_source = (ROOT / "win32_abi.py").read_text(encoding="utf-8") if source == NEW else source
+    tree = ast.parse(abi_source)
     keep = CHANGED | ADDED | {"_fit_inside", "_pack_dib_rows"}
     names = {"BITMAPINFOHEADER", "RGBQUAD", "BITMAPINFO", "BITMAPINFO_MASKS"}
     structures = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name in names]
