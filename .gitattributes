@@ -1,4 +1,31 @@
-# Preserve historical fixture bytes used by regression comparisons.
+# Preserve unknown files and historical fixture bytes by default.
 * -text
+
+# Store managed text as LF in Git; enforce the checkout convention.
+*.py text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.html text eol=lf
+*.ps1 text eol=lf
+*.spec text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.editorconfig text eol=lf
+
+# Windows command scripts are LF in Git and CRLF in the working tree.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Never normalize historical snapshots, third-party material or core files.
+/tests_fixtures/** -text !eol
+/third_party/** -text !eol
+/cores/** -text !eol
+/LICENSE -text !eol
+/COPYRIGHT -text !eol
+
 *.zip binary
 *.ico binary

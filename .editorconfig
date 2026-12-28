@@ -1,0 +1,26 @@
+root = true
+
+[*.{py,json,toml,yaml,yml,md,txt,html,ps1,spec}]
+end_of_line = lf
+
+[.gitattributes]
+end_of_line = lf
+
+[.gitignore]
+end_of_line = lf
+
+[.editorconfig]
+end_of_line = lf
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# Do not impose an editor newline conversion on byte-preserved material.
+[tests_fixtures/**]
+end_of_line = unset
+
+[third_party/**]
+end_of_line = unset
+
+[cores/**]
+end_of_line = unset
