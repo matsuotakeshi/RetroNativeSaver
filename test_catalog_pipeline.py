@@ -16,8 +16,8 @@ class CatalogPipelineTests(unittest.TestCase):
         cls.legacy = (root / "tests_fixtures/legacy_catalog_pipeline_v074.py").read_text(
             encoding="utf-8"
         )
-        source = (root / "native_saver.py").read_text(encoding="utf-8")
-        main = source.index("def main():")
+        source = (root / "runtime_catalogs.py").read_text(encoding="utf-8")
+        main = source.index("def prepare_runtime_catalogs(")
         marker = "    from rom_catalog import build_catalogs\n"
         start = source.find(marker, main)
         if start < 0:
@@ -54,7 +54,11 @@ class CatalogPipelineTests(unittest.TestCase):
                 return _title_key(path)
 
             ns = dict(
-                scan_roms=scan, _title_key=key, startup=startup_timing, APP_DIR=Path("test-app")
+                scan_roms=scan,
+                _title_key=key,
+                startup=startup_timing,
+                APP_DIR=Path("test-app"),
+                app_dir=Path("test-app"),
             )
             exec(compile(code, "<pipeline>", "exec"), ns)
             # Compare the existing live-scan path; fixed-file hits/failures have
@@ -141,6 +145,108 @@ class CatalogPipelineTests(unittest.TestCase):
         ):
             for titles in ({}, {"a": None}, {"a": []}):
                 self.compare([system], {"a": [Path("game.zip")]}, titles)
+
+
+class RuntimeCatalogPreparationTests(unittest.TestCase):
+    def test_catalog_order_and_favorite_view(self):
+        from runtime_catalogs import prepare_runtime_catalogs
+
+        for worker, independent in ((False, False), (True, True), (True, False)):
+            with self.subTest(worker=worker, independent=independent):
+                systems = [{"id": "a"}]
+                cfg = {"independent_slots_enabled": independent}
+                quarantine = {"A": {"failed.rom"}}
+                titles = {"a": {"game": "Game"}}
+                catalog = {"a": [Path("game.rom")]}
+                filtered = {"a": []}
+                api = object()
+                events = []
+
+                def trace(phase):
+                    events.append(("trace", phase))
+
+                def load_titles(given):
+                    self.assertIs(given, systems)
+                    events.append(("titles",))
+                    return titles
+
+                def measure(label, func, *args, **kwargs):
+                    events.append(("measure", label))
+                    return func(*args, **kwargs)
+
+                def build(given, given_titles, is_worker, blocked, trace_fn, *, catalog_path):
+                    self.assertIs(given, systems)
+                    self.assertIs(given_titles, titles)
+                    self.assertEqual(is_worker, worker)
+                    self.assertIs(blocked, quarantine)
+                    self.assertIs(trace_fn, trace)
+                    self.assertEqual(catalog_path, Path("app/state/rom_catalog.json"))
+                    events.append(("catalog",))
+                    return catalog
+
+                def resolve_api():
+                    events.append(("api",))
+                    return api
+
+                def load_state(
+                    given_api, given_systems, given_catalog, given_cfg, *, whitelist_seed
+                ):
+                    self.assertIs(given_api, api)
+                    self.assertIs(given_systems, systems)
+                    self.assertIs(given_catalog, catalog)
+                    self.assertIs(given_cfg, cfg)
+                    self.assertTrue(whitelist_seed)
+                    events.append(("persistent",))
+                    return None, {}, {}, filtered
+
+                with (
+                    patch.object(startup_timing, "measure", side_effect=measure),
+                    patch.object(rom_catalog, "build_catalogs", side_effect=build),
+                    patch("runtime_catalogs.load_state", side_effect=load_state),
+                ):
+                    result = prepare_runtime_catalogs(
+                        Path("app"),
+                        systems,
+                        cfg,
+                        worker,
+                        quarantine,
+                        load_titles,
+                        trace,
+                        resolve_api,
+                    )
+                expected = [
+                    ("trace", "TITLE_CATALOG"),
+                    ("measure", "title_catalog"),
+                    ("titles",),
+                    ("measure", "rom_catalog_all"),
+                    ("catalog",),
+                ]
+                if worker and not independent:
+                    expected.extend([("api",), ("measure", "cycle_safety"), ("persistent",)])
+                self.assertEqual(events, expected)
+                self.assertIs(result[0], titles)
+                self.assertIs(result[1], filtered if worker and not independent else catalog)
+                self.assertIs(result[2], catalog)
+
+    def test_title_failure_does_not_start_catalog_or_resolve_api(self):
+        from runtime_catalogs import prepare_runtime_catalogs
+
+        def fail_titles(systems):
+            raise OSError("title load failed")
+
+        def resolve_api():
+            self.fail("API must not be resolved after failed title loading")
+
+        with (
+            patch.object(rom_catalog, "build_catalogs") as build,
+            patch("runtime_catalogs.load_state") as load_state,
+        ):
+            with self.assertRaisesRegex(OSError, "title load failed"):
+                prepare_runtime_catalogs(
+                    Path("app"), [], {}, True, {}, fail_titles, lambda phase: None, resolve_api
+                )
+            build.assert_not_called()
+            load_state.assert_not_called()
 
 
 if __name__ == "__main__":
