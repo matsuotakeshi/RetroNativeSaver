@@ -176,6 +176,33 @@ def load_cycle_favorites(favorites_path, systems, catalogs, failed_roms):
     return favorites
 
 
+def refresh_scheduler_favorites(favorites_path, favorite_stamp, favorites, systems, catalogs):
+    """Reload only when the file stamp changes; keep unchanged match identity."""
+    import startup_timing as startup
+
+    try:
+        stat = Path(favorites_path).stat()
+        stamp = (stat.st_mtime_ns, stat.st_size)
+    except FileNotFoundError:
+        stamp = None
+    if stamp != favorite_stamp:
+        favorite_stamp = stamp
+        try:
+            favorites = startup.measure(
+                "favorites_match",
+                favorite_candidates,
+                systems,
+                catalogs,
+                load_favorites(favorites_path),
+            )
+            startup.point("favorites_matched", count=len(favorites))
+        except (ValueError, OSError) as exc:
+            favorites = []
+            print(f"[favorites] configuration error: {exc}", flush=True)
+
+    return favorite_stamp, favorites
+
+
 def cycle_favorite_retries(i, system, rom, favorites, picks, slot_count, cfg):
     favorite_retries = None
     if i == 0 and any(x["id"] == system["id"] and r == rom for x, r in favorites):

@@ -336,9 +336,8 @@ class SchedulerBoundaryTests(unittest.TestCase):
                 )
             self.assertEqual(items, [])
             self.assertIn("configuration error", log.getvalue())
-            with patch.object(
-                current,
-                "load_favorites",
+            with patch(
+                "favorites.load_favorites",
                 side_effect=AssertionError("must not retry unchanged file"),
             ):
                 current._refresh_scheduler_favorites(path, stamp, items, systems, catalogs)

@@ -11,7 +11,7 @@ import tempfile
 import time
 from process_cleanup import close_job, close_trace, cleanup_scheduler, dispose_slot
 
-from favorites import load_favorites, favorite_candidates
+from favorites import refresh_scheduler_favorites as _refresh_scheduler_favorites
 from runtime_policy import (
     DEFAULT_CYCLE_SECONDS,
     duration_seconds,
@@ -176,30 +176,6 @@ def _load_scheduler_state(api, systems, catalogs, cfg):
     from runtime_catalogs import load_state
 
     return load_state(api, systems, catalogs, cfg)
-
-
-def _refresh_scheduler_favorites(favorites_path, favorite_stamp, favorites, systems, catalogs):
-    try:
-        stat = Path(favorites_path).stat()
-        stamp = (stat.st_mtime_ns, stat.st_size)
-    except FileNotFoundError:
-        stamp = None
-    if stamp != favorite_stamp:
-        favorite_stamp = stamp
-        try:
-            favorites = startup.measure(
-                "favorites_match",
-                favorite_candidates,
-                systems,
-                catalogs,
-                load_favorites(favorites_path),
-            )
-            startup.point("favorites_matched", count=len(favorites))
-        except (ValueError, OSError) as exc:
-            favorites = []
-            print(f"[favorites] configuration error: {exc}", flush=True)
-
-    return favorite_stamp, favorites
 
 
 def _prepare_slot_launch(api, win, rects, cfg, title_maps, folder, index, pick, duration, tag):
