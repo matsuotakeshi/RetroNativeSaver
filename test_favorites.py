@@ -12,6 +12,14 @@ from favorites import load_favorites, save_favorites, favorite_candidates
 
 
 class FavoriteTests(unittest.TestCase):
+    def test_legacy_editor_entry_delegates_to_product_ui(self):
+        from favorites import show_favorites_editor
+
+        args = (Path("app"), Path("systems"), Path("favorites.json"))
+        with patch("favorites_editor.show_favorites_editor") as editor:
+            self.assertIs(show_favorites_editor(*args), editor.return_value)
+            editor.assert_called_once_with(*args)
+
     @classmethod
     def setUpClass(cls):
         tree = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
