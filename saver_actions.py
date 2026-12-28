@@ -1,4 +1,5 @@
 """Explicit in-saver list edits. Reload, validate, back up, then atomically save."""
+
 import datetime
 import json
 import os
@@ -12,26 +13,34 @@ from rom_list_policy import _persistent_entry_for_rom, _persistent_whitelisted_r
 
 def save_checked(path, data, original):
     from file_transaction import file_locks
+
     with file_locks(path):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = None
         try:
-            with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent,
-                                             prefix=path.name+'.', suffix='.tmp', delete=False) as f:
+            with tempfile.NamedTemporaryFile(
+                "w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=path.name + ".",
+                suffix=".tmp",
+                delete=False,
+            ) as f:
                 temporary = Path(f.name)
                 json.dump(data, f, ensure_ascii=False, indent=2)
-                f.write('\n')
+                f.write("\n")
                 f.flush()
                 os.fsync(f.fileno())
             if (path.read_bytes() if path.exists() else None) != original:
-                raise RuntimeError(f'{path.name}: another edit detected; try again')
+                raise RuntimeError(f"{path.name}: another edit detected; try again")
             if original is not None:
-                stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-                backup = path.with_name(path.name+f'.{stamp}.{uuid.uuid4().hex[:8]}.bak')
-                with backup.open('xb') as f:
+                stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                backup = path.with_name(path.name + f".{stamp}.{uuid.uuid4().hex[:8]}.bak")
+                with backup.open("xb") as f:
                     f.write(original)
             from file_transaction import replace_checked
+
             replace_checked(temporary, path, original)
         finally:
             if temporary is not None:
@@ -40,24 +49,27 @@ def save_checked(path, data, original):
 
 def blacklist_rom(black_path, white_path, seed_path, system_name, rom_name):
     from file_transaction import file_locks
+
     with file_locks(black_path, white_path):
-        black, black_raw = read_state(black_path, 'black')
-        white, white_raw = read_state(white_path, 'white')
+        black, black_raw = read_state(black_path, "black")
+        white, white_raw = read_state(white_path, "white")
         if white_raw is None and seed_path and Path(seed_path).exists():
-            white, _ = read_state(seed_path, 'white')
+            white, _ = read_state(seed_path, "white")
         # Match every case variant; the explicit user action must not be rescued
         # by an existing whitelist entry on the next saver launch.
         removed = 0
-        for name, roms in white['systems'].items():
+        for name, roms in white["systems"].items():
             if name.casefold() == system_name.casefold():
                 kept = [r for r in roms if r.casefold() != rom_name.casefold()]
-                removed += len(roms)-len(kept)
-                white['systems'][name] = kept
-        stored = next((s for s in black['systems'] if s.casefold() == system_name.casefold()), system_name)
+                removed += len(roms) - len(kept)
+                white["systems"][name] = kept
+        stored = next(
+            (s for s in black["systems"] if s.casefold() == system_name.casefold()), system_name
+        )
         _, entry = _persistent_entry_for_rom(black, stored, rom_name, create=True)
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         entry.update(blacklisted=True, manual_blacklisted=True, manual_blacklisted_utc=now)
-        entry.setdefault('blacklisted_utc', now)
+        entry.setdefault("blacklisted_utc", now)
         # Do not invent crashes or overwrite the existing failure evidence.
         # Black first, white second: if the second commit fails, the whitelist
         # still rescues this ROM. The caller reports failure and keeps the tile.
@@ -69,48 +81,61 @@ def blacklist_rom(black_path, white_path, seed_path, system_name, rom_name):
 
 def add_favorite(path, system, rom, catalogs):
     from file_transaction import file_locks
+
     with file_locks(path):
         from favorites import validate_favorites, favorite_candidates
+
         path = Path(path)
         raw = path.read_bytes() if path.exists() else None
-        data = json.loads(raw.decode('utf-8-sig')) if raw is not None else {'enabled': True, 'items': []}
+        data = (
+            json.loads(raw.decode("utf-8-sig"))
+            if raw is not None
+            else {"enabled": True, "items": []}
+        )
         clean = validate_favorites(data)
         # Use the same basename/absolute path/junction rules as runtime selection.
-        matched = favorite_candidates([system], catalogs, dict(clean, enabled=True), log=lambda _: None)
+        matched = favorite_candidates(
+            [system], catalogs, dict(clean, enabled=True), log=lambda _: None
+        )
         if any(p == rom for _, p in matched):
             return False
-        data.setdefault('items', []).append({'system': system['id'], 'rom': str(rom.resolve())})
+        data.setdefault("items", []).append({"system": system["id"], "rom": str(rom.resolve())})
         save_checked(path, data, raw)
         return True
 
 
 def remove_favorite(path, system, rom, catalogs):
     from file_transaction import file_locks
+
     with file_locks(path):
         """Remove every registration matching this ROM, preserving unrelated data."""
         from favorites import validate_favorites, favorite_candidates
+
         path = Path(path)
         raw = path.read_bytes() if path.exists() else None
         if raw is None:
             return False
-        data = json.loads(raw.decode('utf-8-sig'))
+        data = json.loads(raw.decode("utf-8-sig"))
         validate_favorites(data)
         kept, matches = [], {}
-        for item in data.get('items', []):
+        for item in data.get("items", []):
             # Keep the original entries, including unknown fields and auto inputs.
-            key = (item['system'].strip().casefold(), item['rom'].strip().replace('\\', '/').casefold())
+            key = (
+                item["system"].strip().casefold(),
+                item["rom"].strip().replace("\\", "/").casefold(),
+            )
             if key not in matches:
-                if key[0] != str(system['id']).casefold():
+                if key[0] != str(system["id"]).casefold():
                     matches[key] = False
                 else:
-                    clean = validate_favorites({'items': [item]})
+                    clean = validate_favorites({"items": [item]})
                     matched = favorite_candidates([system], catalogs, clean, log=lambda _: None)
                     matches[key] = any(p == rom for _, p in matched)
             if not matches[key]:
                 kept.append(item)
-        if len(kept) == len(data.get('items', [])):
+        if len(kept) == len(data.get("items", [])):
             return False
-        data['items'] = kept
+        data["items"] = kept
         save_checked(path, data, raw)
         return True
 
@@ -118,14 +143,17 @@ def remove_favorite(path, system, rom, catalogs):
 def refresh_safety(safety):
     """Manual edits happen in the scheduler; its supervisor must not save stale state."""
     try:
-        black, _ = read_state(safety.persistent_rom_blacklist_path, 'black')
-        white = {'systems': {}}
+        black, _ = read_state(safety.persistent_rom_blacklist_path, "black")
+        white = {"systems": {}}
         if safety.persistent_rom_whitelist_enabled:
-            white, raw = read_state(safety.persistent_rom_whitelist_path, 'white')
+            white, raw = read_state(safety.persistent_rom_whitelist_path, "white")
             if raw is None and safety.persistent_rom_whitelist_seed_path.exists():
-                white, _ = read_state(safety.persistent_rom_whitelist_seed_path, 'white')
+                white, _ = read_state(safety.persistent_rom_whitelist_seed_path, "white")
     except (OSError, ValueError) as exc:
-        print(f'[saver-control] cannot refresh persistent lists: {exc}; keeping session safety', flush=True)
+        print(
+            f"[saver-control] cannot refresh persistent lists: {exc}; keeping session safety",
+            flush=True,
+        )
         return False
     whitelisted = _persistent_whitelisted_roms(white)
     safety.persistent_rom_state = black
@@ -137,6 +165,7 @@ def refresh_safety(safety):
 
 def record_failure_with_fresh_lists(safety, snapshot, watchdog):
     from file_transaction import file_locks
+
     with file_locks(safety.persistent_rom_blacklist_path, safety.persistent_rom_whitelist_path):
         enabled = safety.persistent_rom_blacklist_enabled
         if not refresh_safety(safety):
@@ -147,4 +176,3 @@ def record_failure_with_fresh_lists(safety, snapshot, watchdog):
             safety.record_runtime_failure(snapshot, watchdog)
         finally:
             safety.persistent_rom_blacklist_enabled = enabled
-

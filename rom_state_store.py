@@ -146,14 +146,12 @@ def _load_persistent_rom_whitelist(path, seed_path=None):
                 if not path.exists():
                     _write_state_json(path, seed_raw)
             print(
-                f"[persistent-safety] seeded whitelist from "
-                f"{seed_path} -> {path}",
+                f"[persistent-safety] seeded whitelist from {seed_path} -> {path}",
                 flush=True,
             )
         except Exception as exc:
             print(
-                f"[persistent-safety] could not seed whitelist "
-                f"from {seed_path}: {exc}",
+                f"[persistent-safety] could not seed whitelist from {seed_path}: {exc}",
                 flush=True,
             )
 
@@ -164,8 +162,7 @@ def _load_persistent_rom_whitelist(path, seed_path=None):
         return _read_state_json(path)
     except Exception as exc:
         print(
-            f"[persistent-safety] could not read whitelist "
-            f"{path}: {exc}; using empty whitelist",
+            f"[persistent-safety] could not read whitelist {path}: {exc}; using empty whitelist",
             flush=True,
         )
         return _empty_persistent_rom_whitelist()
@@ -200,10 +197,13 @@ def _record_failure_in_state(
     if previous_session == session_id:
         return int(entry.get("failure_sessions", 0)), False, True
 
-    failure_sessions = max(
-        0,
-        int(entry.get("failure_sessions", 0)),
-    ) + 1
+    failure_sessions = (
+        max(
+            0,
+            int(entry.get("failure_sessions", 0)),
+        )
+        + 1
+    )
 
     already_blacklisted = bool(entry.get("blacklisted", False))
     newly_blacklisted = not already_blacklisted and failure_sessions >= threshold_sessions

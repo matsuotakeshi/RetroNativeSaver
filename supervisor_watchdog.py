@@ -25,15 +25,14 @@ def terminate_hung_worker(proc, kernel32, restart_exit_code):
             proc.terminate()
     except Exception as exc:
         print(
-            f"[watchdog] terminate warning: "
-            f"{exc}",
+            f"[watchdog] terminate warning: {exc}",
             flush=True,
         )
         try:
             proc.kill()
         except Exception as kill_exc:
             if proc.poll() is None:
-                print(f'[watchdog] kill failed: {kill_exc}; closing session Job', flush=True)
+                print(f"[watchdog] kill failed: {kill_exc}; closing session Job", flush=True)
                 return False
     # A successful API call only requests termination. The monitor separately
     # checks that the process actually exits, without blocking the window pump.
@@ -112,8 +111,7 @@ class WorkerWatchdog:
                                 return 1
 
                             print(
-                                "[watchdog] terminating hung worker "
-                                "with recycle exit code",
+                                "[watchdog] terminating hung worker with recycle exit code",
                                 flush=True,
                             )
 

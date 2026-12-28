@@ -8,8 +8,14 @@ import tempfile
 
 FORMAT = 1  # Bump if scanning/canonicalization semantics change.
 SCAN_KEYS = (
-    "rom_dir", "extensions", "recursive", "validate_archive_contents",
-    "disk_boot_mode", "archive_mode", "content_extensions", "exclude_name_contains",
+    "rom_dir",
+    "extensions",
+    "recursive",
+    "validate_archive_contents",
+    "disk_boot_mode",
+    "archive_mode",
+    "content_extensions",
+    "exclude_name_contains",
 )
 
 
@@ -97,6 +103,7 @@ def cached_roms(system, saved, catalogs):
     if system["id"] == "msx":
         # Filter old snapshots in memory without a rescan or format change.
         from rom_catalog import is_msx_boot_candidate
+
         roms = [path for path in roms if is_msx_boot_candidate(system, path)]
         removed = len(item["roms"]) - len(roms)
         if removed:
@@ -112,20 +119,23 @@ def write_catalog(path, systems, progress=None):
     from catalog_paths import CatalogPaths
     from rom_catalog import scan_roms
     from startup_timing import span
+
     saved = {}
     for system in systems:
         if not system.get("enabled", True):
             continue
         if str(system.get("render_backend", "software")).lower() not in (
-            "software", "opengl", "glcore"
+            "software",
+            "opengl",
+            "glcore",
         ):
             continue
         sid = system["id"]
         if sid in saved:
-            raise ValueError(f'Duplicate system id: {sid}')
+            raise ValueError(f"Duplicate system id: {sid}")
         if not Path(system["rom_dir"]).is_dir():
             raise OSError(f"ROM directory unavailable: {system['rom_dir']}; previous catalog kept")
-        print(f'[fixed-catalog] updating [{sid}]', flush=True)
+        print(f"[fixed-catalog] updating [{sid}]", flush=True)
         with span("fixed_catalog_update_scan", system=sid):
             roms = scan_roms(system, progress=progress)
         paths = CatalogPaths()
@@ -140,8 +150,12 @@ def write_catalog(path, systems, progress=None):
     name = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent,
-            prefix=path.name + ".", suffix=".tmp", delete=False,
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=path.name + ".",
+            suffix=".tmp",
+            delete=False,
         ) as f:
             name = f.name
             json.dump(data, f, ensure_ascii=True, separators=(",", ":"))
@@ -152,30 +166,31 @@ def write_catalog(path, systems, progress=None):
         if name and Path(name).exists():
             Path(name).unlink()
     count = sum(len(item["roms"]) for item in saved.values())
-    print(f'[fixed-catalog] complete: {path}; systems={len(saved)} ROMs={count}', flush=True)
+    print(f"[fixed-catalog] complete: {path}; systems={len(saved)} ROMs={count}", flush=True)
     return count
 
 
 def update_from_config(app_dir, cfg):
     folder = Path(app_dir) / cfg.get("systems_dir", "systems")
     if not folder.is_dir():
-        raise OSError(f'Systems directory unavailable: {folder}')
+        raise OSError(f"Systems directory unavailable: {folder}")
     # The interactive updater rejects malformed JSON rather than replacing a
     # good catalog with an accidentally incomplete set of systems.
     systems = []
     for path in sorted(folder.glob("*.json")):
         system = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(system, dict) or not isinstance(system.get("id"), str):
-            raise ValueError(f'Invalid system: {path}')
+            raise ValueError(f"Invalid system: {path}")
         systems.append(system)
     if not systems:
-        raise ValueError(f'No systems found: {folder}')
+        raise ValueError(f"No systems found: {folder}")
     return write_catalog(Path(app_dir) / "state/rom_catalog.json", systems)
 
 
 def run_update_command(app_dir, argv):
     import argparse
     from launch_options import load_config
+
     parser = argparse.ArgumentParser(
         description="Update the fixed ROM catalog without starting emulators."
     )
@@ -185,6 +200,6 @@ def run_update_command(app_dir, argv):
     try:
         update_from_config(app_dir, load_config(args.config))
     except Exception as exc:
-        print(f'[fixed-catalog] update failed; previous catalog kept: {exc}', flush=True)
+        print(f"[fixed-catalog] update failed; previous catalog kept: {exc}", flush=True)
         return 1
     return 0

@@ -74,8 +74,13 @@ def draw(owner, gdi, size_type, system, game, x, y, w, h, cfg):
             return
         left, top = x + margin, y + margin
         checked(
-            "IntersectClipRect", gdi.IntersectClipRect, dc, left, top,
-            left + box_width, top + box_height,
+            "IntersectClipRect",
+            gdi.IntersectClipRect,
+            dc,
+            left,
+            top,
+            left + box_width,
+            top + box_height,
         )
         owner._draw_overlay_background(
             left, top, box_width, box_height, int(cfg.get("background_alpha", 112))
@@ -102,12 +107,15 @@ def draw(owner, gdi, size_type, system, game, x, y, w, h, cfg):
             for text, units, color_key, advance in state["runs"]:
                 default = "#909090" if color_key == "system_color" else "#B8B8B8"
                 color = owner._colorref_from_hex(cfg.get(color_key, default))
+                checked("SetTextColor", gdi.SetTextColor, dc, color, invalid=(None, -1, 0xFFFFFFFF))
                 checked(
-                    "SetTextColor", gdi.SetTextColor, dc, color, invalid=(None, -1, 0xFFFFFFFF)
-                )
-                checked(
-                    "TextOutW", gdi.TextOutW, dc, left + padding + offset + advance,
-                    top + padding, text, units,
+                    "TextOutW",
+                    gdi.TextOutW,
+                    dc,
+                    left + padding + offset + advance,
+                    top + padding,
+                    text,
+                    units,
                 )
     finally:
         checked("RestoreDC", gdi.RestoreDC, dc, saved)

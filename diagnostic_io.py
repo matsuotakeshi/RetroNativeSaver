@@ -180,20 +180,19 @@ def log_runtime_trace_snapshot(mm, worker_pid, reason):
     snapshot = read_runtime_trace(mm)
     if not snapshot:
         print(
-            f"[runtime-trace] worker pid={worker_pid} "
-            f"reason={reason} no trace record",
+            f"[runtime-trace] worker pid={worker_pid} reason={reason} no trace record",
             flush=True,
         )
         return None
 
     print(
         f"[runtime-trace] worker pid={worker_pid} reason={reason} "
-        f"last phase={snapshot["phase"]} "
-        f"cycle={snapshot["cycle"]} "
-        f"slot={snapshot["slot"]} "
-        f"[{snapshot["system"]}] {snapshot["rom"]} "
-        f"loop={snapshot["loop_count"]} "
-        f"call={snapshot["call_count"]}",
+        f"last phase={snapshot['phase']} "
+        f"cycle={snapshot['cycle']} "
+        f"slot={snapshot['slot']} "
+        f"[{snapshot['system']}] {snapshot['rom']} "
+        f"loop={snapshot['loop_count']} "
+        f"call={snapshot['call_count']}",
         flush=True,
     )
     return snapshot

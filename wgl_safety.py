@@ -5,14 +5,14 @@ from ctypes import byref, c_uint
 
 def checked(operation, result):
     if not result:
-        raise RuntimeError(f'{operation} failed')
+        raise RuntimeError(f"{operation} failed")
     return result
 
 
 def gl_checked(gl, operation):
     error = int(gl.glGetError())
     if error:
-        raise RuntimeError(f'{operation}: OpenGL error 0x{error:04X}')
+        raise RuntimeError(f"{operation}: OpenGL error 0x{error:04X}")
 
 
 def attempt(operation, call, *args):
@@ -20,7 +20,7 @@ def attempt(operation, call, *args):
         checked(operation, call(*args))
         return True
     except Exception as exc:
-        print(f'[wgl-cleanup] {operation}: {exc}', flush=True)
+        print(f"[wgl-cleanup] {operation}: {exc}", flush=True)
         return False
 
 
@@ -44,7 +44,7 @@ def close_resources(owner, gl, user):
                 gl_checked(gl, function)
                 setattr(owner, field, 0)
             except Exception as exc:
-                print(f'[wgl-cleanup] {function}: {exc}', flush=True)
+                print(f"[wgl-cleanup] {function}: {exc}", flush=True)
 
     def context(field, objects):
         handle = getattr(owner, field, None)
@@ -54,7 +54,7 @@ def close_resources(owner, gl, user):
             try:
                 delete_objects(objects)
             except Exception as exc:
-                print(f'[wgl-cleanup] GL cleanup: {exc}', flush=True)
+                print(f"[wgl-cleanup] GL cleanup: {exc}", flush=True)
         # DeleteContext also detaches a context current on this thread. Even if
         # explicit detach fails, try deletion; never clear a failed handle.
         attempt("wglMakeCurrent(detach)", gl.wglMakeCurrent, None, None)
@@ -77,8 +77,7 @@ def close_resources(owner, gl, user):
         )
     context("_bootstrap_hglrc", [])
     live = any(
-        getattr(owner, name, None)
-        for name in ("frontend_hglrc", "core_hglrc", "_bootstrap_hglrc")
+        getattr(owner, name, None) for name in ("frontend_hglrc", "core_hglrc", "_bootstrap_hglrc")
     )
     if not getattr(owner, "frontend_hglrc", None):
         owner.shared_context_enabled = False

@@ -274,7 +274,7 @@ class FavoritePress:
 
     def state(self, port, device, index, ident):
         expected = 1 if self.config["device"] == "joypad" else 3
-        if not self.down or port != 0 or (device & 0xff) != expected or index != 0:
+        if not self.down or port != 0 or (device & 0xFF) != expected or index != 0:
             return 0
         if expected == 1 and ident == 256:
             return ctypes.c_int16(1 << self.ident).value
@@ -291,8 +291,9 @@ class FavoritePress:
             self.ident if down and (self.ident in (8, 9, 13, 27) or 32 <= self.ident <= 126) else 0
         )
         modifiers = (
-            {303: 1, 304: 1, 305: 2, 306: 2, 307: 4, 308: 4,
-             309: 8, 310: 8, 311: 8, 312: 8}.get(self.ident, 0)
+            {303: 1, 304: 1, 305: 2, 306: 2, 307: 4, 308: 4, 309: 8, 310: 8, 311: 8, 312: 8}.get(
+                self.ident, 0
+            )
             if down
             else 0
         )

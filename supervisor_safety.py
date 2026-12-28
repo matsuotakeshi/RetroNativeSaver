@@ -27,19 +27,19 @@ class SupervisorSafety:
     """One saver session owns one instance; call load before starting workers."""
 
     def __init__(self, cfg, resolve_path):
-        self.session_rom_quarantine_enabled = bool(
-            cfg.get("session_rom_quarantine_enabled", True)
-        )
+        self.session_rom_quarantine_enabled = bool(cfg.get("session_rom_quarantine_enabled", True))
 
         self.persistent_rom_blacklist_enabled = bool(
             cfg.get("persistent_rom_blacklist_enabled", True)
         )
         self.persistent_rom_blacklist_threshold_sessions = max(
             2,
-            int(cfg.get(
-                "persistent_rom_blacklist_threshold_sessions",
-                2,
-            )),
+            int(
+                cfg.get(
+                    "persistent_rom_blacklist_threshold_sessions",
+                    2,
+                )
+            ),
         )
         self.persistent_rom_blacklist_path = resolve_path(
             cfg.get("persistent_rom_blacklist_file"),
@@ -59,8 +59,7 @@ class SupervisorSafety:
         )
 
         self.persistent_session_id = (
-            datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
-            + f"-pid{os.getpid()}"
+            datetime.datetime.now().strftime("%Y%m%dT%H%M%S") + f"-pid{os.getpid()}"
         )
 
         self.session_system_crash_limit = max(
@@ -76,12 +75,13 @@ class SupervisorSafety:
         self.worker_start_hang_timeout_seconds = watchdog_timeout("START_ENTER", cfg)
         self.worker_watchdog_poll_seconds = max(
             0.05,
-            float(cfg.get(
-                "worker_watchdog_poll_seconds",
-                0.25,
-            )),
+            float(
+                cfg.get(
+                    "worker_watchdog_poll_seconds",
+                    0.25,
+                )
+            ),
         )
-
 
     def load(self):
         self.persistent_rom_state = _empty_persistent_rom_state()
@@ -91,30 +91,22 @@ class SupervisorSafety:
             self.persistent_rom_state = _load_persistent_rom_state(
                 self.persistent_rom_blacklist_path
             )
-            persistent_blacklisted = _persistent_blacklisted_roms(
-                self.persistent_rom_state
-            )
+            persistent_blacklisted = _persistent_blacklisted_roms(self.persistent_rom_state)
 
-        persistent_rom_whitelist_state = (
-            _empty_persistent_rom_whitelist()
-        )
+        persistent_rom_whitelist_state = _empty_persistent_rom_whitelist()
         self.persistent_whitelisted = {}
         if self.persistent_rom_whitelist_enabled:
-            persistent_rom_whitelist_state = (
-                _load_persistent_rom_whitelist(
-                    self.persistent_rom_whitelist_path,
-                    self.persistent_rom_whitelist_seed_path,
-                )
+            persistent_rom_whitelist_state = _load_persistent_rom_whitelist(
+                self.persistent_rom_whitelist_path,
+                self.persistent_rom_whitelist_seed_path,
             )
             self.persistent_whitelisted = _persistent_whitelisted_roms(
                 persistent_rom_whitelist_state
             )
 
-        effective_persistent_blacklisted, whitelist_rescued = (
-            _apply_persistent_whitelist(
-                persistent_blacklisted,
-                self.persistent_whitelisted,
-            )
+        effective_persistent_blacklisted, whitelist_rescued = _apply_persistent_whitelist(
+            persistent_blacklisted,
+            self.persistent_whitelisted,
         )
 
         # Only failures in this saver session belong here. Workers separately
@@ -124,17 +116,12 @@ class SupervisorSafety:
         self.session_crash_counts = {}
         self.session_disabled_systems = set()
 
-        persistent_blacklist_total = sum(
-            len(names)
-            for names in persistent_blacklisted.values()
-        )
+        persistent_blacklist_total = sum(len(names) for names in persistent_blacklisted.values())
         effective_blacklist_total = sum(
-            len(names)
-            for names in effective_persistent_blacklisted.values()
+            len(names) for names in effective_persistent_blacklisted.values()
         )
         persistent_whitelist_total = sum(
-            len(names)
-            for names in self.persistent_whitelisted.values()
+            len(names) for names in self.persistent_whitelisted.values()
         )
 
         print(
@@ -182,19 +169,14 @@ class SupervisorSafety:
             self.session_disabled_systems,
         )
 
-
     def record_runtime_failure(self, snapshot, watchdog_triggered):
         crash_system = str(snapshot.get("system", "")).strip()
         crash_rom = str(snapshot.get("rom", "")).strip()
         crash_phase = str(snapshot.get("phase", "")).strip()
-        failure_kind = (
-            "hang" if watchdog_triggered else "crash"
-        )
+        failure_kind = "hang" if watchdog_triggered else "crash"
 
         if crash_system:
-            new_count = (
-                self.session_crash_counts.get(crash_system, 0) + 1
-            )
+            new_count = self.session_crash_counts.get(crash_system, 0) + 1
             self.session_crash_counts[crash_system] = new_count
 
             print(
@@ -205,10 +187,7 @@ class SupervisorSafety:
                 flush=True,
             )
 
-            if (
-                self.session_rom_quarantine_enabled
-                and crash_rom
-            ):
+            if self.session_rom_quarantine_enabled and crash_rom:
                 bucket = self.session_quarantine.setdefault(
                     crash_system,
                     set(),
@@ -216,8 +195,7 @@ class SupervisorSafety:
                 if crash_rom not in bucket:
                     bucket.add(crash_rom)
                     print(
-                        f"[session-safety] ROM quarantined "
-                        f"[{crash_system}] {crash_rom}",
+                        f"[session-safety] ROM quarantined [{crash_system}] {crash_rom}",
                         flush=True,
                     )
 
@@ -239,10 +217,7 @@ class SupervisorSafety:
                     "(session quarantine still applies)",
                     flush=True,
                 )
-            elif (
-                self.persistent_rom_blacklist_enabled
-                and crash_rom
-            ):
+            elif self.persistent_rom_blacklist_enabled and crash_rom:
                 (
                     persistent_failures,
                     newly_blacklisted,
@@ -297,4 +272,3 @@ class SupervisorSafety:
                     "next time the screen saver starts",
                     flush=True,
                 )
-

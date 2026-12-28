@@ -22,6 +22,7 @@ def is_msx_boot_candidate(system: dict, path: Path) -> bool:
     if system.get("id") != "msx" or path.suffix.lower() not in {".dsk", ".zip"}:
         return True
     from computer_disks import identity
+
     disk = identity(path)
     return disk is None or disk[1] == 1
 
@@ -39,10 +40,7 @@ def should_exclude_rom(system: dict, path: Path) -> bool:
         "bootrom",
     ]
 
-    configured = [
-        str(x).lower()
-        for x in system.get("exclude_name_contains", [])
-    ]
+    configured = [str(x).lower() for x in system.get("exclude_name_contains", [])]
 
     for token in default_tokens + configured:
         if token and token in name:
@@ -72,8 +70,7 @@ def _report_empty_catalog(system, rom_dir, recursive, extensions):
                 )[:12]
             )
             print(
-                f"[catalog] [{system['name']}] detected file extensions: "
-                f"{summary}",
+                f"[catalog] [{system['name']}] detected file extensions: {summary}",
                 flush=True,
             )
             print(
@@ -120,6 +117,7 @@ def scan_roms(system: dict, progress=None):
 
     roms = []
     from catalog_paths import CatalogPaths
+
     path_info = CatalogPaths()
     excluded = 0
     invalid_archives = 0
@@ -164,10 +162,12 @@ def scan_roms(system: dict, progress=None):
 
     if system.get("disk_boot_mode") == "computer_two_drives":
         from computer_disks import candidates
+
         roms = candidates(roms)
 
     if system.get("disk_boot_mode") == "pc88_two_drives":
         from pc88_disks import boot_candidates
+
         before = len(roms)
         with span("pc88_boot_candidates", input_count=before):
             roms = boot_candidates(roms)
@@ -183,10 +183,7 @@ def scan_roms(system: dict, progress=None):
         details.append(f"{invalid_archives} invalid archive(s)")
 
     if details:
-        print(
-            f"[catalog] [{system['name']}] {len(roms)} ROM(s) "
-            f"({', '.join(details)})"
-        )
+        print(f"[catalog] [{system['name']}] {len(roms)} ROM(s) ({', '.join(details)})")
     else:
         print(f"[catalog] [{system['name']}] {len(roms)} ROM(s)")
 
@@ -196,9 +193,11 @@ def scan_roms(system: dict, progress=None):
     return roms
 
 
-def build_catalogs(systems, title_maps, worker_mode, session_quarantine, write_runtime_trace,
-                   catalog_path=None):
+def build_catalogs(
+    systems, title_maps, worker_mode, session_quarantine, write_runtime_trace, catalog_path=None
+):
     from fixed_rom_catalog import Catalogs, read_catalog, cached_roms
+
     catalogs = Catalogs()
     with span("fixed_catalog_load"):
         saved = read_catalog(catalog_path)
@@ -221,23 +220,22 @@ def build_catalogs(systems, title_maps, worker_mode, session_quarantine, write_r
         with span("rom_scan", system=sid):
             roms = cached_roms(system, saved, catalogs)
             if roms is None:
-                roms = scan_roms(system, progress=lambda count: write_runtime_trace(
-                    "ROM_CATALOG", system=system.get("name", sid), call_count=count))
+                roms = scan_roms(
+                    system,
+                    progress=lambda count: write_runtime_trace(
+                        "ROM_CATALOG", system=system.get("name", sid), call_count=count
+                    ),
+                )
 
         if worker_mode and roms:
-            system_name = str(
-                system.get("name", system.get("id", "?"))
-            )
+            system_name = str(system.get("name", system.get("id", "?")))
             quarantined_names = session_quarantine.get(
                 system_name,
                 set(),
             )
             if quarantined_names:
                 before = len(roms)
-                roms = [
-                    rom for rom in roms
-                    if rom.name.casefold() not in quarantined_names
-                ]
+                roms = [rom for rom in roms if rom.name.casefold() not in quarantined_names]
                 removed = before - len(roms)
                 if removed:
                     print(
@@ -254,10 +252,7 @@ def build_catalogs(systems, title_maps, worker_mode, session_quarantine, write_r
             title_map = title_maps.get(sid, {})
             if title_map:
                 before = len(roms)
-                roms = [
-                    rom for rom in roms
-                    if _title_key(rom) in title_map
-                ]
+                roms = [rom for rom in roms if _title_key(rom) in title_map]
                 removed = before - len(roms)
                 print(
                     f"[catalog] [{system.get('name', sid)}] "

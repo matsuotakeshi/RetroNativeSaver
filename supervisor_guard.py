@@ -78,7 +78,8 @@ class Guard:
         )
         try:
             self.process = subprocess.Popen(
-                command + ["--supervisor-guard", str(os.getpid()), str(creation), tag, str(log_dir)],
+                command
+                + ["--supervisor-guard", str(os.getpid()), str(creation), tag, str(log_dir)],
                 close_fds=True,
                 creationflags=0x08000000,
                 stdin=subprocess.DEVNULL,
@@ -88,7 +89,7 @@ class Guard:
         except Exception:
             self.map.close()
             raise
-        print(f'[supervisor-guard] pid={self.process.pid}; main-thread timeout=30s', flush=True)
+        print(f"[supervisor-guard] pid={self.process.pid}; main-thread timeout=30s", flush=True)
 
     def beat(self):
         self.counter += 1

@@ -5,6 +5,7 @@ assets, then disposable memory cards. Exceptions propagate to the existing retry
 handler. The caller retains preparation sequencing, DLL copying, core ownership,
 initialize/load calls and cleanup; post-load settings are applied at its request.
 """
+
 from pathlib import Path
 import shutil
 import zipfile
@@ -80,6 +81,7 @@ def prepare_environment(system, cfg, slot_dir, slot_index, sid, resolve_path):
     )
     if system.get("disk_boot_mode") == "computer_two_drives":
         from computer_disks import isolated_system_dir
+
         system_dir = isolated_system_dir(system, system_dir, slot_dir)
     if sid == "neocd":
         system_dir = prepare_neocd_system(system_dir, slot_dir)
@@ -117,6 +119,7 @@ def prepare_environment(system, cfg, slot_dir, slot_index, sid, resolve_path):
     core_options = system.get("core_options", {})
     if sid in {"dreamcast", "ps2"} and system.get("saver_memory_cards", True):
         from memory_cards import prepare as prepare_memory_cards
+
         system_dir, save_dir, core_options = prepare_memory_cards(system, system_dir, slot_dir)
     return system_dir, save_dir, assets_dir, core_options
 
@@ -129,14 +132,18 @@ def prepare_rom(system: dict, rom_path: Path, temp_root: Path) -> Path:
       auto        - extract ZIP if it contains a configured content extension,
                     otherwise pass through
     """
-    if system.get('_fixed_rom_catalog') and not rom_path.is_file():
-        raise FileNotFoundError(f'ROM in fixed catalog is unavailable: {rom_path}; run update_rom_catalog.bat')
+    if system.get("_fixed_rom_catalog") and not rom_path.is_file():
+        raise FileNotFoundError(
+            f"ROM in fixed catalog is unavailable: {rom_path}; run update_rom_catalog.bat"
+        )
     if system.get("disk_boot_mode") == "pc88_two_drives":
         from pc88_disks import prepare
+
         return prepare(rom_path, temp_root)
 
     if system.get("disk_boot_mode") == "computer_two_drives":
         from computer_disks import prepare
+
         return prepare(system, rom_path, temp_root)
 
     mode = str(system.get("archive_mode", "auto")).lower()
@@ -144,21 +151,23 @@ def prepare_rom(system: dict, rom_path: Path, temp_root: Path) -> Path:
         return rom_path
 
     content_exts = {
-        e.lower() for e in system.get("content_extensions", system.get("extensions", []))
+        e.lower()
+        for e in system.get("content_extensions", system.get("extensions", []))
         if e.lower() != ".zip"
     }
 
     try:
         with zipfile.ZipFile(rom_path, "r") as zf:
             candidates = [
-                n for n in zf.namelist()
+                n
+                for n in zf.namelist()
                 if not n.endswith("/")
                 and (not content_exts or Path(n).suffix.lower() in content_exts)
             ]
 
             from rom_catalog import is_msx_boot_candidate
-            boot_candidates = [n for n in candidates
-                               if is_msx_boot_candidate(system, Path(n))]
+
+            boot_candidates = [n for n in candidates if is_msx_boot_candidate(system, Path(n))]
             if candidates and not boot_candidates:
                 # Do not let auto mode pass a data-disk-only archive to the core.
                 raise RuntimeError(f"No MSX boot disk (Disk 1/A) found in ZIP: {rom_path}")
@@ -181,7 +190,9 @@ def prepare_rom(system: dict, rom_path: Path, temp_root: Path) -> Path:
         raise
 
 
-def create_configured_core(core_factory, slot_core, system_dir, save_dir, assets_dir, core_options, system):
+def create_configured_core(
+    core_factory, slot_core, system_dir, save_dir, assets_dir, core_options, system
+):
     core = core_factory(
         slot_core,
         system_dir,
@@ -197,30 +208,34 @@ def create_configured_core(core_factory, slot_core, system_dir, save_dir, assets
         provide_perf_interface=bool(system.get("provide_perf_interface", True)),
         frame_rebind_context=bool(system.get("frame_rebind_context", True)),
         trace_core_vars=bool(system.get("trace_core_vars", False)),
-        destroy_hw_before_unload=bool(
-            system.get("destroy_hw_before_unload", False)
-        ),
+        destroy_hw_before_unload=bool(system.get("destroy_hw_before_unload", False)),
     )
     return core
 
 
 def apply_loaded_core_settings(core, system, sid, rom=None, app_dir=None):
-    if '_favorite_startup_input' in system:
+    if "_favorite_startup_input" in system:
         from favorite_input import FavoritePress
-        core._startup_input = FavoritePress(system['_favorite_startup_input'])
+
+        core._startup_input = FavoritePress(system["_favorite_startup_input"])
         core._startup_input_label = sid
     elif sid in {"megacd", "pcenginecd", "neocd"} and system.get("startup_start_twice", True):
         from startup_input import StartTwice
+
         core._startup_input = StartTwice()
         core._startup_input_label = sid
-    if sid == 'neocd' and '_favorite_startup_input' not in system:
+    if sid == "neocd" and "_favorite_startup_input" not in system:
         from neocd_start import configured_delay, GameStart
+
         delay = configured_delay(system, rom, app_dir or Path.cwd())
         if delay is not None:
-            core._startup_input = GameStart(delay, boot_start=system.get('startup_start_twice', True))
+            core._startup_input = GameStart(
+                delay, boot_start=system.get("startup_start_twice", True)
+            )
             core._startup_input_label = sid
     if sid in {"dreamcast", "ps2"} and system.get("saver_memory_cards", True):
         from memory_cards import attach_controller
+
         attach_controller(core.dll, 4 if sid == "dreamcast" else 2)
 
     forced_aspect = float(system.get("force_aspect_ratio", 0.0) or 0.0)
@@ -235,8 +250,7 @@ def prepare_core_paths(system, app_dir, temp_root, slot_index, attempt, failed_r
     source_core = source_core.resolve()
     if not source_core.exists():
         print(
-            f"[slot {slot_index + 1}] START FAILED "
-            f"[{system['name']}] core not found: {source_core}"
+            f"[slot {slot_index + 1}] START FAILED [{system['name']}] core not found: {source_core}"
         )
         failed_roms.add(rom_key)
         return None

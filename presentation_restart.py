@@ -30,18 +30,28 @@ def read_state(directory, expected_pid=None):
     ):
         raise ValueError("Presentation state does not belong to this worker")
     banned, suspended, failures = data.get("banned"), data.get("suspended"), data.get("failures")
-    if (not isinstance(banned, list) or any(not isinstance(pair, list) or len(pair) != 2
-            or any(not isinstance(value, str) for value in pair) for pair in banned)
-            or not isinstance(suspended, list) or any(not isinstance(s, str) for s in suspended)
-            or not isinstance(failures, dict) or any(not isinstance(k, str) or type(v) is not int
-                or v < 0 for k, v in failures.items())):
+    if (
+        not isinstance(banned, list)
+        or any(
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or any(not isinstance(value, str) for value in pair)
+            for pair in banned
+        )
+        or not isinstance(suspended, list)
+        or any(not isinstance(s, str) for s in suspended)
+        or not isinstance(failures, dict)
+        or any(not isinstance(k, str) or type(v) is not int or v < 0 for k, v in failures.items())
+    ):
         raise ValueError("Invalid presentation safety state")
     return {tuple(pair) for pair in banned}, set(suspended), failures
 
 
 def write_state(directory, banned, suspended, failures, *, pid):
-    raw = json.dumps(dict(pid=pid, banned=sorted(banned), suspended=sorted(suspended),
-                          failures=failures), ensure_ascii=False).encode("utf-8")
+    raw = json.dumps(
+        dict(pid=pid, banned=sorted(banned), suspended=sorted(suspended), failures=failures),
+        ensure_ascii=False,
+    ).encode("utf-8")
     if len(raw) > MAX_BYTES:
         raise ValueError("Oversized presentation state")
     path = Path(directory) / FILENAME

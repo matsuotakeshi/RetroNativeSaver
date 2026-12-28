@@ -24,7 +24,7 @@ DEBOUNCE = 0.18
 def configured_rows(cfg):
     value = cfg.get("tile_rows", 0)
     if type(value) is not int or not 0 <= value <= MAX_ROWS:
-        print(f'[layout] invalid tile_rows={value!r}; using legacy layout', flush=True)
+        print(f"[layout] invalid tile_rows={value!r}; using legacy layout", flush=True)
         return 0
     return value
 
@@ -41,7 +41,7 @@ def refresh_saved_rows(cfg, path):
         if isinstance(data, dict):
             return dict(cfg, tile_rows=configured_rows(data))
     except (OSError, ValueError) as exc:
-        print(f'[layout] cannot reload saved rows: {exc}; keeping snapshot', flush=True)
+        print(f"[layout] cannot reload saved rows: {exc}; keeping snapshot", flush=True)
     return cfg
 
 
@@ -177,11 +177,11 @@ class Controller:
             save_rows(self.path, rows)
         except (OSError, ValueError, RuntimeError) as exc:
             self.pending = self.rows
-            print(f'[layout] save failed; layout unchanged: {exc}', flush=True)
+            print(f"[layout] save failed; layout unchanged: {exc}", flush=True)
             return None
         self.rows = self.pending = rows
         self.cfg["tile_rows"] = rows
-        print(f'[layout] saved rows={rows} grids={layout} tiles={len(rects)}', flush=True)
+        print(f"[layout] saved rows={rows} grids={layout} tiles={len(rects)}", flush=True)
         return rects
 
 
@@ -193,7 +193,7 @@ _SIZE = _PAYLOAD.size + 8
 class Geometry:
     def __init__(self, tag=None):
         self.owner = tag is None
-        self.tag = tag or f'Local\\RNSLayout_{os.getpid()}_{time.monotonic_ns()}'
+        self.tag = tag or f"Local\\RNSLayout_{os.getpid()}_{time.monotonic_ns()}"
         self.shared = mmap.mmap(
             -1,
             _SIZE,
@@ -206,7 +206,7 @@ class Geometry:
         if not self.owner or not 1 <= len(rects) <= MAX_TILES:
             raise ValueError("Invalid shared geometry")
         self.sequence += 2
-        seq = self.sequence & 0xfffffffe
+        seq = self.sequence & 0xFFFFFFFE
         struct.pack_into("<I", self.shared, 0, seq | 1)
         payload = [v for rect in rects for v in rect]
         payload += [0] * (4 * MAX_TILES - len(payload))
@@ -215,14 +215,14 @@ class Geometry:
         struct.pack_into("<I", self.shared, 0, seq)
 
     def rectangle(self, index):
-        first, = struct.unpack_from("<I", self.shared, 0)
+        (first,) = struct.unpack_from("<I", self.shared, 0)
         data = self.shared[:]
-        begin, = struct.unpack_from("<I", data, 0)
-        end, = struct.unpack_from("<I", data, _SIZE - 4)
-        last, = struct.unpack_from("<I", self.shared, 0)
+        (begin,) = struct.unpack_from("<I", data, 0)
+        (end,) = struct.unpack_from("<I", data, _SIZE - 4)
+        (last,) = struct.unpack_from("<I", self.shared, 0)
         if first != begin or begin != end or end != last or begin & 1:
             return None
-        count, = struct.unpack_from("<I", data, 4)
+        (count,) = struct.unpack_from("<I", data, 4)
         if not 0 <= index < count <= MAX_TILES:
             return None
         return struct.unpack_from("<iiii", data, 8 + index * 16)
@@ -249,8 +249,8 @@ def resize_slots(slots, next_try, rects, replacement, dispose, now):
     """Keep surviving processes; release excess children before shrinking arrays."""
     for index in range(len(slots) - 1, len(replacement) - 1, -1):
         dispose(index)  # Confirmed wait/cleanup; failures abort before losing ownership.
-    del slots[len(replacement):]
-    del next_try[len(replacement):]
+    del slots[len(replacement) :]
+    del next_try[len(replacement) :]
     slots.extend([None] * (len(replacement) - len(slots)))
     next_try.extend([now] * (len(replacement) - len(next_try)))
     rects[:] = replacement

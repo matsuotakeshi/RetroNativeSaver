@@ -13,7 +13,7 @@ class StartTwice:
         if self.started is None:
             self.started = now
         if self.down:
-            if now - self.pressed_at >= .1:
+            if now - self.pressed_at >= 0.1:
                 self.down = False
             return False  # Always expose a release frame before another press.
         # Keep the second press a full second after the first even after a stall.
@@ -26,7 +26,7 @@ class StartTwice:
         return False
 
     def state(self, port, device, index, ident):
-        if not self.down or port != 0 or (device & 0xff) != 1 or index != 0:
+        if not self.down or port != 0 or (device & 0xFF) != 1 or index != 0:
             return 0
         if ident == 256:  # RETRO_DEVICE_ID_JOYPAD_MASK
             return 1 << 3
