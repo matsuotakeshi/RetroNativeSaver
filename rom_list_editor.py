@@ -129,10 +129,20 @@ def show_rom_list_editor(app_dir, config_path):
     root.minsize(800, 420)
     frame = ttk.Frame(root, padding=14)
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text=_tr("再表示したいROMを選択し、ホワイトリストへ登録してください。Ctrl / Shiftで複数選択できます。")).pack(anchor="w")
-    ttk.Label(frame, text=_tr("変更は次回のセーバー起動から反映します。登録後も、実行中に異常が出たROMはその回だけ除外されます。")).pack(anchor="w", pady=(4, 8))
+    ttk.Label(
+        frame,
+        text=_tr("再表示したいROMを選択し、ホワイトリストへ登録してください。Ctrl / Shiftで複数選択できます。")
+    ).pack(anchor="w")
+    ttk.Label(
+        frame,
+        text=_tr("変更は次回のセーバー起動から反映します。登録後も、実行中に異常が出たROMはその回だけ除外されます。")
+    ).pack(anchor="w", pady=(4, 8))
     if not cfg.get("persistent_rom_whitelist_enabled", True):
-        ttk.Label(frame, text=_tr("注意：config.jsonでホワイトリストが無効です。有効にするまで登録内容は適用されません。"), foreground="#b00020").pack(anchor="w")
+        ttk.Label(
+            frame,
+            text=_tr("注意：config.jsonでホワイトリストが無効です。有効にするまで登録内容は適用されません。"),
+            foreground="#b00020"
+        ).pack(anchor="w")
     search = tk.StringVar()
     include_history = tk.BooleanVar(value=False)
     status = tk.StringVar()
@@ -145,7 +155,11 @@ def show_rom_list_editor(app_dir, config_path):
     area.pack(fill="both", expand=True)
     columns = ("system", "rom", "status", "failures", "reason", "when")
     table = ttk.Treeview(area, columns=columns, show="headings", selectmode="extended")
-    for col, title, width in zip(columns, (_tr("機種"), _tr("ROMファイル"), _tr("状態"), _tr("失敗回数"), _tr("直近の理由"), _tr("最終失敗（UTC）")), (150, 420, 130, 75, 130, 190)):
+    for col, title, width in zip(
+        columns,
+        (_tr("機種"), _tr("ROMファイル"), _tr("状態"), _tr("失敗回数"), _tr("直近の理由"), _tr("最終失敗（UTC）")),
+        (150, 420, 130, 75, 130, 190)
+    ):
         table.heading(col, text=title)
         table.column(col, width=width, minwidth=65, stretch=col == "rom")
     vertical = ttk.Scrollbar(area, orient="vertical", command=table.yview)
@@ -178,7 +192,14 @@ def show_rom_list_editor(app_dir, config_path):
             item = table.insert(
                 "",
                 "end",
-                values=(row["system"], row["rom"], label, row["failures"], row["reason"], row["when"]),
+                values=(
+                    row["system"],
+                    row["rom"],
+                    label,
+                    row["failures"],
+                    row["reason"],
+                    row["when"]
+                ),
             )
             visible[item] = row
         status.set(_tr("表示 {v0} 件 / 障害記録 {v1} 件", v0=len(visible), v1=len(rows)))
@@ -230,7 +251,11 @@ def show_rom_list_editor(app_dir, config_path):
     ttk.Button(buttons, text=_tr("再読み込み"), command=reload).pack(side="left", padx=8)
     ttk.Button(buttons, text=_tr("閉じる"), command=root.destroy).pack(side="right")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
-    ttk.Label(frame, text=_tr("保存先：{v0}", v0=white_path), wraplength=1050).pack(anchor="w", pady=(4, 0))
+    ttk.Label(
+        frame,
+        text=_tr("保存先：{v0}", v0=white_path),
+        wraplength=1050
+    ).pack(anchor="w", pady=(4, 0))
     search.trace_add("write", render)
     include_history.trace_add("write", render)
     table.bind("<<TreeviewSelect>>", update_button)
