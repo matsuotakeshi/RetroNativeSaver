@@ -137,8 +137,7 @@ def cleanup_failed_startup(
             )
             if worker_mode:
                 print(
-                    "[worker] startup failure in process-isolated core; "
-                    "terminating worker cleanly",
+                    "[worker] startup failure in process-isolated core; terminating worker cleanly",
                     flush=True,
                 )
                 recycle_worker()
