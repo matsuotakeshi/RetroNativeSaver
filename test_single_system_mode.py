@@ -48,7 +48,8 @@ class SingleSystemModeTests(unittest.TestCase):
         self.rng.choice.side_effect=lambda groups:groups[0] if self.rng.choice.call_count==1 else groups[-1]
         states=[]
         for _ in range(4):
-            cfg=self.choose(cfg,reuse=False);states.append(cfg[mode.SESSION_KEY])
+            cfg=self.choose(cfg,reuse=False)
+            states.append(cfg[mode.SESSION_KEY])
             before=self.rng.random.call_count
             self.assertIs(self.choose(cfg,reuse=True),cfg)
             self.assertEqual(self.rng.random.call_count,before)
@@ -57,29 +58,35 @@ class SingleSystemModeTests(unittest.TestCase):
         self.assertEqual(cfg['single_system_mode']['grouped_weight'],3)
 
     def test_old_config_and_manual_commands_keep_normal_behavior_without_draw(self):
-        old = dict(self.cfg);del old['single_system_mode']
+        old = dict(self.cfg)
+        del old['single_system_mode']
         self.assertEqual(self.choose(old), old)
         for argv in (['--windowed'], ['--system','gb'], ['--slots','3'], ['--presentation','normal']):
             self.assertNotIn(mode.SESSION_KEY, self.choose(args=parse_main_args(argv,self.root)))
         self.assertNotIn(mode.SESSION_KEY,self.choose(launch='preview'))
         self.assertNotIn(mode.SESSION_KEY,self.choose(dict(self.cfg,independent_slots_enabled=False)))
-        self.rng.random.assert_not_called();self.rng.choice.assert_not_called()
+        self.rng.random.assert_not_called()
+        self.rng.choice.assert_not_called()
 
     def test_probability_extremes_boundary_and_equal_machine_lottery(self):
         for probability, draw, dense in ((0,0,False),(.5,.5,False),(.5,.499,True),(1,.999,True)):
-            cfg=copy.deepcopy(self.cfg);cfg['single_system_mode']['probability']=probability
+            cfg=copy.deepcopy(self.cfg)
+            cfg['single_system_mode']['probability']=probability
             self.rng.random.return_value=draw
             result=self.choose(cfg)
             self.assertEqual(result[mode.SESSION_KEY] is not None,dense)
         self.assertEqual(set(self.rng.choice.call_args.args[0]),set(('gb','gbc','megadrive')))
 
     def test_unavailable_disabled_hardware_and_duplicates_not_selected(self):
-        self.systems[0]['enabled']=False;self.systems[1]['core']=str(self.root/'absent.dll')
+        self.systems[0]['enabled']=False
+        self.systems[1]['core']=str(self.root/'absent.dll')
         self.save_systems()
         self.cfg['single_system_mode']['systems']=['gb','gb','gbc','megadrive']
-        result=self.choose();self.assertEqual(result[mode.SESSION_KEY],'megadrive')
+        result=self.choose()
+        self.assertEqual(result[mode.SESSION_KEY],'megadrive')
         self.assertEqual(self.rng.choice.call_args.args[0],['megadrive'])
-        self.systems[2]['enabled']=False;self.save_systems()
+        self.systems[2]['enabled']=False
+        self.save_systems()
         self.assertIsNone(self.choose()[mode.SESSION_KEY])
 
     def test_explicit_preview_command_reuses_windowed_slots_and_system_filter(self):
@@ -98,29 +105,36 @@ class SingleSystemModeTests(unittest.TestCase):
         for sid in (None,'gb'):
             frozen=dict(self.cfg,**{mode.SESSION_KEY:sid})
             self.assertIs(self.choose(frozen,reuse=True),frozen)
-        self.rng.random.assert_not_called();self.rng.choice.assert_not_called()
+        self.rng.random.assert_not_called()
+        self.rng.choice.assert_not_called()
 
     def test_new_session_ignores_old_internal_choice_and_preserves_caller_config(self):
-        cfg=dict(self.cfg,**{mode.SESSION_KEY:'gb'});before=copy.deepcopy(cfg)
+        cfg=dict(self.cfg,**{mode.SESSION_KEY:'gb'})
+        before=copy.deepcopy(cfg)
         self.assertEqual(self.choose(cfg)[mode.SESSION_KEY],'megadrive')
         self.assertEqual(cfg,before)
 
     def test_snapshot_carries_one_choice_to_workers(self):
         from config_snapshot import ConfigSnapshot,load_worker_config
-        cfg=self.choose();snapshot=ConfigSnapshot(cfg)
+        cfg=self.choose()
+        snapshot=ConfigSnapshot(cfg)
         try:
-            env={};snapshot.apply(env)
+            env={}
+            snapshot.apply(env)
             for _ in range(2):
                 worker=load_worker_config(self.root/'no_file.json',env)
                 self.assertEqual(self.choose(worker,reuse=True),cfg)
-        finally:snapshot.close()
+        finally:
+            snapshot.close()
 
     def test_runtime_suspension_or_empty_catalog_stops_instead_of_switching_hardware(self):
         cfg=dict(self.cfg,**{mode.SESSION_KEY:'gb'})
         self.assertIs(mode.selected_systems(cfg,self.systems,{'gb':[Path('rom')]})[0],self.systems[0])
-        with self.assertRaises(RuntimeError):mode.selected_systems(cfg,self.systems,{'gbc':[Path('rom')]})
+        with self.assertRaises(RuntimeError):
+            mode.selected_systems(cfg,self.systems,{'gbc':[Path('rom')]})
         self.systems[0]['enabled']=False
-        with self.assertRaises(RuntimeError):mode.selected_systems(cfg,self.systems,{'gb':[Path('rom')]})
+        with self.assertRaises(RuntimeError):
+            mode.selected_systems(cfg,self.systems,{'gb':[Path('rom')]})
 
     def test_exact_28_36_geometry_without_gaps_or_overlap(self):
         monitors=[(-1920,0,0,1080),(0,0,2560,1080)]
@@ -131,7 +145,8 @@ class SingleSystemModeTests(unittest.TestCase):
             self.assertEqual(min(x for x,y,w,h in cells),offset)
             self.assertEqual(max(x+w for x,y,w,h in cells),offset+width)
             for i,(x,y,w,h) in enumerate(cells):
-                self.assertGreater(w,0);self.assertGreater(h,0)
+                self.assertGreater(w,0)
+                self.assertGreater(h,0)
                 for a,b,c,d in cells[i+1:]:
                     self.assertFalse(x<a+c and a<x+w and y<b+d and b<y+h)
 
@@ -145,7 +160,8 @@ class SingleSystemModeTests(unittest.TestCase):
         self.assertIsNone(mode.monitor_slots([(0,0,1920,1080)]*3,0,0))
 
     def test_capacity_and_favorites_stay_local_and_rom_signatures_stay_identical(self):
-        original=copy.deepcopy(self.systems[0]);roms=[Path(f'rom{i}.gb') for i in range(100)]
+        original=copy.deepcopy(self.systems[0])
+        roms=[Path(f'rom{i}.gb') for i in range(100)]
         catalog=Catalogs({'gb':roms,'gbc':[Path('other.gbc')]},{str(r):str(r) for r in roms})
         selected,filtered=mode.scheduler_inputs(self.systems[0],catalog,64)
         self.assertEqual(self.systems[0],original)
@@ -154,10 +170,12 @@ class SingleSystemModeTests(unittest.TestCase):
         favorites=favorite_candidates(selected,filtered,{'items':[
             {'system':'gb','rom':str(roms[0])},{'system':'gbc','rom':'other.gbc'}]},log=lambda s:None)
         self.assertEqual(len(favorites),1)
-        picked=[];rng=random.Random(21)
+        picked=[]
+        rng=random.Random(21)
         for i in range(64):
             pick=select_slot(i,selected,filtered,self.cfg,picked,favorites,set(),set(),rng)
-            self.assertIsNotNone(pick);picked.append(pick)
+            self.assertIsNotNone(pick)
+            picked.append(pick)
         self.assertEqual({s['id'] for s,r in picked},{'gb'})
         self.assertEqual(len({r for s,r in picked}),64)
         self.assertEqual(picked[0][1],roms[0])
@@ -192,4 +210,5 @@ class SingleSystemModeTests(unittest.TestCase):
             self.assertEqual(mode.scheduler_config(config)['independent_max_fps'],expected)
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

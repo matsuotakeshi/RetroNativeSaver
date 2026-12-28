@@ -17,7 +17,8 @@ from tests_fixtures import startup_lookup_v107 as old
 
 class CatalogPathTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name)
         self.system={'id':'a','name':'A'}
 
@@ -32,7 +33,9 @@ class CatalogPathTests(unittest.TestCase):
 
     def test_lexical_duplicates_ambiguity_missing_and_order(self):
         paths=[self.root/'one.zip',self.root/'sub/one.zip',self.root/'two.zip']
-        for path in paths:path.parent.mkdir(exist_ok=True);path.touch()
+        for path in paths:
+            path.parent.mkdir(exist_ok=True)
+            path.touch()
         paths.append(paths[-1])  # Duplicate catalog entry must remain ambiguous.
         items=[{'system':'a','rom':x} for x in ('one.zip',str(paths[0]),str(paths[2]),'missing.zip',str(paths[0]))]
         result=self.compare_favorites(paths,items)
@@ -41,11 +44,15 @@ class CatalogPathTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name=='nt','Windows enumeration optimization')
     def test_alias_lookup_resolves_parents_not_every_file(self):
-        folder=self.root/'roms';folder.mkdir();(self.root/'detour').mkdir()
+        folder=self.root/'roms'
+        folder.mkdir()
+        (self.root/'detour').mkdir()
         paths=[folder/f'{i}.rom' for i in range(80)]
-        for path in paths:path.touch()
+        for path in paths:
+            path.touch()
         wanted=self.root/'detour/../roms/5.rom'
-        original=Path.resolve;calls=[]
+        original=Path.resolve
+        calls=[]
         # The tool sandbox may deny GetFinalPathNameByHandle even for readable
         # directories. Supply its non-strict result to exercise the fast path.
         def resolve(path,*args,**kwargs):
@@ -61,7 +68,8 @@ class CatalogPathTests(unittest.TestCase):
     def test_reparse_or_unreadable_metadata_uses_original_resolution(self):
         path=self.root/'link.rom'
         fake=SimpleNamespace(stat=lambda **kw:SimpleNamespace(st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT))
-        cache=CatalogPaths();cache.directories[path.parent]={path.name:fake}
+        cache=CatalogPaths()
+        cache.directories[path.parent]={path.name:fake}
         target=self.root/'target.rom'
         with patch.object(Path,'resolve',return_value=target) as resolve:
             self.assertEqual(cache.canonical(path),str(target).replace('\\','/').casefold())
@@ -72,20 +80,24 @@ class CatalogPathTests(unittest.TestCase):
     @unittest.skipUnless(os.name=='nt','Windows enumeration optimization')
     def test_parent_resolution_failure_is_cached_but_file_fallback_is_kept(self):
         files=[self.root/'a.rom',self.root/'b.rom']
-        for p in files:p.touch()
+        for p in files:
+            p.touch()
         calls=[]
         def resolve(path,**kw):
             calls.append((path,kw))
-            if kw.get('strict'):raise OSError('parent denied')
+            if kw.get('strict'):
+                raise OSError('parent denied')
             return path
         cache=CatalogPaths()
         with patch.object(Path,'resolve',resolve):
-            for p in files:self.assertEqual(cache.canonical(p),str(p).replace('\\','/').casefold())
+            for p in files:
+                self.assertEqual(cache.canonical(p),str(p).replace('\\','/').casefold())
         self.assertEqual(sum(bool(kw.get('strict')) for _,kw in calls),1)
         self.assertEqual([p for p,kw in calls if not kw],files)
 
     def test_directory_lookup_denied_falls_back_without_changing_eligibility(self):
-        path=self.root/'game.rom';path.touch()
+        path=self.root/'game.rom'
+        path.touch()
         with patch('catalog_paths.os.scandir',side_effect=PermissionError('no enumeration')):
             self.assertTrue(CatalogPaths().is_file(path))
             self.assertFalse(CatalogPaths().is_file(self.root/'missing.rom'))
@@ -96,19 +108,25 @@ class CatalogPathTests(unittest.TestCase):
                     content_extensions=['.rom'],archive_mode='extract',validate_archive_contents=True)
         path=self.root/'game.zip'
         def scan():
-            with contextlib.redirect_stdout(io.StringIO()):return rom_catalog.scan_roms(system)
+            with contextlib.redirect_stdout(io.StringIO()):
+                return rom_catalog.scan_roms(system)
         self.assertEqual(scan(),[])
-        with zipfile.ZipFile(path,'w') as z:z.writestr('game.rom',b'data')
+        with zipfile.ZipFile(path,'w') as z:
+            z.writestr('game.rom',b'data')
         self.assertEqual(scan(),[path])
-        with zipfile.ZipFile(path,'w') as z:z.writestr('game.txt',b'data')
+        with zipfile.ZipFile(path,'w') as z:
+            z.writestr('game.txt',b'data')
         self.assertEqual(scan(),[])
-        path.unlink();self.assertEqual(scan(),[])
+        path.unlink()
+        self.assertEqual(scan(),[])
 
     def test_favorite_refresh_rechecks_missing_then_created_file(self):
-        alias=self.root/'extra/../game.rom';(self.root/'extra').mkdir()
+        alias=self.root/'extra/../game.rom'
+        (self.root/'extra').mkdir()
         path=self.root/'game.rom'
         for create in (False,True):
-            if create:path.touch()
+            if create:
+                path.touch()
             self.compare_favorites([path],[{'system':'a','rom':str(alias)}])
 
     def test_pc88_no_references_avoids_resolution_and_preserves_candidates(self):
@@ -118,16 +136,21 @@ class CatalogPathTests(unittest.TestCase):
             self.assertEqual(pc88_disks.boot_candidates(paths),expected)
 
     def test_pc88_playlist_references_and_invalid_playlists_preserved(self):
-        disk=self.root/'A (Disk 1).d88';disk.touch()
-        playlist=self.root/'boot.m3u';playlist.write_text(disk.name,encoding='utf-8')
-        invalid=self.root/'bad.m3u';invalid.write_text('missing.d88',encoding='utf-8')
+        disk=self.root/'A (Disk 1).d88'
+        disk.touch()
+        playlist=self.root/'boot.m3u'
+        playlist.write_text(disk.name,encoding='utf-8')
+        invalid=self.root/'bad.m3u'
+        invalid.write_text('missing.d88',encoding='utf-8')
         for paths in ([disk,playlist],[disk,invalid],[disk,playlist,invalid]):
             values=[]
             for function in (old.boot_candidates,pc88_disks.boot_candidates):
                 log=io.StringIO()
-                with contextlib.redirect_stdout(log): result=function(paths)
+                with contextlib.redirect_stdout(log):
+                    result=function(paths)
                 values.append((result,log.getvalue()))
             self.assertEqual(*values)
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

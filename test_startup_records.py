@@ -26,28 +26,35 @@ class StartupRecordTests(unittest.TestCase):
                 'record_favorite_startup':favorites}[name]
         results=[]
         for module in (old,target):
-            data=copy.deepcopy(args); log=io.StringIO()
+            data=copy.deepcopy(args)
+            log=io.StringIO()
             with contextlib.redirect_stdout(log):
-                try: value=('ok',getattr(module,name)(*data))
-                except Exception as exc: value=('error',type(exc).__name__,str(exc))
+                try:
+                    value=('ok',getattr(module,name)(*data))
+                except Exception as exc:
+                    value=('error',type(exc).__name__,str(exc))
             results.append((value,log.getvalue(),data))
         self.assertEqual(*results)
         return results[1]
 
     def test_relative_absolute_missing_and_existing_paths(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp); core=root/'core.dll'; core.write_bytes(b'placeholder')
+            root=Path(temp)
+            core=root/'core.dll'
+            core.write_bytes(b'placeholder')
             for name in ('core.dll',str(core),'missing.dll'):
                 result=self.compare('prepare_core_paths',({'id':'a','name':'A','core':name},root,root,2,3,set(),'rom.zip'))
                 if name=='missing.dll':
-                    self.assertIsNone(result[0][1]); self.assertEqual(result[2][-2],{'rom.zip'})
+                    self.assertIsNone(result[0][1])
+                    self.assertEqual(result[2][-2],{'rom.zip'})
                 else:
                     self.assertEqual(result[0][1],(core.resolve(),root/'slot_2_3_core.dll',root/'slot_2_3'))
                     self.assertTrue((root/'slot_2_3').is_dir())
 
     def test_path_errors_before_core_creation(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp); (root/'core.dll').write_bytes(b'placeholder')
+            root=Path(temp)
+            (root/'core.dll').write_bytes(b'placeholder')
             for method in ('resolve','exists','mkdir'):
                 with patch.object(Path,method,side_effect=PermissionError('blocked '+method)):
                     result=self.compare('prepare_core_paths',({'name':'A','core':'core.dll'},root,root,0,1,set(),'rom'))
@@ -58,7 +65,9 @@ class StartupRecordTests(unittest.TestCase):
 
     def test_existing_file_blocks_directory(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp); (root/'core.dll').write_bytes(b'x'); (root/'slot_0_1').write_bytes(b'blocked')
+            root=Path(temp)
+            (root/'core.dll').write_bytes(b'x')
+            (root/'slot_0_1').write_bytes(b'blocked')
             result=self.compare('prepare_core_paths',({'core':'core.dll'},root,root,0,1,set(),'rom'))
             self.assertEqual(result[0][1],'FileExistsError')
 
@@ -70,7 +79,8 @@ class StartupRecordTests(unittest.TestCase):
 
     def test_metadata_partial_updates_when_second_append_fails(self):
         class FailList(list):
-            def append(self,value): raise RuntimeError('append failed')
+            def append(self,value):
+                raise RuntimeError('append failed')
         result=self.compare('append_slot_metadata',({'id':'a'},Path('game.zip'),{},[],FailList()))
         self.assertEqual(result[0][0],'error')
         self.assertEqual(result[2][-2],[('a','game')])

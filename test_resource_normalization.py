@@ -62,7 +62,8 @@ class ResourceNormalizationTests(unittest.TestCase):
         for value in ('bad',None,[],{}):
             system=dict(id='a',max_concurrent=value)
             for operation,args in ((policy.independent_can_add,({}, {}, {})),(policy.independent_fits,([],{}))):
-                with self.assertRaises((ValueError,TypeError)):operation(system,*args)
+                with self.assertRaises((ValueError,TypeError)):
+                    operation(system,*args)
         for value in (0,-1):
             system=dict(id='a',max_concurrent=value,resource_weight='bad')
             self.assertFalse(policy.independent_can_add(system,{}, {},{}))
@@ -72,8 +73,10 @@ class ResourceNormalizationTests(unittest.TestCase):
         favorite=dict(id='f',resource_group=' heavy_cd ',resource_weight='bad')
         heavy=dict(id='h',resource_group='heavy_cd',resource_weight=1)
         light=dict(id='l')
-        systems=[favorite,heavy,light];catalogs={s['id']:[Path(s['id'])] for s in systems}
-        fav=[(favorite,Path('f'))];cfg={'resource_groups':{'heavy_cd':{'max_weight':1}}}
+        systems=[favorite,heavy,light]
+        catalogs={s['id']:[Path(s['id'])] for s in systems}
+        fav=[(favorite,Path('f'))]
+        cfg={'resource_groups':{'heavy_cd':{'max_weight':1}}}
         for seed in range(30):
             # Slot 1 reserves favorite capacity even before it starts.
             pick=select_slot(1,systems,catalogs,cfg,[],fav,set(),set(),random.Random(seed),normal_occupied=[])
@@ -85,10 +88,12 @@ class ResourceNormalizationTests(unittest.TestCase):
 
     def test_malformed_group_container_no_longer_stops_selection(self):
         system=dict(id='a',resource_group='heavy_cd',resource_weight='bad')
-        rom=Path('a');favorites=[(system,rom)]
+        rom=Path('a')
+        favorites=[(system,rom)]
         for groups in (None,[],False,'bad',{'heavy_cd':None},{'heavy_cd':{'max_weight':'bad'}}):
             pick=select_slot(0,[system],{'a':[rom]},{'resource_groups':groups},[],favorites,set(),set(),random.Random(1))
             self.assertEqual(pick,favorites[0])
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

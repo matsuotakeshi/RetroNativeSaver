@@ -17,7 +17,8 @@ class DeferredCatalogTests(unittest.TestCase):
         exec(compile(ast.Module(body=functions,type_ignores=[]),'<catalog>','exec'),ns)
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            for i in range(30): (root/f'Game {i}.zip').write_bytes(b'not inspected yet')
+            for i in range(30):
+                (root/f'Game {i}.zip').write_bytes(b'not inspected yet')
             with contextlib.redirect_stdout(io.StringIO()):
                 found=ns['scan_roms'](dict(id='pc98',name='PC98',rom_dir=tmp,extensions=['.zip'],
                     content_extensions=['.hdm'],archive_mode='extract',validate_archive_contents=True,

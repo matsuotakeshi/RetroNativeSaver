@@ -20,7 +20,8 @@ class ParentStandbyTests(unittest.TestCase):
         ns=self.helper()
         ns['read_runtime_trace'].return_value={'phase':'SLOT_POWER_IDLE'}
         win=Mock(should_close=False)
-        proc=Mock(); proc.poll.side_effect=[None,0]
+        proc=Mock()
+        proc.poll.side_effect=[None,0]
         self.assertEqual(ns['wait_for_scheduler_standby'](win,123,proc,456),0)
         ns['kernel32'].TerminateJobObject.assert_not_called()
         ns['wait_for_display_resume'].assert_not_called()
@@ -31,7 +32,8 @@ class ParentStandbyTests(unittest.TestCase):
         ns['time'].monotonic.side_effect=[0,6]
         ns['read_runtime_trace'].return_value={'phase':'SLOT_SCHEDULER'}
         win=Mock(should_close=False)
-        proc=Mock(); proc.poll.return_value=None
+        proc=Mock()
+        proc.poll.return_value=None
         ns['wait_for_scheduler_standby'](win,123,proc,456)
         ns['kernel32'].TerminateJobObject.assert_called_once_with(123,0)
         ns['wait_for_display_resume'].assert_called_once_with(win,None)
@@ -57,4 +59,5 @@ class ParentStandbyTests(unittest.TestCase):
             api.write_runtime_trace.assert_called_once_with('SLOT_POWER_IDLE')
             win.close.assert_not_called()
 
-if __name__=='__main__': unittest.main()
+if __name__=='__main__':
+    unittest.main()

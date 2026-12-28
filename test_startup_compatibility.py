@@ -126,11 +126,16 @@ class StartupCompatibilityTests(unittest.TestCase):
             files = [(str(p.relative_to(root)), p.read_bytes().hex() if p.is_file() else 'dir')
                      for p in sorted(root.rglob('*'))]
             def normalize(value):
-                if isinstance(value, Path): value = str(value)
-                if isinstance(value, str): return value.replace(str(root), '<root>')
-                if isinstance(value, dict): return {k:normalize(v) for k,v in value.items()}
-                if isinstance(value, (list,tuple)): return [normalize(v) for v in value]
-                if isinstance(value, set): return sorted(value)
+                if isinstance(value, Path):
+                    value = str(value)
+                if isinstance(value, str):
+                    return value.replace(str(root), '<root>')
+                if isinstance(value, dict):
+                    return {k:normalize(v) for k,v in value.items()}
+                if isinstance(value, (list,tuple)):
+                    return [normalize(v) for v in value]
+                if isinstance(value, set):
+                    return sorted(value)
                 return value
             # New cleanup-phase telemetry is checked independently; preserve the other startup events.
             events = [e for e in events if not (e[0] == 'trace' and e[1][0] == 'START_CLOSE_ENTER')]

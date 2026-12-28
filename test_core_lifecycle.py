@@ -39,7 +39,9 @@ class CoreLifecycleTests(unittest.TestCase):
 
     def test_normal_and_dolphin_order_preserved(self):
         for early in (False, True):
-            self.setUp(); self.hw(); self.core.destroy_hw_before_unload = early
+            self.setUp()
+            self.hw()
+            self.core.destroy_hw_before_unload = early
             self.close()
             expected = ['current', 'destroy_callback', 'current', 'unload'] if early else ['current', 'unload', 'current', 'destroy_callback']
             self.assertEqual(self.events, expected + ['deinit', 'wgl_close', 'free'])
@@ -47,14 +49,17 @@ class CoreLifecycleTests(unittest.TestCase):
 
     def test_uninitialized_core_never_unloads_or_deinitializes(self):
         self.core._game_loaded = self.core._initialized = False
-        self.close(); self.assertEqual(self.events, ['free'])
+        self.close()
+        self.assertEqual(self.events, ['free'])
 
     def test_failed_load_only_deinitializes(self):
         self.core._game_loaded = False
-        self.close(); self.assertEqual(self.events, ['deinit', 'free'])
+        self.close()
+        self.assertEqual(self.events, ['deinit', 'free'])
 
     def test_close_twice_never_repeats_native_calls(self):
-        self.close(); self.close()
+        self.close()
+        self.close()
         self.assertEqual(self.events, ['unload', 'deinit', 'free'])
         self.assertIsNone(self.core._game_data_buffer)
 
@@ -71,10 +76,14 @@ class CoreLifecycleTests(unittest.TestCase):
 
     def test_native_cleanup_failure_keeps_callback_lifetime_and_no_retry(self):
         for phase in ('retro_unload_game', 'retro_deinit'):
-            self.setUp(); self.hw()
-            def fail(): raise OSError('native fault')
+            self.setUp()
+            self.hw()
+            def fail():
+                raise OSError('native fault')
             setattr(self.core.dll, phase, fail)
-            self.close(); count = len(self.events); self.close()
+            self.close()
+            count = len(self.events)
+            self.close()
             self.assertEqual(len(self.events), count)
             self.assertTrue(self.core._cleanup_requires_recycle)
             self.assertIsNotNone(self.core.dll)
@@ -82,7 +91,8 @@ class CoreLifecycleTests(unittest.TestCase):
             self.assertNotIn('free', self.events)
 
     def test_wgl_failure_keeps_ownership_and_retry_does_not_repeat_native(self):
-        self.hw(); self.core.hw_context.close = lambda: False
+        self.hw()
+        self.core.hw_context.close = lambda: False
         self.close()
         self.assertIsNotNone(self.core.hw_context)
         self.assertIsNotNone(self.core.dll)
@@ -94,7 +104,8 @@ class CoreLifecycleTests(unittest.TestCase):
         self.assertIsNone(self.core.dll)
 
     def test_failed_context_activation_never_calls_destroy_callback(self):
-        self.hw(); self.core.destroy_hw_before_unload = True
+        self.hw()
+        self.core.destroy_hw_before_unload = True
         self.core.hw_context.make_current = lambda: False
         self.close()
         self.assertEqual(self.events, [])
@@ -111,7 +122,8 @@ class CoreLifecycleTests(unittest.TestCase):
         core = new_core(TYPES[1])
         self.addCleanup(lifecycle._retained.pop, id(core), None)
         core._prepare_game_info = lambda path: __import__('libretro_abi').RetroGameInfo()
-        def fail(pointer): raise OSError('load exception')
+        def fail(pointer):
+            raise OSError('load exception')
         core.dll = SimpleNamespace(retro_load_game=fail)
         with self.assertRaisesRegex(OSError, 'load exception'):
             core.load_game(Path('unused'))
@@ -120,7 +132,8 @@ class CoreLifecycleTests(unittest.TestCase):
         self.assertTrue(core._cleanup_requires_recycle)
 
     def test_free_exception_retains_dll(self):
-        def fail(handle): raise OSError('unload error')
+        def fail(handle):
+            raise OSError('unload error')
         self.kernel.FreeLibrary = fail
         self.close()
         self.assertIsNotNone(self.core.dll)
@@ -130,13 +143,16 @@ class CoreLifecycleTests(unittest.TestCase):
 class ConfigSafetyTests(unittest.TestCase):
     def test_parent_and_child_agree_on_failures_and_valid_objects(self):
         with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder); path = root / 'config.json'
+            root = Path(folder)
+            path = root / 'config.json'
             for value in ('{}', '{"cycle_seconds":180}', '[]', 'null', '"text"', '{'):
                 path.write_text(value, encoding='utf-8')
                 result = []
                 for call in (lambda: load_config(path), lambda: load_supervisor_config([], root)):
-                    try: result.append(('value', call()))
-                    except Exception as exc: result.append(('error', type(exc)))
+                    try:
+                        result.append(('value', call()))
+                    except Exception as exc:
+                        result.append(('error', type(exc)))
                 self.assertEqual(result[0], result[1])
                 if value in ('[]', 'null', '"text"', '{'):
                     self.assertEqual(result[0][0], 'error')
@@ -156,4 +172,5 @@ class ConfigSafetyTests(unittest.TestCase):
         self.assertLess(load.lineno, create.lineno)
 
 
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':
+    unittest.main()

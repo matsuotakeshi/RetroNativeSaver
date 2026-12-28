@@ -11,13 +11,15 @@ def outcome(fn,*args):
     try:
         result=fn(*args)
         return ('ok',result,tuple(type(v).__name__ for v in result) if isinstance(result,tuple) else type(result).__name__)
-    except Exception as exc:return ('error',type(exc).__name__,str(exc))
+    except Exception as exc:
+        return ('error',type(exc).__name__,str(exc))
 
 
 class FrameFormatCompatibilityTests(unittest.TestCase):
     def compare(self,name,*args):
         module=screen_layout if name=='fit_inside' else frame_format
-        a=outcome(getattr(old,name),*args); b=outcome(getattr(module,name),*args)
+        a=outcome(getattr(old,name),*args)
+        b=outcome(getattr(module,name),*args)
         self.assertEqual(a,b)
         return b
 
@@ -44,7 +46,9 @@ class FrameFormatCompatibilityTests(unittest.TestCase):
     def test_generated_row_layouts(self):
         rng=random.Random(860)
         for _ in range(1000):
-            w=rng.randrange(1,65); h=rng.randrange(1,12); bpp=rng.choice([2,4])
+            w=rng.randrange(1,65)
+            h=rng.randrange(1,12)
+            bpp=rng.choice([2,4])
             pitch=w*bpp+rng.randrange(9)
             data=rng.randbytes(pitch*h)
             self.compare('pack_dib_rows',data,w,h,pitch,bpp)
@@ -58,12 +62,14 @@ class FrameFormatCompatibilityTests(unittest.TestCase):
     def test_source_types_and_nonmutation(self):
         for data in (bytes(range(16)),bytearray(range(16)),memoryview(bytes(range(16)))):
             before=bytes(data)
-            for pitch in (8,7):self.compare('pack_dib_rows',data,3,2,pitch,2)
+            for pitch in (8,7):
+                self.compare('pack_dib_rows',data,3,2,pitch,2)
             self.assertEqual(bytes(data),before)
 
     def test_color_conversion_and_existing_fallbacks(self):
         for value in (None,'','#ff0080',' #12AB34 ','bad','#zzzzzz','####123456',123456):
-            for default in ('#B8B8B8','#010203','bad',None):self.compare('colorref_from_hex',value,default)
+            for default in ('#B8B8B8','#010203','bad',None):
+                self.compare('colorref_from_hex',value,default)
         self.assertEqual(frame_format.colorref_from_hex('#123456'),0x563412)
         self.assertEqual(frame_format.colorref_from_hex('bad'),0xB8B8B8)
         self.assertEqual(frame_format.colorref_from_hex('#zzzzzz'),0xD8D8D8)
@@ -72,7 +78,8 @@ class FrameFormatCompatibilityTests(unittest.TestCase):
         tree=ast.parse(Path(__file__).with_name('native_saver.py').read_text(encoding='utf-8'))
         cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='GDIDrawingSurface')
         cls.body=[n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name in {'_fit_inside','_pack_dib_rows','_colorref_from_hex'}]
-        ns={}; exec(compile(ast.Module(body=[cls],type_ignores=[]),'<geometry wrappers>','exec'),ns)
+        ns={}
+        exec(compile(ast.Module(body=[cls],type_ignores=[]),'<geometry wrappers>','exec'),ns)
         obj=ns['GDIDrawingSurface']()
         self.assertEqual(obj._fit_inside(320,240,4/3,0,0,1920,1080),(240,0,1440,1080))
         self.assertEqual(obj._pack_dib_rows(bytes(16),2,2,8,4),(bytes(16),8))

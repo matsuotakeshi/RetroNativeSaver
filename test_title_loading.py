@@ -90,14 +90,17 @@ class TitleLoadingTests(unittest.TestCase):
         for fail in (None, 'json', 'playlist'):
             outcomes = []
             for module in (old, current):
-                events = []; log = io.StringIO()
+                events = []
+                log = io.StringIO()
                 def database(path):
                     events.append(('json', str(path)))
-                    if fail == 'json': raise RuntimeError('json failed')
+                    if fail == 'json':
+                        raise RuntimeError('json failed')
                     return {'x': 'DB'}
                 def playlist(*args):
                     events.append(('playlist', args))
-                    if fail == 'playlist': raise RuntimeError('playlist failed')
+                    if fail == 'playlist':
+                        raise RuntimeError('playlist failed')
                     return {'x': 'Playlist', 'y': 'Y'}
                 with patch.object(module, '_load_title_json', database), patch.object(module, '_load_retroarch_playlist_titles', playlist), contextlib.redirect_stdout(log):
                     try:

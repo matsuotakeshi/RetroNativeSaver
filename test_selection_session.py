@@ -22,8 +22,10 @@ class SelectionSessionTests(unittest.TestCase):
                 random.seed(seed)
                 log = io.StringIO()
                 with contextlib.redirect_stdout(log):
-                    try: value = ('ok', getattr(target, name)(*data))
-                    except Exception as exc: value = ('error', type(exc).__name__, str(exc))
+                    try:
+                        value = ('ok', getattr(target, name)(*data))
+                    except Exception as exc:
+                        value = ('error', type(exc).__name__, str(exc))
                 self.assertEqual(data, before)
                 outputs.append((value, log.getvalue(), random.getstate()))
             self.assertEqual(*outputs)
@@ -58,14 +60,16 @@ class SelectionSessionTests(unittest.TestCase):
                 self.compare('choose_slots',(systems,catalogs,{},count,None))
 
     def test_retry_order_failed_filter_and_random_state(self):
-        a={'id':'a'}; b={'id':'b','enabled':False}
+        a={'id':'a'}
+        b={'id':'b','enabled':False}
         paths=[Path(f'{i}.zip') for i in range(8)]
         fav=[(a,r) for r in paths]+[(b,paths[1])]
         for seed in range(100):
             self.compare('initial_retry_candidates',(a,paths[0],[a,b],{'a':paths,'b':paths},{str(paths[2])},fav),seed)
 
     def test_retry_empty_invalid_and_backend_cases(self):
-        a={'id':'a'}; rom=Path('a.zip')
+        a={'id':'a'}
+        rom=Path('a.zip')
         systems=[a,{'id':'b','render_backend':'OPENGL'},{'id':'c','render_backend':'unknown'}]
         catalogs={s['id']:[rom] for s in systems}
         for favorites in (None,[],[(a,rom)],[({},rom)],[(a,None)]):
@@ -73,12 +77,15 @@ class SelectionSessionTests(unittest.TestCase):
         self.compare('initial_retry_candidates',(a,rom,[None],catalogs,set(),None))
 
     def test_selection_and_retry_keep_references(self):
-        a={'id':'a','name':'A'}; rom=Path('a.zip')
+        a={'id':'a','name':'A'}
+        rom=Path('a.zip')
         with contextlib.redirect_stdout(io.StringIO()):
             picks=slot_selection.choose_slots([a],{'a':[rom]}, {},1)
-        self.assertIs(picks[0][0],a); self.assertIs(picks[0][1],rom)
+        self.assertIs(picks[0][0],a)
+        self.assertIs(picks[0][1],rom)
         candidates,enabled=slot_selection.initial_retry_candidates(a,rom,[a],{'a':[rom]},set(),None)
-        self.assertIs(candidates[0][0],a); self.assertIs(enabled[0],a)
+        self.assertIs(candidates[0][0],a)
+        self.assertIs(enabled[0],a)
 
     def test_session_shapes_names_and_normalization(self):
         values=['','  ','{bad','null','[]','{}',json.dumps({'A':[' GAME.ZIP ','',None,3,'ß'], 'B':'not a list'}),
@@ -95,8 +102,10 @@ class SelectionSessionTests(unittest.TestCase):
                 def get(self,key,default):
                     events.append(key)
                     return '{}' if key=='Q' else None
-            try: result=target.load_session_safety(Env(),'Q','D')
-            except Exception as exc: result=(type(exc).__name__,str(exc))
+            try:
+                result=target.load_session_safety(Env(),'Q','D')
+            except Exception as exc:
+                result=(type(exc).__name__,str(exc))
             outcomes.append((result,events))
         self.assertEqual(*outcomes)
         self.assertEqual(outcomes[1][1],['Q','D'])
