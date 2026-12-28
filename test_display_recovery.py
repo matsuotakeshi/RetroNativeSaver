@@ -14,6 +14,7 @@ SOURCE = Path(__file__).with_name("native_saver.py")
 class DisplayRecoveryTests(unittest.TestCase):
     def setUp(self):
         tree = ast.parse(SOURCE.read_text(encoding="utf-8-sig"))
+        abi_tree = ast.parse(SOURCE.with_name("win32_abi.py").read_text(encoding="utf-8"))
         names = {
             "POINT",
             "PowerBroadcastSetting",
@@ -23,7 +24,7 @@ class DisplayRecoveryTests(unittest.TestCase):
             "wait_for_display_resume",
         }
         nodes = []
-        for node in tree.body:
+        for node in (*abi_tree.body, *tree.body):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name in names:
                 nodes.append(node)
             elif isinstance(node, ast.Assign) and len(node.targets) == 1:
