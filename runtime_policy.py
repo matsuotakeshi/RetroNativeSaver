@@ -1,6 +1,7 @@
 """Pure policies shared by the supervisor and independent tile workers."""
 
 import math
+import random
 
 DEFAULT_CYCLE_SECONDS = 240
 DEFAULT_RUN_HANG_TIMEOUT = 15
@@ -9,6 +10,45 @@ DEFAULT_CLOSE_HANG_TIMEOUT = 45
 
 PREPARATION_PHASES = frozenset({"WORKER_STARTING", "CONFIG_LOAD", "TITLE_CATALOG", "ROM_CATALOG"})
 NATIVE_CRASH_CODES = frozenset({0xC0000005, 0xC000001D, 0xC0000409, 0xC0000374})
+
+
+def _system_duration_value(system, key, default):
+    """Invalid optional machine values fall back without disabling the machine."""
+    if key not in system:
+        return default
+    raw = system[key]
+    try:
+        value = float(raw)
+        minimum_ok = value > 0 if key == "cycle_seconds" else value >= 0
+        if isinstance(raw, bool) or not math.isfinite(value) or not minimum_ok:
+            raise ValueError("invalid duration")
+    except (TypeError, ValueError, OverflowError):
+        print(
+            f"[config] WARNING [{system.get('id', '?')}] invalid {key}={raw!r}; using global value {default:g}",
+            flush=True,
+        )
+        return default
+    return value
+
+
+def duration_seconds(cfg, rng=random, *, system=None):
+    """One draw per tile; missing machine settings preserve the global policy."""
+    center = float(cfg.get("cycle_seconds", DEFAULT_CYCLE_SECONDS))
+    jitter = abs(float(cfg.get("independent_jitter_seconds", 60)))
+    if system is not None:
+        if "_cycle_seconds_override" not in cfg:
+            center = _system_duration_value(system, "cycle_seconds", center)
+        jitter = _system_duration_value(system, "independent_jitter_seconds", jitter)
+    if not math.isfinite(center) or not math.isfinite(jitter):
+        raise ValueError("Cycle duration and jitter must be finite")
+    return rng.uniform(max(5.0, center - jitter), max(5.0, center + jitter))
+
+
+def fade_alpha(elapsed, duration, fade):
+    if fade <= 0:
+        return 0
+    fade = min(fade, duration / 2)
+    return max(0, min(255, round(255 * max(1 - elapsed / fade, 1 - (duration - elapsed) / fade))))
 
 
 def is_native_access_violation(exc: BaseException) -> bool:

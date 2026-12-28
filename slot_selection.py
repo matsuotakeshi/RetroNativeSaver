@@ -1,4 +1,4 @@
-"""Normal-cycle selection and initial retry candidates; no OS or core operations."""
+"""Normal and independent-cycle selection policies; no OS or core operations."""
 
 from collections.abc import Callable
 import random
@@ -8,6 +8,9 @@ from resource_policy import (
     _resource_group_can_add,
     _resource_group_add_usage,
     _resource_group_limit,
+    independent_usage,
+    independent_can_add,
+    independent_fits,
 )
 
 
@@ -287,3 +290,83 @@ def record_retry_success(
         replace_cycle_usage(initial_system, system, cycle_group_usage)
     if cycle_picks is not None:
         cycle_picks[slot_index] = (system, rom)
+
+
+def select_slot(
+    index,
+    systems,
+    catalogs,
+    cfg,
+    occupied,
+    favorites,
+    banned,
+    suspended,
+    rng=random,
+    normal_occupied=None,
+    favorite_catalogs=None,
+    favorite_skip=None,
+):
+    """Reservations include loading slots. The replacing slot is already stopped."""
+    counts, usage = independent_usage(occupied)
+
+    def allowed(system):
+        if not system.get("enabled", True) or system.get("name", system["id"]) in suspended:
+            return False
+        if str(system.get("render_backend", "software")).lower() not in (
+            "software",
+            "opengl",
+            "glcore",
+        ):
+            return False
+        return independent_can_add(system, counts, usage, cfg)
+
+    def fits(system, picks):
+        return independent_fits(system, picks, cfg)
+
+    if favorite_catalogs is None:
+        favorite_catalogs = catalogs
+    viable_favorites = [
+        (s, r)
+        for s, r in favorites
+        if s.get("enabled", True)
+        and s.get("name", s["id"]) not in suspended
+        and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
+        and r in favorite_catalogs.get(s["id"], [])
+        and (s["id"], str(r)) not in banned
+        and fits(s, [])
+    ]
+    pools = {}
+    eligible = []
+    for system in systems:
+        if allowed(system) and (
+            index == 0
+            or normal_occupied is None
+            or all(
+                fits(favorite, list(normal_occupied) + [(system, None)])
+                for favorite, _ in viable_favorites
+            )
+        ):
+            pool = [
+                r for r in catalogs.get(system["id"], []) if (system["id"], str(r)) not in banned
+            ]
+            if pool:
+                eligible.append(system)
+                pools[system["id"]] = pool
+    if index == 0:
+        candidates = [(s, r) for s, r in viable_favorites if allowed(s)]
+        if candidates:
+            # Manual favorite replacement prefers another eligible title;
+            # this preference never bypasses resource limits or quarantine.
+            alternatives = [(s, r) for s, r in candidates if (s["id"], str(r)) != favorite_skip]
+            return rng.choice(alternatives or candidates)
+        if viable_favorites:
+            # Changed favorites may need existing ordinary tiles to drain first.
+            return None
+    if not eligible:
+        return None
+    # Spread systems when capacity permits; don't duplicate a running ROM unless unavoidable.
+    system = rng.choice([s for s in eligible if not counts.get(s["id"])] or eligible)
+    used = {(s["id"], str(r)) for s, r in occupied}
+    pool = pools[system["id"]]
+    unique = [r for r in pool if (system["id"], str(r)) not in used]
+    return system, rng.choice(unique or pool)
