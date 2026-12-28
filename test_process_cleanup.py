@@ -25,32 +25,31 @@ class CleanupTests(unittest.TestCase):
 
     def supervisor(self, fail=None, bad_log=False):
         events = []
+
         def action(name):
             events.append(name)
             if name == fail:
                 raise OSError(name)
-        kernel = SimpleNamespace(CloseHandle=lambda job:action("job") or fail != "job_false")
-        guard = SimpleNamespace(close=lambda:action("guard"))
+
+        kernel = SimpleNamespace(CloseHandle=lambda job: action("job") or fail != "job_false")
+        guard = SimpleNamespace(close=lambda: action("guard"))
         window = SimpleNamespace(supervisor_guard=guard)
-        trace = SimpleNamespace(close=lambda:action("trace"))
-        snapshot = SimpleNamespace(close=lambda:action("snapshot"))
+        trace = SimpleNamespace(close=lambda: action("trace"))
+        snapshot = SimpleNamespace(close=lambda: action("snapshot"))
+
         def record(*args, **kwargs):
             if bad_log:
                 raise OSError("diagnostic writer")
+
         error = None
-        with patch(
-            "builtins.print",
-            side_effect=OSError("stdout")
-        ) if bad_log else contextlib.nullcontext():
+        with (
+            patch("builtins.print", side_effect=OSError("stdout"))
+            if bad_log
+            else contextlib.nullcontext()
+        ):
             try:
                 cleanup.cleanup_supervisor(
-                    kernel,
-                    1,
-                    window,
-                    guard,
-                    trace,
-                    snapshot,
-                    lambda w: action("desktop")
+                    kernel, 1, window, guard, trace, snapshot, lambda w: action("desktop")
                 )
             except Exception as exc:
                 error = exc
@@ -82,6 +81,7 @@ class CleanupTests(unittest.TestCase):
         class BadError(Exception):
             def __str__(self):
                 raise ValueError("cannot format")
+
         trace = Mock()
         trace.close.side_effect = BadError()
         snapshot = Mock()
@@ -93,15 +93,17 @@ class CleanupTests(unittest.TestCase):
         slots = [{"alive": True}, {"alive": False}]
         events = []
         temp = SimpleNamespace(
-            cleanup=lambda:events.append("delete"),
-            _finalizer=SimpleNamespace(detach=lambda:events.append("detach"))
+            cleanup=lambda: events.append("delete"),
+            _finalizer=SimpleNamespace(detach=lambda: events.append("detach")),
         )
-        api = SimpleNamespace(kernel32=SimpleNamespace(CloseHandle=lambda h:False))
+        api = SimpleNamespace(kernel32=SimpleNamespace(CloseHandle=lambda h: False))
+
         def dispose(index):
             events.append(index)
             if index == 0:
                 raise TimeoutError("still alive")
             slots[index] = None
+
         with self.assertRaises(cleanup.IncompleteProcessCleanup):
             cleanup.cleanup_scheduler(api, 1, slots, dispose, temp)
         self.assertEqual(events, [0, 1, "detach"])
@@ -112,16 +114,18 @@ class CleanupTests(unittest.TestCase):
         slots = [{}, {}]
         temp = Mock()
         events = []
+
         def dispose(index):
             slots[index] = None
             events.append(index)
+
         with self.assertRaises(cleanup.IncompleteProcessCleanup):
             cleanup.cleanup_scheduler(
                 SimpleNamespace(kernel32=SimpleNamespace(CloseHandle=lambda h: False)),
                 1,
                 slots,
                 dispose,
-                temp
+                temp,
             )
         self.assertEqual(events, [0, 1])
         temp.cleanup.assert_called_once()
@@ -129,27 +133,38 @@ class CleanupTests(unittest.TestCase):
     def test_real_temp_finalizer_detached_when_retained(self):
         temp = tempfile.TemporaryDirectory()
         root = Path(temp.name)
-        (root/"live.rom").touch()
+        (root / "live.rom").touch()
         cleanup.preserve_temp(temp)
         self.assertFalse(temp._finalizer.alive)
-        self.assertTrue((root/"live.rom").exists())
+        self.assertTrue((root / "live.rom").exists())
         temp.cleanup()  # Test owns no live child; explicitly clean this fixture.
 
     def test_temp_creation_or_first_present_failure_closes_job(self):
         for fail in ("temp", "present"):
             events = []
-            api = SimpleNamespace(_create_worker_job_object=lambda:7,
-                kernel32=SimpleNamespace(CloseHandle=lambda h:events.append("job") or True))
-            win = SimpleNamespace(hwnd=1, should_close=False, exit_reason="test", begin_composite=lambda:None,
-                                present=Mock(side_effect=OSError("present")))
-            fake = SimpleNamespace(name=".", cleanup=lambda:events.append("temp"))
-            with patch.object(independent_slots, "_load_scheduler_state", return_value=(None, {}, {}, {})),\
-                 patch.object(
-                     independent_slots.tempfile,
-                     "TemporaryDirectory",
-                     side_effect=OSError("temp") if fail == "temp" else None,
-                     return_value=fake
-                 ):
+            api = SimpleNamespace(
+                _create_worker_job_object=lambda: 7,
+                kernel32=SimpleNamespace(CloseHandle=lambda h: events.append("job") or True),
+            )
+            win = SimpleNamespace(
+                hwnd=1,
+                should_close=False,
+                exit_reason="test",
+                begin_composite=lambda: None,
+                present=Mock(side_effect=OSError("present")),
+            )
+            fake = SimpleNamespace(name=".", cleanup=lambda: events.append("temp"))
+            with (
+                patch.object(
+                    independent_slots, "_load_scheduler_state", return_value=(None, {}, {}, {})
+                ),
+                patch.object(
+                    independent_slots.tempfile,
+                    "TemporaryDirectory",
+                    side_effect=OSError("temp") if fail == "temp" else None,
+                    return_value=fake,
+                ),
+            ):
                 with self.assertRaises(OSError):
                     independent_slots.run_scheduler(api, win, [], [], {}, {}, None, {})
             self.assertEqual(events, ["job"] if fail == "temp" else ["job", "temp"])
@@ -166,8 +181,14 @@ class CleanupTests(unittest.TestCase):
         record = dict(proc=proc, trace=trace, content_dir="not-deleted")
         slots = [record]
         remove = Mock()
-        ns = dict(slots=slots, exit_record=lambda *a, **k:None, retain=cleanup.retain,
-            close_trace=cleanup.close_trace, shutil=SimpleNamespace(rmtree=remove), win=Mock())
+        ns = dict(
+            slots=slots,
+            exit_record=lambda *a, **k: None,
+            retain=cleanup.retain,
+            close_trace=cleanup.close_trace,
+            shutil=SimpleNamespace(rmtree=remove),
+            win=Mock(),
+        )
         exec(compile(ast.Module(body=[dispose], type_ignores=[]), "<dispose>", "exec"), ns)
         with self.assertRaises(TimeoutError):
             ns["dispose"](0)
@@ -181,12 +202,11 @@ class CleanupTests(unittest.TestCase):
         remove.assert_called_once()
 
     def test_entry_forces_exit_when_process_resources_remain(self):
-        source = (Path(__file__).parent/"native_saver.py").read_text(encoding="utf-8")
+        source = (Path(__file__).parent / "native_saver.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
-        entry = next(n for n in tree.body if isinstance(
-            n,
-            ast.If
-        ) and "__name__" in ast.unparse(n.test))
+        entry = next(
+            n for n in tree.body if isinstance(n, ast.If) and "__name__" in ast.unparse(n.test)
+        )
         self.assertIn("has_process_resources()", ast.unparse(entry))
 
     def test_unassigned_worker_stopped_even_if_job_close_failed(self):
@@ -204,7 +224,7 @@ class CleanupTests(unittest.TestCase):
                 trace,
                 snapshot,
                 restore,
-                unassigned=proc
+                unassigned=proc,
             )
         proc.kill.assert_called_once()
         proc.wait.assert_called_once_with(timeout=5)
@@ -213,16 +233,23 @@ class CleanupTests(unittest.TestCase):
         restore.assert_called_once()
 
     def test_job_creation_failure_releases_or_retains_owned_handle(self):
-        source = ast.parse((Path(__file__).parent/"native_saver.py").read_text(encoding="utf-8"))
+        source = ast.parse((Path(__file__).parent / "native_saver.py").read_text(encoding="utf-8"))
         fn = next(n for n in source.body if getattr(n, "name", "") == "_create_worker_job_object")
         for set_ok, close_ok in ((True, True), (False, True), (False, False)):
             kernel = Mock()
             kernel.CreateJobObjectW.return_value = 7
             kernel.SetInformationJobObject.return_value = set_ok
             kernel.CloseHandle.return_value = close_ok
-            ns = dict(kernel32=kernel, JOBOBJECT_EXTENDED_LIMIT_INFORMATION=lambda:SimpleNamespace(BasicLimitInformation=SimpleNamespace()),
-                    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=1, JobObjectExtendedLimitInformation=9,
-                    byref=lambda obj:obj, ctypes=SimpleNamespace(sizeof=lambda obj:1))
+            ns = dict(
+                kernel32=kernel,
+                JOBOBJECT_EXTENDED_LIMIT_INFORMATION=lambda: SimpleNamespace(
+                    BasicLimitInformation=SimpleNamespace()
+                ),
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=1,
+                JobObjectExtendedLimitInformation=9,
+                byref=lambda obj: obj,
+                ctypes=SimpleNamespace(sizeof=lambda obj: 1),
+            )
             exec(compile(ast.Module(body=[fn], type_ignores=[]), "<job owner>", "exec"), ns)
             if not close_ok:
                 with self.assertRaises(OSError):

@@ -1,4 +1,5 @@
 """Geometry, persisted live changes and real shared-memory consistency checks."""
+
 import ast
 import contextlib
 import io
@@ -28,8 +29,13 @@ class GridTests(unittest.TestCase):
         self.assertEqual(layout.initial_rows(MONITORS, (0, 0), rects), 4)
 
     def test_physical_size_resolution_portrait_and_capacity(self):
-        for monitors in (MONITORS, [(0, 0, 3840, 2160)], [(-1080, -300, 0, 1620)],
-                         [(0, 0, 1280, 720), (1280, 0, 3200, 1080)], [(0, 0, 100, 100)]):
+        for monitors in (
+            MONITORS,
+            [(0, 0, 3840, 2160)],
+            [(-1080, -300, 0, 1620)],
+            [(0, 0, 1280, 720), (1280, 0, 3200, 1080)],
+            [(0, 0, 100, 100)],
+        ):
             origin = monitors[0][:2]
             for limit in (32, 64):
                 previous = 0
@@ -40,14 +46,13 @@ class GridTests(unittest.TestCase):
                     previous = len(rects)
                     offset = 0
                     for (left, top, right, bottom), (cols, count) in zip(monitors, grids):
-                        cells = rects[offset:offset+cols*count]
-                        offset += cols*count
+                        cells = rects[offset : offset + cols * count]
+                        offset += cols * count
                         self.assertEqual(
-                            sum(w*h for _, _, w, h in cells),
-                            (right-left)*(bottom-top)
+                            sum(w * h for _, _, w, h in cells), (right - left) * (bottom - top)
                         )
-                        self.assertTrue(all(h >= min(270, bottom-top) for _, _, w, h in cells))
-                        self.assertEqual(cells[0][:2], (left-origin[0], top-origin[1]))
+                        self.assertTrue(all(h >= min(270, bottom - top) for _, _, w, h in cells))
+                        self.assertEqual(cells[0][:2], (left - origin[0], top - origin[1]))
         self.assertEqual(layout.plan(MONITORS, (0, 0), 4, limit=32)[2], [(4, 2), (5, 2)])
         self.assertEqual(layout.plan([(0, 0, 3840, 2160)], (0, 0), 8)[2], [(9, 5)])
 
@@ -56,7 +61,7 @@ class GridTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(layout.configured_rows({"tile_rows": v}), 0)
         self.assertEqual(layout.configured_rows({}), 0)
-        for monitors in ([], [(0, 0, 10, 0)], MONITORS*33):
+        for monitors in ([], [(0, 0, 10, 0)], MONITORS * 33):
             with self.assertRaises(ValueError):
                 layout.plan(monitors, (0, 0), 4)
 
@@ -65,7 +70,7 @@ class PersistenceTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.path = Path(self.temp.name)/"config.json"
+        self.path = Path(self.temp.name) / "config.json"
         self.write({"unknown": {"keep": ["日本語"]}, "tile_rows": 2})
 
     def write(self, value):
@@ -75,10 +80,16 @@ class PersistenceTests(unittest.TestCase):
         return json.loads(self.path.read_text(encoding="utf-8"))
 
     def controller(self, rows=2):
-        self.now = 10.
+        self.now = 10.0
         cfg = {"tile_rows": rows}
-        return layout.Controller(cfg, self.path, MONITORS, (0, 0),
-                                 layout.plan(MONITORS, (0, 0), rows)[1], clock=lambda: self.now)
+        return layout.Controller(
+            cfg,
+            self.path,
+            MONITORS,
+            (0, 0),
+            layout.plan(MONITORS, (0, 0), rows)[1],
+            clock=lambda: self.now,
+        )
 
     def test_merge_latest_backup_and_no_redundant_save(self):
         before = self.path.read_bytes()
@@ -136,11 +147,10 @@ class PersistenceTests(unittest.TestCase):
     def test_failed_save_keeps_display_and_retries_only_on_new_input(self):
         c = self.controller()
         c.step(1)
-        with patch.object(
-            layout,
-            "save_rows",
-            side_effect=PermissionError("readonly")
-        ), contextlib.redirect_stdout(io.StringIO()):
+        with (
+            patch.object(layout, "save_rows", side_effect=PermissionError("readonly")),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             self.assertIsNone(c.take(100))
         self.assertEqual((c.rows, c.pending), (2, 2))
         self.assertIsNone(c.take(200))
@@ -166,24 +176,37 @@ class LiveTests(unittest.TestCase):
         source = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
         cls = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == "GDIWindow")
         proc = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "_proc")
-        constants = [n for n in source.body if isinstance(n, ast.Assign)
-                     and any(isinstance(t, ast.Name) and t.id.startswith("WM_") for t in n.targets)]
+        constants = [
+            n
+            for n in source.body
+            if isinstance(n, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id.startswith("WM_") for t in n.targets)
+        ]
         user = Mock()
         ns = {"user32": user}
         exec(
             compile(
-                ast.Module(body=constants+[proc], type_ignores=[]),
+                ast.Module(body=constants + [proc], type_ignores=[]),
                 "<actual window procedure>",
-                "exec"
+                "exec",
             ),
-            ns
+            ns,
         )
-        for disabled, idle, preview in ((False, False, False), (True, False, False),
-                                       (False, True, False), (False, False, True)):
+        for disabled, idle, preview in (
+            (False, False, False),
+            (True, False, False),
+            (False, True, False),
+            (False, False, True),
+        ):
             control = Mock()
-            win = SimpleNamespace(fullscreen=True, preview_mode=preview, should_close=False,
-                                  power_idle=idle, tile_layout=None if disabled else control,
-                                  _note_exit=Mock())
+            win = SimpleNamespace(
+                fullscreen=True,
+                preview_mode=preview,
+                should_close=False,
+                power_idle=idle,
+                tile_layout=None if disabled else control,
+                _note_exit=Mock(),
+            )
             ns["_proc"](win, 10, 0x0100, layout.PAGE_UP, 0)
             if not (disabled or idle or preview):
                 control.step.assert_called_once_with(1)
@@ -203,43 +226,34 @@ class LiveTests(unittest.TestCase):
     def test_real_hidden_child_resize(self):
         import ctypes as C
         from ctypes import wintypes as W
+
         user = C.WinDLL("user32", use_last_error=True)
-        user.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD,
-                                        C.c_int, C.c_int, C.c_int, C.c_int, W.HWND, W.HMENU, W.HINSTANCE, C.c_void_p]
+        user.CreateWindowExW.argtypes = [
+            W.DWORD,
+            W.LPCWSTR,
+            W.LPCWSTR,
+            W.DWORD,
+            C.c_int,
+            C.c_int,
+            C.c_int,
+            C.c_int,
+            W.HWND,
+            W.HMENU,
+            W.HINSTANCE,
+            C.c_void_p,
+        ]
         user.CreateWindowExW.restype = W.HWND
         user.DestroyWindow.argtypes = [W.HWND]
         user.DestroyWindow.restype = W.BOOL
         user.GetClientRect.argtypes = [W.HWND, C.POINTER(W.RECT)]
         user.GetClientRect.restype = W.BOOL
         parent = user.CreateWindowExW(
-            0,
-            "STATIC",
-            "layout test",
-            0x80000000,
-            0,
-            0,
-            100,
-            100,
-            None,
-            None,
-            None,
-            None
+            0, "STATIC", "layout test", 0x80000000, 0, 0, 100, 100, None, None, None, None
         )
         self.assertTrue(parent)
         self.addCleanup(user.DestroyWindow, parent)
         child = user.CreateWindowExW(
-            0,
-            "STATIC",
-            "layout child",
-            0x40000000,
-            0,
-            0,
-            10,
-            10,
-            parent,
-            None,
-            None,
-            None
+            0, "STATIC", "layout child", 0x40000000, 0, 0, 10, 10, parent, None, None, None
         )
         self.assertTrue(child)
         self.addCleanup(user.DestroyWindow, child)
@@ -267,19 +281,26 @@ class LiveTests(unittest.TestCase):
         layout.handle_keys(receiver, layout.ROW_KEY_MESSAGE, layout.PAGE_DOWN)
         receiver.step.assert_called_once_with(-1)
         self.assertFalse(layout.handle_keys(None, 0x0100, layout.PAGE_UP))
-        for msg, key in ((0x020A, 120 << 16), (0x0100, 0x26), (0x0100, 0x28),
-                         (0x0100, 0x1b), (0x0101, layout.PAGE_UP), (0x0104, layout.PAGE_UP)):
+        for msg, key in (
+            (0x020A, 120 << 16),
+            (0x0100, 0x26),
+            (0x0100, 0x28),
+            (0x0100, 0x1B),
+            (0x0101, layout.PAGE_UP),
+            (0x0104, layout.PAGE_UP),
+        ):
             self.assertFalse(layout.handle_keys(receiver, msg, key))
 
     def test_legacy_toggle_never_binds_mouse_wheel(self):
         from settings_store import display_values
-        for cfg, enabled in (({}, True), ({"tile_wheel_enabled": False}, False),
-                             ({"tile_wheel_enabled": True}, True),
-                             (
-                                 {"tile_wheel_enabled": False, "tile_resize_keys_enabled": True},
-                                 True
-                             ),
-                             ({"tile_resize_keys_enabled": False}, False)):
+
+        for cfg, enabled in (
+            ({}, True),
+            ({"tile_wheel_enabled": False}, False),
+            ({"tile_wheel_enabled": True}, True),
+            ({"tile_wheel_enabled": False, "tile_resize_keys_enabled": True}, True),
+            ({"tile_resize_keys_enabled": False}, False),
+        ):
             self.assertEqual(layout.resize_keys_enabled(cfg), enabled)
             self.assertEqual(display_values(cfg)[("tile_resize_keys_enabled",)], enabled)
             self.assertFalse(layout.handle_keys(Mock() if enabled else None, 0x020A, 120 << 16))
@@ -303,27 +324,24 @@ class LiveTests(unittest.TestCase):
 
     def test_resize_retains_survivors_and_waits_before_dropping_ownership(self):
         a, b, c = object(), object(), object()
-        slots, retry, rects = [a, b, c], [1, 2, 3], [(0, 0, 1, 1)]*3
+        slots, retry, rects = [a, b, c], [1, 2, 3], [(0, 0, 1, 1)] * 3
         calls = []
+
         def dispose(index):
             calls.append(slots[index])
             slots[index] = None
+
         layout.resize_slots(slots, retry, rects, [(0, 0, 2, 2)], dispose, 10)
         self.assertEqual(calls, [c, b])
         self.assertEqual(slots, [a])
         self.assertEqual(retry, [1])
-        layout.resize_slots(slots, retry, rects, [(0, 0, 1, 1)]*3, dispose, 20)
+        layout.resize_slots(slots, retry, rects, [(0, 0, 1, 1)] * 3, dispose, 20)
         self.assertEqual(slots, [a, None, None])
         self.assertEqual(retry, [1, 20, 20])
         slots[:] = [a, b, c]
         with self.assertRaises(TimeoutError):
             layout.resize_slots(
-                slots,
-                retry,
-                rects,
-                [(0, 0, 2, 2)],
-                Mock(side_effect=TimeoutError()),
-                30
+                slots, retry, rects, [(0, 0, 2, 2)], Mock(side_effect=TimeoutError()), 30
             )
         self.assertEqual(slots, [a, b, c])
         self.assertEqual(len(rects), 3)

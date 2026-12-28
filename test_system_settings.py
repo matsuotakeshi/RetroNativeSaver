@@ -19,16 +19,24 @@ class SystemDraftTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.path = self.root / "ps2.json"
-        self.data = dict(id="ps2", name="PS2", core="core.dll", rom_dir="roms", enabled=True,
-                         cycle_seconds=240, independent_jitter_seconds=24, system_dir="bios",
-                         resource_group="heavy_cd", resource_weight=2, disk_boot_mode="special-old-mode",
-                         core_options={"one": "old", "legacy": 123, "unknown": {"keep": True}},
-                         unknown={"value": ["日本語", False]})
-        self.path.write_bytes((json.dumps(
-            self.data,
-            ensure_ascii=False,
-            indent=2
-        ) + "\r\n").encode("utf-8"))
+        self.data = dict(
+            id="ps2",
+            name="PS2",
+            core="core.dll",
+            rom_dir="roms",
+            enabled=True,
+            cycle_seconds=240,
+            independent_jitter_seconds=24,
+            system_dir="bios",
+            resource_group="heavy_cd",
+            resource_weight=2,
+            disk_boot_mode="special-old-mode",
+            core_options={"one": "old", "legacy": 123, "unknown": {"keep": True}},
+            unknown={"value": ["日本語", False]},
+        )
+        self.path.write_bytes(
+            (json.dumps(self.data, ensure_ascii=False, indent=2) + "\r\n").encode("utf-8")
+        )
         self.raw = self.path.read_bytes()
         self.draft = SystemDraft(self.path, {"cycle_seconds": 150})
 
@@ -62,8 +70,7 @@ class SystemDraftTests(unittest.TestCase):
         self.draft.document.save(self.draft.changes())
         result = json.loads(self.path.read_bytes())
         self.assertEqual(
-            result["core_options"],
-            {"one": "new", "added": "yes", "unknown": {"keep": True}}
+            result["core_options"], {"one": "new", "added": "yes", "unknown": {"keep": True}}
         )
         self.assertEqual(result["unknown"], self.data["unknown"])
         self.assertEqual(result["disk_boot_mode"], self.data["disk_boot_mode"])
@@ -73,17 +80,25 @@ class SystemDraftTests(unittest.TestCase):
             self.data,
             {
                 ("extensions",): ".zip, chd; .cue",
-                ("exclude_name_contains",): "[BIOS]\nBoot ROM\n日本語"
-            }
+                ("exclude_name_contains",): "[BIOS]\nBoot ROM\n日本語",
+            },
         )
         self.assertEqual(result["extensions"], [".zip", ".chd", ".cue"])
         self.assertEqual(result["exclude_name_contains"], ["[BIOS]", "Boot ROM", "日本語"])
 
     def test_invalid_edits_and_identity_change_rejected(self):
-        cases = [(("resource_weight",), "1.5"), (("cycle_seconds",), "nan"), (("max_concurrent",), -1),
-                 (("core",), ""), (("system_dir",), ""), (("extensions",), "*.zip"),
-                 (("render_backend",), "unknown"), (("core_options", "bad\nname"), "x"),
-                 (("core_options", "one"), "bad\nvalue"), (("enabled",), REMOVE)]
+        cases = [
+            (("resource_weight",), "1.5"),
+            (("cycle_seconds",), "nan"),
+            (("max_concurrent",), -1),
+            (("core",), ""),
+            (("system_dir",), ""),
+            (("extensions",), "*.zip"),
+            (("render_backend",), "unknown"),
+            (("core_options", "bad\nname"), "x"),
+            (("core_options", "one"), "bad\nvalue"),
+            (("enabled",), REMOVE),
+        ]
         for key, value in cases:
             with self.subTest(key=key), self.assertRaises((ValueError, TypeError)):
                 update_system(self.data, {key: value})
@@ -112,8 +127,7 @@ class SystemDraftTests(unittest.TestCase):
     def test_retroarch_path_is_a_text_path_and_empty_retains_auto_detection(self):
         for value in ("C:/Retro Arch/retroarch.exe", ""):
             self.assertEqual(
-                updated_config({}, {("retroarch_path",): value}),
-                {"retroarch_path": value}
+                updated_config({}, {("retroarch_path",): value}), {"retroarch_path": value}
             )
         for language, expected in (("ja", "パス"), ("en", "path")):
             with self.subTest(language=language), patch("ui_text._language", language):
@@ -125,6 +139,7 @@ class SystemEditorTests(unittest.TestCase):
     def setUp(self):
         import tkinter as tk
         from settings_dialog import SettingsDialog
+
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         # The settings store resolves paths; use the same canonical temp directory.
@@ -135,16 +150,30 @@ class SystemEditorTests(unittest.TestCase):
         systems.mkdir()
         self.files = [systems / "a.json", systems / "b.json"]
         for sid, path in zip(("gb", "ps2"), self.files):
-            path.write_text(json.dumps(dict(id=sid, name=sid, core="core.dll", rom_dir="roms",
-                cycle_seconds=180, core_options={"option": "old"}, other=["keep"])), encoding="utf-8")
+            path.write_text(
+                json.dumps(
+                    dict(
+                        id=sid,
+                        name=sid,
+                        core="core.dll",
+                        rom_dir="roms",
+                        cycle_seconds=180,
+                        core_options={"option": "old"},
+                        other=["keep"],
+                    )
+                ),
+                encoding="utf-8",
+            )
         self.config = self.root_dir / "custom.json"
         self.config.write_text(
-            json.dumps({
-                "systems_dir": "machines",
-                "cycle_seconds": 150,
-                "unknown": 9,
-                "ui_language": "ja",
-            }),
+            json.dumps(
+                {
+                    "systems_dir": "machines",
+                    "cycle_seconds": 150,
+                    "unknown": 9,
+                    "ui_language": "ja",
+                }
+            ),
             encoding="utf-8",
         )
         self.originals = {p: p.read_bytes() for p in [self.config, *self.files]}
@@ -188,12 +217,10 @@ class SystemEditorTests(unittest.TestCase):
             expected = dict(json.loads(self.originals[path]), cycle_seconds=value)
             self.assertEqual(json.loads(path.read_bytes()), expected)
             self.assertEqual(
-                next(path.parent.glob(path.name + ".bak-*")).read_bytes(),
-                self.originals[path]
+                next(path.parent.glob(path.name + ".bak-*")).read_bytes(), self.originals[path]
             )
         self.assertEqual(
-            json.loads(self.config.read_bytes())["retroarch_path"],
-            "C:/Retro Arch/retroarch.exe"
+            json.loads(self.config.read_bytes())["retroarch_path"], "C:/Retro Arch/retroarch.exe"
         )
         self.assertFalse(self.editor.plans())
         self.assertFalse(self.form.changes())
@@ -224,14 +251,16 @@ class SystemEditorTests(unittest.TestCase):
         self.select(1)
         self.editor.variables[("cycle_seconds",)].set("330")
         real_replace = os.replace
+
         def replace(src, dst):
             if Path(dst) == self.files[1]:
                 raise OSError("simulated disk error")
             return real_replace(src, dst)
-        with patch(
-            "settings_store.os.replace",
-            side_effect=replace
-        ), patch("tkinter.messagebox.showerror") as error:
+
+        with (
+            patch("settings_store.os.replace", side_effect=replace),
+            patch("tkinter.messagebox.showerror") as error,
+        ):
             self.assertFalse(self.form.apply())
         self.assertIn("保存済み", error.call_args.args[1])
         self.assertEqual(json.loads(self.files[0].read_bytes())["cycle_seconds"], 210)
@@ -263,7 +292,7 @@ class SystemEditorTests(unittest.TestCase):
         self.assertTrue(self.form.apply())
         self.assertEqual(
             json.loads(self.files[0].read_bytes())["core_options"],
-            {"option": "new", "added": "yes"}
+            {"option": "new", "added": "yes"},
         )
 
     def test_rom_changes_show_catalog_reminder_but_time_edits_do_not(self):
@@ -284,10 +313,10 @@ class SystemEditorTests(unittest.TestCase):
 
     def test_system_only_changes_trigger_save_prompt_for_management(self):
         self.editor.variables[("cycle_seconds",)].set("210")
-        with patch(
-            "tkinter.messagebox.askyesnocancel",
-            return_value=None
-        ) as prompt, patch("settings_dialog.subprocess.Popen") as launch:
+        with (
+            patch("tkinter.messagebox.askyesnocancel", return_value=None) as prompt,
+            patch("settings_dialog.subprocess.Popen") as launch,
+        ):
             self.form.launch_management("favorites")
         prompt.assert_called_once()
         launch.assert_not_called()
@@ -296,6 +325,7 @@ class SystemEditorTests(unittest.TestCase):
     def test_exe_browse_is_available_and_saved_path_drives_existing_handoff(self):
         from system_settings_editor import browse_path
         from retroarch_launch import validate_pick
+
         exe = self.root_dir / "My RetroArch.exe"
         core = self.root_dir / "core.dll"
         rom = self.root_dir / "game.rom"
@@ -308,8 +338,7 @@ class SystemEditorTests(unittest.TestCase):
         self.assertTrue(self.form.apply())
         cfg = json.loads(self.config.read_bytes())
         self.assertEqual(
-            validate_pick({"id": "gb", "core": str(core)}, rom, cfg, self.root_dir)["exe"],
-            exe
+            validate_pick({"id": "gb", "core": str(core)}, rom, cfg, self.root_dir)["exe"], exe
         )
 
 

@@ -1,4 +1,5 @@
 """Real temporary-file handoff; no ROMs, installed settings or native cores."""
+
 import json
 from pathlib import Path
 import tempfile
@@ -29,10 +30,16 @@ class PresentationRestartTests(unittest.TestCase):
         restart.write_state(self.root, *self.state, pid=123)
         with self.assertRaises(ValueError):
             restart.read_state(self.root, 124)
-        good = json.loads((self.root/restart.FILENAME).read_bytes())
-        for changes in ({"pid": True}, {"banned": ["bad"]}, {"banned": [[1, 2]]},
-                        {"suspended": None}, {"failures": {"x": -1}}, {"failures": {"x": True}}):
-            (self.root/restart.FILENAME).write_text(json.dumps(dict(good, **changes)))
+        good = json.loads((self.root / restart.FILENAME).read_bytes())
+        for changes in (
+            {"pid": True},
+            {"banned": ["bad"]},
+            {"banned": [[1, 2]]},
+            {"suspended": None},
+            {"failures": {"x": -1}},
+            {"failures": {"x": True}},
+        ):
+            (self.root / restart.FILENAME).write_text(json.dumps(dict(good, **changes)))
             with self.assertRaises(ValueError):
                 restart.read_state(self.root, 123)
 

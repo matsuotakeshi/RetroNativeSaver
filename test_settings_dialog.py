@@ -8,8 +8,14 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from settings_store import (SettingsDocument, display_values, group_rows, updated_config,
-                            WEIGHTS, DISABLED)
+from settings_store import (
+    SettingsDocument,
+    display_values,
+    group_rows,
+    updated_config,
+    WEIGHTS,
+    DISABLED,
+)
 from settings_dialog import parse_config_args, management_command, SettingsDialog
 
 
@@ -18,15 +24,21 @@ class SettingsDocumentTests(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.path = Path(self.folder.name) / "設定.json"
-        self.config = {"cycle_seconds": 180, "other": {"preserve": [1, "日本語", None]},
-                       "overlay": {"custom": 9}, "single_system_mode": {"normal_weight": 15, "grouped_weight": 85,
-                       "groups": [["pcengine", "pcenginecd"]], "disabled_systems": ["fbneo"],
-                       "resource_groups": {"heavy_cd": {"max_weight": 64}}}}
-        self.path.write_bytes((json.dumps(
-            self.config,
-            ensure_ascii=False,
-            indent=4
-        ) + "\r\n").encode("utf-8"))
+        self.config = {
+            "cycle_seconds": 180,
+            "other": {"preserve": [1, "日本語", None]},
+            "overlay": {"custom": 9},
+            "single_system_mode": {
+                "normal_weight": 15,
+                "grouped_weight": 85,
+                "groups": [["pcengine", "pcenginecd"]],
+                "disabled_systems": ["fbneo"],
+                "resource_groups": {"heavy_cd": {"max_weight": 64}},
+            },
+        }
+        self.path.write_bytes(
+            (json.dumps(self.config, ensure_ascii=False, indent=4) + "\r\n").encode("utf-8")
+        )
         self.original = self.path.read_bytes()
         self.document = SettingsDocument(self.path)
 
@@ -39,9 +51,7 @@ class SettingsDocumentTests(unittest.TestCase):
     def test_nested_delta_preserves_unknown_values_membership_and_resources(self):
         backup = self.document.save({("overlay", "enabled"): False, ("log_output_enabled",): True})
         expected = dict(
-            self.config,
-            overlay={"custom": 9, "enabled": False},
-            log_output_enabled=True
+            self.config, overlay={"custom": 9, "enabled": False}, log_output_enabled=True
         )
         self.assertEqual(json.loads(self.path.read_bytes()), expected)
         self.assertEqual(backup.read_bytes(), self.original)
@@ -80,10 +90,16 @@ class SettingsDocumentTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
     def test_invalid_values_rejected_without_write(self):
-        cases = [(("cycle_seconds",), "nan"), (("cycle_seconds",), 0),
-                 (("independent_max_fps",), "inf"), (("fade_duration_ms",), "1.2"),
-                 (("overlay", "background_alpha"), 256), (("overlay", "system_color"), "#xyz"),
-                 (("log_output_enabled",), "false"), (("max_slots_per_monitor",), True)]
+        cases = [
+            (("cycle_seconds",), "nan"),
+            (("cycle_seconds",), 0),
+            (("independent_max_fps",), "inf"),
+            (("fade_duration_ms",), "1.2"),
+            (("overlay", "background_alpha"), 256),
+            (("overlay", "system_color"), "#xyz"),
+            (("log_output_enabled",), "false"),
+            (("max_slots_per_monitor",), True),
+        ]
         for key, value in cases:
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                 self.document.save({key: value})
@@ -95,7 +111,7 @@ class SettingsDocumentTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), self.original)
 
     def test_legacy_probability_and_systems_remain_unmodified(self):
-        cfg = {"single_system_mode": {"probability": .75, "systems": ["gb", "gbc"]}}
+        cfg = {"single_system_mode": {"probability": 0.75, "systems": ["gb", "gbc"]}}
         values = display_values(cfg)
         self.assertEqual((values[WEIGHTS[0]], values[WEIGHTS[1]]), (25, 75))
         self.assertEqual(group_rows(cfg), [["gb"], ["gbc"]])
@@ -105,18 +121,22 @@ class SettingsDocumentTests(unittest.TestCase):
     def test_invalid_nested_parent_is_not_replaced(self):
         with self.assertRaises(ValueError):
             updated_config({"overlay": "legacy"}, {("overlay", "enabled"): True})
-        self.assertEqual(updated_config({"overlay": "legacy"}, {("log_output_enabled",): True}),
-                         {"overlay": "legacy", "log_output_enabled": True})
+        self.assertEqual(
+            updated_config({"overlay": "legacy"}, {("log_output_enabled",): True}),
+            {"overlay": "legacy", "log_output_enabled": True},
+        )
 
     def test_group_list_retains_disabled_members_and_alias(self):
-        cfg = {"single_system_mode": {
-            "groups": [["pcengine", "cdrom2"], ["fbneo"]],
-            "disabled_systems": ["fbneo"]
-        }}
+        cfg = {
+            "single_system_mode": {
+                "groups": [["pcengine", "cdrom2"], ["fbneo"]],
+                "disabled_systems": ["fbneo"],
+            }
+        }
         self.assertEqual(group_rows(cfg), [["pcengine", "cdrom2"], ["fbneo"]])
         self.assertEqual(
             updated_config(cfg, {DISABLED: []})["single_system_mode"]["groups"],
-            cfg["single_system_mode"]["groups"]
+            cfg["single_system_mode"]["groups"],
         )
 
     def test_missing_defaults_match_runtime_without_creating_keys(self):
@@ -130,12 +150,16 @@ class SettingsDocumentTests(unittest.TestCase):
 
 class SettingsLaunchTests(unittest.TestCase):
     def test_config_switch_handles_decimal_hex_and_invalid_owner(self):
-        for args, expected in [(["/c"], None), (["/c:123"], 123), (["-C", "000123"], 123),
-                               (["/C:0x123456789"], 0x123456789), (
-                                   ["/c", "--config", "a.json"],
-                                   None
-                               ),
-                               (["/c:garbage"], None), (["/c:-1"], None), (["/c:0"], None)]:
+        for args, expected in [
+            (["/c"], None),
+            (["/c:123"], 123),
+            (["-C", "000123"], 123),
+            (["/C:0x123456789"], 0x123456789),
+            (["/c", "--config", "a.json"], None),
+            (["/c:garbage"], None),
+            (["/c:-1"], None),
+            (["/c:0"], None),
+        ]:
             self.assertEqual(parse_config_args(args, Path.cwd())[1], expected)
 
     def test_custom_config_path_with_owner(self):
@@ -149,7 +173,7 @@ class SettingsLaunchTests(unittest.TestCase):
                 for action, flag in [
                     ("favorites", "--favorites"),
                     ("rom_lists", "--rom-lists"),
-                    ("catalog", "--update-rom-catalog")
+                    ("catalog", "--update-rom-catalog"),
                 ]:
                     command = management_command(Path.cwd(), "custom.json", action)
                     self.assertEqual(command[-3:], [flag, "--config", "custom.json"])
@@ -159,14 +183,15 @@ class SettingsLaunchTests(unittest.TestCase):
         tree = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
         function = next(node for node in tree.body if getattr(node, "name", "") == "main")
         import sys
+
         namespace = {
             "sys": sys,
             "parse_screensaver_args": lambda a: ("config", None, []),
-            "show_config_dialog": Mock(return_value=7)
+            "show_config_dialog": Mock(return_value=7),
         }
         exec(
             compile(ast.Module(body=[function], type_ignores=[]), "<config route>", "exec"),
-            namespace
+            namespace,
         )
         self.assertEqual(namespace["main"](), 7)
         namespace["show_config_dialog"].assert_called_once_with()
@@ -175,15 +200,22 @@ class SettingsLaunchTests(unittest.TestCase):
 class SettingsTkTests(unittest.TestCase):
     def setUp(self):
         import tkinter as tk
+
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.path = Path(self.folder.name) / "config.json"
         self.path.write_text(
-            json.dumps({
-                "single_system_mode": {"probability": .75, "groups": [["gb", "gbc"]], "disabled_systems": ["fbneo"]},
-                "custom": 7
-            }),
-            encoding="utf-8"
+            json.dumps(
+                {
+                    "single_system_mode": {
+                        "probability": 0.75,
+                        "groups": [["gb", "gbc"]],
+                        "disabled_systems": ["fbneo"],
+                    },
+                    "custom": 7,
+                }
+            ),
+            encoding="utf-8",
         )
         self.original = self.path.read_bytes()
         self.root = tk.Tk()
@@ -217,7 +249,7 @@ class SettingsTkTests(unittest.TestCase):
     def test_strict_boolean_display_matches_runtime_without_rewriting_legacy(self):
         self.path.write_text(
             '{"log_output_enabled":"true","single_system_mode":{"enabled":"true"}}',
-            encoding="utf-8"
+            encoding="utf-8",
         )
         original = self.path.read_bytes()
         form = SettingsDialog(self.root, self.path.parent, SettingsDocument(self.path))
@@ -231,14 +263,14 @@ class SettingsTkTests(unittest.TestCase):
         self.assertTrue(self.form.apply())
         cfg = json.loads(self.path.read_bytes())["single_system_mode"]
         self.assertEqual((cfg["normal_weight"], cfg["grouped_weight"]), (50, 75))
-        self.assertEqual(cfg["probability"], .75)
+        self.assertEqual(cfg["probability"], 0.75)
 
     def test_group_enable_does_not_remove_unlisted_disabled_system(self):
         self.form.member_variables[0][1].set(False)
         self.assertTrue(self.form.apply())
         self.assertEqual(
             json.loads(self.path.read_bytes())["single_system_mode"]["disabled_systems"],
-            ["fbneo", "gb"]
+            ["fbneo", "gb"],
         )
 
     def test_invalid_apply_keeps_file_and_form_open(self):
@@ -250,10 +282,9 @@ class SettingsTkTests(unittest.TestCase):
         self.assertTrue(self.root.winfo_exists())
 
     def test_management_uses_saved_config_and_cleans_worker_environment(self):
-        with patch("settings_dialog.subprocess.Popen") as popen, patch.dict(
-            os.environ,
-            RNS_LOG_OUTPUT="1",
-            RNS_WORKER_CONFIG_SNAPSHOT="old"
+        with (
+            patch("settings_dialog.subprocess.Popen") as popen,
+            patch.dict(os.environ, RNS_LOG_OUTPUT="1", RNS_WORKER_CONFIG_SNAPSHOT="old"),
         ):
             self.form.launch_management("favorites")
         kwargs = popen.call_args.kwargs
@@ -267,6 +298,7 @@ class SettingsTkTests(unittest.TestCase):
         from ctypes import wintypes as W
         import tkinter as tk
         from settings_dialog import show_settings_dialog
+
         user = C.WinDLL("user32")
         user.GetAncestor.argtypes, user.GetAncestor.restype = [W.HWND, W.UINT], W.HWND
         user.GetWindow.argtypes, user.GetWindow.restype = [W.HWND, W.UINT], W.HWND
@@ -274,9 +306,11 @@ class SettingsTkTests(unittest.TestCase):
         owner = user.GetAncestor(self.root.winfo_id(), 2)
         child = tk.Tk()
         observed = []
+
         def observe():
             observed.append(user.GetWindow(user.GetAncestor(child.winfo_id(), 2), 4))
             child.quit()
+
         child.after(100, observe)
         with patch("tkinter.Tk", return_value=child):
             show_settings_dialog(self.path.parent, self.path, owner)
