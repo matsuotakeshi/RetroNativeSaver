@@ -1628,7 +1628,7 @@ class GDIDrawingSurface:
         self._create_backbuffer(width, height)
 
     def begin_composite(self):
-        from gdi_safety import checked, selected, release_dc
+        from gdi_safety import checked
         if not self.hwnd:
             return
         dst_w, dst_h = self.client_size()
@@ -1671,7 +1671,7 @@ class GDIDrawingSurface:
     def draw_frame_to_rect(self, frame_bytes: bytes, src_w: int, src_h: int,
                            src_pitch: int, pixel_format: int, display_aspect: float,
                            x: int, y: int, w: int, h: int, bottom_up: bool = False):
-        from gdi_safety import checked, selected, release_dc
+        from gdi_safety import checked
         if not self.hwnd or not frame_bytes:
             return
 
@@ -1744,7 +1744,7 @@ class GDIDrawingSurface:
         self._blend_overlay_background(x, y, w, h, alpha, box)
 
     def _fill_overlay_black(self, box):
-        from gdi_safety import checked, selected, release_dc
+        from gdi_safety import checked
         brush = checked('GetStockObject', gdi32.GetStockObject, BLACK_BRUSH)
         checked('FillRect', user32.FillRect, self.mem_dc, byref(box), brush)
 
@@ -1782,7 +1782,7 @@ class GDIDrawingSurface:
     def _draw_overlay_line(self, text_value: str, font: HFONT, color: int,
                            x: int, y: int, padding: int, background_alpha: int,
                            *, top_padding=None, bottom_padding=None):
-        from gdi_safety import checked, selected, release_dc
+        from gdi_safety import selected
         if not text_value or not font:
             return 0
 
@@ -1812,7 +1812,7 @@ class GDIDrawingSurface:
             selected(gdi32.SelectObject, self.mem_dc, old_font)
 
     def _paint_overlay_text(self, text_value, color, x, y, padding, *, top_padding=None):
-        from gdi_safety import checked, selected, release_dc
+        from gdi_safety import checked
         checked('SetBkMode', gdi32.SetBkMode, self.mem_dc, TRANSPARENT)
         checked('SetTextColor', gdi32.SetTextColor, self.mem_dc, color, invalid=(None, -1, 0xFFFFFFFF))
         checked('TextOutW', gdi32.TextOutW, 

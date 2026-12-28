@@ -1,6 +1,5 @@
 """Experimental per-tile process scheduler. Native cores never live in the scheduler."""
 import startup_timing as startup
-import ctypes
 import json
 import math
 import mmap

@@ -3,7 +3,6 @@
 from ui_text import tr as _tr
 from copy import deepcopy
 from dataclasses import dataclass
-import json
 from pathlib import Path
 import re
 
