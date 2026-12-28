@@ -4,6 +4,7 @@ Runtime and favorites intentionally retain separate lookup policies: lower vs
 casefold, permissive vs string-only JSON values, and stem vs filename fallback.
 Only the identical JSON envelope handling is shared between those policies.
 """
+
 import glob
 import json
 import os
@@ -12,15 +13,15 @@ from pathlib import Path
 
 def display_system_name(name: str) -> str:
     """Hide core annotations in overlays, retaining configured names elsewhere."""
-    for suffix in (' (QUASI88)', ' (Neko Project II Kai)', ' (PX68k)', ' (MAME Current)'):
+    for suffix in (" (QUASI88)", " (Neko Project II Kai)", " (PX68k)", " (MAME Current)"):
         if name.endswith(suffix):
             return name[:-len(suffix)]
-    return 'MAME' if name == 'MAME Current' else name
+    return "MAME" if name == "MAME Current" else name
 
 
 def _title_payload(data):
-    if isinstance(data, dict) and isinstance(data.get('titles'), dict):
-        return data['titles']
+    if isinstance(data, dict) and isinstance(data.get("titles"), dict):
+        return data["titles"]
     return data
 
 
@@ -125,7 +126,9 @@ def _playlist_items(path):
     return items
 
 
-def _load_retroarch_playlist_titles(patterns, core_name_filters=None, path_roots=None) -> dict[str, str]:
+def _load_retroarch_playlist_titles(
+    patterns, core_name_filters=None, path_roots=None
+) -> dict[str, str]:
     """
     Build shortname -> display label mappings from RetroArch .lpl playlists.
 
@@ -224,14 +227,14 @@ def resolve_display_title(system: dict, rom_path: Path, title_maps) -> str:
 
 # Favorites editor policy (kept distinct for compatibility).
 def title_key(value):
-    name = str(value).split('#', 1)[0].replace('\\', '/').rsplit('/', 1)[-1]
+    name = str(value).split("#", 1)[0].replace("\\", "/").rsplit("/", 1)[-1]
     return Path(name).stem.strip().casefold()
 
 
 def title_database(system):
-    defaults = {'arcade': 'fbneo', 'fbneo': 'fbneo', 'mame': 'mame'}
-    sid = str(system.get('id', '')).casefold()
-    return system.get('title_db') or (
+    defaults = {"arcade": "fbneo", "fbneo": "fbneo", "mame": "mame"}
+    sid = str(system.get("id", "")).casefold()
+    return system.get("title_db") or (
         f'metadata/{defaults[sid]}_titles.json' if sid in defaults else None)
 
 
@@ -243,21 +246,24 @@ def load_titles(app_dir, system):
     if not path.is_absolute():
         path = Path(app_dir) / path
     try:
-        data = json.loads(path.read_text(encoding='utf-8-sig'))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         data = _title_payload(data)
         if not isinstance(data, dict):
             return {}
-        return {title_key(k): v.strip() for k, v in data.items()
-                if isinstance(v, str) and v.strip()}
+        return {
+            title_key(k): v.strip() for k, v in data.items() if isinstance(v, str) and v.strip()
+        }
     except (OSError, ValueError):
         return {}
 
 
 def display_title(rom, titles):
-    return titles.get(title_key(rom), str(rom).replace('\\', '/').rsplit('/', 1)[-1])
+    return titles.get(title_key(rom), str(rom).replace("\\", "/").rsplit("/", 1)[-1])
 
 
-def append_slot_metadata(actual_system, actual_rom, title_maps, slot_overlays, slot_runtime_contexts):
+def append_slot_metadata(
+    actual_system, actual_rom, title_maps, slot_overlays, slot_runtime_contexts
+):
     display_title = resolve_display_title(
         actual_system,
         actual_rom,
