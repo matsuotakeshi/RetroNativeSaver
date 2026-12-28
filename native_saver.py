@@ -42,6 +42,7 @@ from runtime_policy import (
     watchdog_timeout as watchdog_timeout,
     progress_key as progress_key,
     NATIVE_CRASH_CODES,
+    is_native_access_violation as is_native_access_violation,
 )
 from app_version import APP_VERSION
 from log_output import install as install_log_output
@@ -260,16 +261,6 @@ def _is_session_runtime_crash(snapshot, unsigned_code, native_crash_codes):
     from runtime_policy import _is_session_runtime_crash as classify
 
     return classify(snapshot, unsigned_code, native_crash_codes)
-
-
-def is_native_access_violation(exc: BaseException) -> bool:
-    msg = str(exc).lower()
-    if "access violation" in msg:
-        return True
-    winerror = getattr(exc, "winerror", None)
-    if winerror is None:
-        return False
-    return (int(winerror) & 0xFFFFFFFF) == 0xC0000005
 
 
 def hard_exit_process(exit_code: int):
