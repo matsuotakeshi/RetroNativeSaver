@@ -10,7 +10,6 @@ import shutil
 import sys
 import tempfile
 import time
-import uuid
 from ctypes import (
     CFUNCTYPE,
     POINTER,
@@ -20,7 +19,6 @@ from ctypes import (
     c_uint,
     c_void_p,
     c_int,
-    c_long,
 )
 from pathlib import Path
 
@@ -352,20 +350,18 @@ from libretro_abi import (  # noqa: E402
 )
 
 # ---------------- Win32 GDI / WGL ----------------
-from win32_bindings import bind_process, bind_window, bind_display, bind_drawing  # noqa: E402
-
-user32 = ctypes.windll.user32
-gdi32 = ctypes.windll.gdi32
-kernel32 = ctypes.windll.kernel32
-msimg32 = ctypes.windll.msimg32
-opengl32 = ctypes.windll.opengl32
-try:
-    dwmapi = ctypes.windll.dwmapi
-    dwmapi.DwmFlush.argtypes = []
-    dwmapi.DwmFlush.restype = c_long
-except Exception:
-    dwmapi = None
-bind_process(kernel32)
+from win32_runtime import (  # noqa: E402
+    user32 as user32,
+    gdi32 as gdi32,
+    kernel32 as kernel32,
+    msimg32 as msimg32,
+    opengl32 as opengl32,
+    dwmapi as dwmapi,
+    HMONITOR as HMONITOR,
+    MONITORENUMPROC as MONITORENUMPROC,
+    WNDPROC as WNDPROC,
+    SESSION_DISPLAY_GUID as SESSION_DISPLAY_GUID,
+)
 
 # Preserve the original Job ABI exports and runtime entry points.
 from worker_job import (  # noqa: E402
@@ -508,16 +504,6 @@ SM_CXVIRTUALSCREEN = 78
 SM_CYVIRTUALSCREEN = 79
 
 
-HMONITOR = c_void_p
-MONITORENUMPROC = ctypes.WINFUNCTYPE(c_bool, HMONITOR, HDC, POINTER(RECT), LPARAM)
-
-WNDPROC = ctypes.WINFUNCTYPE(LRESULT, HWND, c_uint, WPARAM, LPARAM)
-
-bind_window(kernel32, user32, gdi32)
-
-SESSION_DISPLAY_GUID = uuid.UUID("2b84c20e-ad23-4ddf-93db-05ffbd7efca5").bytes_le
-bind_display(user32, MONITORENUMPROC, HMONITOR)
-
 # Desktop-redraw flags used when the persistent black backdrop disappears.
 RDW_INVALIDATE = 0x0001
 RDW_INTERNALPAINT = 0x0002
@@ -632,8 +618,6 @@ def restore_windows_desktop(backdrop=None):
     # This saver never changes display modes. Reapplying registry settings
     # here can interfere with Windows display-power transitions.
 
-
-bind_drawing(gdi32, opengl32, msimg32)
 
 ENV_NAMES = {
     17: "GET_VARIABLE_UPDATE",
