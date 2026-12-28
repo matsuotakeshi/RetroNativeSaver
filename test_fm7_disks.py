@@ -67,7 +67,9 @@ class FM7Tests(unittest.TestCase):
         ]
         ns = dict(Path=Path, zipfile=Mock())
         exec(compile(ast.Module(body=functions, type_ignores=[]), "<catalog>", "exec"), ns)
-        cfg = json.loads(Path(__file__).with_name("systems").joinpath("fm7.json").read_text())
+        cfg = json.loads(
+            Path(__file__).with_name("systems.example").joinpath("fm7.json").read_text()
+        )
         with tempfile.TemporaryDirectory() as tmp:
             for name in [
                 "Game (Disk 1).d77",
