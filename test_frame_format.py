@@ -99,7 +99,7 @@ class FrameFormatCompatibilityTests(unittest.TestCase):
         self.assertEqual(frame_format.colorref_from_hex("#zzzzzz"), 0xD8D8D8)
 
     def test_native_method_wrappers_and_static_method(self):
-        tree = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
+        tree = ast.parse(Path(__file__).with_name("gdi_surface.py").read_text(encoding="utf-8"))
         cls = next(
             n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "GDIDrawingSurface"
         )
