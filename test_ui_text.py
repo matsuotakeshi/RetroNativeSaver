@@ -75,9 +75,12 @@ class LanguageTests(unittest.TestCase):
         modules = (
             "settings_dialog",
             "settings_store",
+            "settings_field",
+            "product_settings",
             "system_settings",
             "system_settings_editor",
             "favorites",
+            "favorites_editor",
             "favorite_input",
             "favorite_input_editor",
             "favorite_titles",
@@ -96,8 +99,13 @@ class LanguageTests(unittest.TestCase):
                 ):
                     if isinstance(node.args[0], ast.Constant):
                         self.assertIn(node.args[0].value, ui.ENGLISH, name)
-        for field in (*GENERAL, *FIELDS):
+        from product_field_policy import PRODUCT_FIELD_RULES
+        from product_settings import PRODUCT_FIELDS
+
+        for field in (*GENERAL, *FIELDS, *PRODUCT_FIELDS):
             self.assertIn(field.label, ui.ENGLISH)
+        for rule in PRODUCT_FIELD_RULES.values():
+            self.assertIn(rule, ui.ENGLISH)
 
 
 class LanguageFormTests(unittest.TestCase):
