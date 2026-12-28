@@ -1,5 +1,6 @@
 """Normal-cycle selection and initial retry candidates; no OS or core operations."""
 
+from collections.abc import Callable
 import random
 from pathlib import Path
 
@@ -229,3 +230,60 @@ class RetryCandidates:
             cfg,
             other_picks,
         )
+
+
+def plan_cycle_picks(
+    favorites_path: Path,
+    systems: list[dict],
+    catalogs: dict[str, list[Path]],
+    favorite_catalogs: dict[str, list[Path]],
+    failed_roms: set[str],
+    cfg: dict,
+    slot_count: int,
+    choose: Callable[..., list[tuple[dict, Path]]],
+    resource_usage: Callable[[list[tuple[dict, Path]]], dict],
+) -> tuple[list[tuple[dict, Path]], list[tuple[dict, Path]], dict]:
+    """Select a fresh cycle, keeping the favorite catalog and actual usage distinct."""
+    import startup_timing as startup
+
+    from favorites import load_cycle_favorites
+
+    favorites = startup.measure(
+        "favorites_match",
+        load_cycle_favorites,
+        favorites_path,
+        systems,
+        favorite_catalogs,
+        failed_roms,
+    )
+    picks = choose(systems, catalogs, cfg, slot_count, favorites=favorites)
+
+    print("[selector] selected:")
+    for i, (system, rom) in enumerate(picks, 1):
+        print(f"  slot {i}: [{system['name']}] {rom.name}")
+
+    cycle_group_usage = resource_usage(picks)
+
+    return favorites, picks, cycle_group_usage
+
+
+def record_retry_success(
+    initial_system: dict,
+    system: dict,
+    rom: Path,
+    favorite_retries: list[tuple[dict, Path]] | None,
+    cycle_group_usage: dict | None,
+    cycle_picks: list[tuple[dict, Path]] | None,
+    slot_index: int,
+) -> None:
+    """Commit the actual successful startup to existing cycle reservations."""
+    if favorite_retries is not None and cycle_group_usage is not None:
+        from favorites import record_favorite_startup
+
+        record_favorite_startup(initial_system, system, rom, favorite_retries, cycle_group_usage)
+    elif cycle_group_usage is not None:
+        from resource_policy import replace_cycle_usage
+
+        replace_cycle_usage(initial_system, system, cycle_group_usage)
+    if cycle_picks is not None:
+        cycle_picks[slot_index] = (system, rom)
