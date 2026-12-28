@@ -3,18 +3,29 @@
 The session quarantine remains authoritative even for whitelisted ROMs.
 Persistent storage and name matching keep their existing policies.
 """
+
 import datetime
 import os
+
 from runtime_policy import watchdog_timeout
-from rom_state_store import (_empty_persistent_rom_state, _load_persistent_rom_state,
-                             _empty_persistent_rom_whitelist, _load_persistent_rom_whitelist,
-                             _record_persistent_rom_failure)
-from rom_list_policy import (_persistent_blacklisted_roms, _persistent_whitelisted_roms,
-                             _apply_persistent_whitelist, _rom_in_name_map)
+from rom_state_store import (
+    _empty_persistent_rom_state,
+    _load_persistent_rom_state,
+    _empty_persistent_rom_whitelist,
+    _load_persistent_rom_whitelist,
+    _record_persistent_rom_failure,
+)
+from rom_list_policy import (
+    _persistent_blacklisted_roms,
+    _persistent_whitelisted_roms,
+    _apply_persistent_whitelist,
+    _rom_in_name_map,
+)
 
 
 class SupervisorSafety:
     """One saver session owns one instance; call load before starting workers."""
+
     def __init__(self, cfg, resolve_path):
         self.session_rom_quarantine_enabled = bool(
             cfg.get("session_rom_quarantine_enabled", True)
@@ -61,8 +72,8 @@ class SupervisorSafety:
         # A hung process still satisfies proc.poll() is None, so the supervisor
         # must also watch the shared-memory native-call trace for forward progress.
         # Log the exact thresholds used by the monitor, not a separately clamped copy.
-        self.worker_run_hang_timeout_seconds = watchdog_timeout('RUN_ENTER', cfg)
-        self.worker_start_hang_timeout_seconds = watchdog_timeout('START_ENTER', cfg)
+        self.worker_run_hang_timeout_seconds = watchdog_timeout("RUN_ENTER", cfg)
+        self.worker_start_hang_timeout_seconds = watchdog_timeout("START_ENTER", cfg)
         self.worker_watchdog_poll_seconds = max(
             0.05,
             float(cfg.get(
@@ -163,7 +174,13 @@ class SupervisorSafety:
             flush=True,
         )
 
-        return self.persistent_rom_state, self.persistent_whitelisted, self.session_quarantine, self.session_crash_counts, self.session_disabled_systems
+        return (
+            self.persistent_rom_state,
+            self.persistent_whitelisted,
+            self.session_quarantine,
+            self.session_crash_counts,
+            self.session_disabled_systems,
+        )
 
 
     def record_runtime_failure(self, snapshot, watchdog_triggered):

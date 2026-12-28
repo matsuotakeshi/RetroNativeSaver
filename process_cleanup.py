@@ -3,6 +3,7 @@
 Independent steps still run after failures. A live child's files are retained;
 the entry point terminates the host so OS-owned Jobs/handles are reclaimed.
 """
+
 _retained = []
 
 
@@ -22,12 +23,13 @@ def _message(*parts):
     try:
         print(*parts, flush=True)
     except BaseException:
+        # A diagnostic failure must not interrupt the remaining cleanup steps.
         pass
 
 
 def close_job(kernel, job):
     if not kernel.CloseHandle(job):
-        raise OSError('Could not close process Job Object')
+        raise OSError("Could not close process Job Object")
 
 
 def close_trace(trace):
@@ -41,7 +43,7 @@ def close_trace(trace):
 def preserve_temp(temp):
     # TemporaryDirectory's exit finalizer must not remove a live child's files.
     retain(temp)
-    finalizer = getattr(temp, '_finalizer', None)
+    finalizer = getattr(temp, "_finalizer", None)
     if finalizer is not None:
         finalizer.detach()
 
@@ -71,17 +73,29 @@ def cleanup_scheduler(api, job, slots, dispose, temp):
                 preserve_temp(temp)
                 errors.append(exc)
     if errors:
-        raise IncompleteProcessCleanup('Scheduler cleanup incomplete; process exit required') from errors[0]
+        raise IncompleteProcessCleanup(
+            "Scheduler cleanup incomplete; process exit required"
+        ) from errors[0]
 
 
-def cleanup_supervisor(kernel, job, backdrop, guard, trace, snapshot, restore,
-                       unassigned=None, workspace_cleanup=None):
+def cleanup_supervisor(
+    kernel,
+    job,
+    backdrop,
+    guard,
+    trace,
+    snapshot,
+    restore,
+    unassigned=None,
+    workspace_cleanup=None,
+):
     """Order: Job, desktop restoration, guard, trace, config snapshot.
 
     Each release is attempted even if a preceding independent release fails.
     Failed owners stay strongly reachable until the entry point forces exit.
     """
     errors = []
+
     def attempt(owner, action):
         try:
             action()
@@ -89,24 +103,26 @@ def cleanup_supervisor(kernel, job, backdrop, guard, trace, snapshot, restore,
         except BaseException as exc:
             retain(owner)
             errors.append(exc)
-            _message('[shutdown] supervisor cleanup warning:', exc)
+            _message("[shutdown] supervisor cleanup warning:", exc)
             return False
 
     if workspace_cleanup is not None:
         attempt(workspace_cleanup, workspace_cleanup)
     if job:
-        _message('[supervisor] closing worker Job Object; any remaining worker will be terminated')
+        _message("[supervisor] closing worker Job Object; any remaining worker will be terminated")
         attempt(job, lambda: close_job(kernel, job))
     if unassigned is not None:
+
         def stop_unassigned():
             try:
                 if unassigned.poll() is None:
                     unassigned.kill()
             finally:
                 unassigned.wait(timeout=5)
+
         attempt(unassigned, stop_unassigned)
     if backdrop is not None:
-        _message('[supervisor] restoring Windows desktop and closing black backdrop')
+        _message("[supervisor] restoring Windows desktop and closing black backdrop")
     attempt(backdrop, lambda: restore(backdrop))
     if guard is not None:
         if attempt(guard, guard.close):
@@ -117,4 +133,6 @@ def cleanup_supervisor(kernel, job, backdrop, guard, trace, snapshot, restore,
     if snapshot is not None:
         attempt(snapshot, snapshot.close)
     if errors:
-        raise IncompleteProcessCleanup('Supervisor cleanup incomplete; process exit required') from errors[0]
+        raise IncompleteProcessCleanup(
+            "Supervisor cleanup incomplete; process exit required"
+        ) from errors[0]

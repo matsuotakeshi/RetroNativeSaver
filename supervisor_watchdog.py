@@ -3,7 +3,9 @@
 Create a fresh watchdog after each successful Job assignment. A captured hang
 snapshot remains available after process exit for the existing failure policy.
 """
+
 from ctypes import c_void_p, c_uint
+
 from runtime_policy import PREPARATION_PHASES, watchdog_timeout, progress_key
 
 
@@ -11,20 +13,14 @@ def terminate_hung_worker(proc, kernel32, restart_exit_code):
     if proc.poll() is not None:
         return True
     try:
-        process_handle = getattr(
-            proc,
-            "_handle",
-            None,
-        )
+        process_handle = getattr(proc, "_handle", None)
         if process_handle:
             accepted = kernel32.TerminateProcess(
                 c_void_p(int(process_handle)),
-                c_uint(
-                    restart_exit_code
-                ),
+                c_uint(restart_exit_code),
             )
             if not accepted:
-                raise OSError('TerminateProcess returned FALSE')
+                raise OSError("TerminateProcess returned FALSE")
         else:
             proc.terminate()
     except Exception as exc:
@@ -62,21 +58,21 @@ class WorkerWatchdog:
             if proc.poll() is not None:
                 return None
             if now_watchdog - self.termination_requested_at >= 5:
-                print('[watchdog] worker still alive after termination; closing session Job', flush=True)
+                print(
+                    "[watchdog] worker still alive after termination; closing session Job",
+                    flush=True,
+                )
                 return 1
             return None
         if (
             runtime_trace_mm is not None
-            and now_watchdog - self.watchdog_last_check
-            >= self.poll_seconds
+            and now_watchdog - self.watchdog_last_check >= self.poll_seconds
         ):
             self.watchdog_last_check = now_watchdog
             snapshot_now = self.read_trace(runtime_trace_mm)
 
             if snapshot_now:
-                phase_now = str(
-                    snapshot_now.get("phase", "")
-                ).strip()
+                phase_now = str(snapshot_now.get("phase", "")).strip()
 
                 phase_timeout = watchdog_timeout(phase_now, self.cfg)
                 if phase_timeout is not None:
@@ -104,8 +100,15 @@ class WorkerWatchdog:
                                 f"{snapshot_now.get('rom', '')}",
                                 flush=True,
                             )
-                            if phase_now in PREPARATION_PHASES or phase_now in {"SLOT_SCHEDULER", "CLOSE_EXIT_ENTER"}:
-                                print("[watchdog] frontend stalled; closing session without ROM penalty or restart loop", flush=True)
+                            if phase_now in PREPARATION_PHASES or phase_now in {
+                                "SLOT_SCHEDULER",
+                                "CLOSE_EXIT_ENTER",
+                            }:
+                                print(
+                                    "[watchdog] frontend stalled; closing session "
+                                    "without ROM penalty or restart loop",
+                                    flush=True,
+                                )
                                 return 1
 
                             print(
