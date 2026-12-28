@@ -3363,7 +3363,7 @@ def start_slot_with_retry(
     for this run and retry with another candidate. The whole saver continues.
     """
     import startup_timing as startup
-    from slot_selection import RetryCandidates
+    from slot_selection import RetryCandidates, record_retry_success
 
     retry_selection = RetryCandidates(
         initial_system, initial_rom, systems, catalogs, failed_roms, favorite_retries
@@ -3478,18 +3478,15 @@ def start_slot_with_retry(
             )
 
             print(f"[slot {slot_index + 1}] READY [{system['name']}] {rom.name}")
-            if favorite_retries is not None and cycle_group_usage is not None:
-                from favorites import record_favorite_startup
-
-                record_favorite_startup(
-                    initial_system, system, rom, favorite_retries, cycle_group_usage
-                )
-            elif cycle_group_usage is not None:
-                from resource_policy import replace_cycle_usage
-
-                replace_cycle_usage(initial_system, system, cycle_group_usage)
-            if cycle_picks is not None:
-                cycle_picks[slot_index] = (system, rom)
+            record_retry_success(
+                initial_system,
+                system,
+                rom,
+                favorite_retries,
+                cycle_group_usage,
+                cycle_picks,
+                slot_index,
+            )
 
             return core, av, system, rom
 
@@ -3777,23 +3774,19 @@ def main():
                 cycle=cycle_number,
             )
 
-            from favorites import load_cycle_favorites
+            from slot_selection import plan_cycle_picks
 
-            favorites = startup.measure(
-                "favorites_match",
-                load_cycle_favorites,
+            favorites, picks, cycle_group_usage = plan_cycle_picks(
                 favorites_path,
                 systems,
+                catalogs,
                 favorite_catalogs,
                 failed_roms,
+                cfg,
+                slot_count,
+                choose_slots,
+                _resource_group_usage_from_picks,
             )
-            picks = choose_slots(systems, catalogs, cfg, slot_count, favorites=favorites)
-
-            print("[selector] selected:")
-            for i, (system, rom) in enumerate(picks, 1):
-                print(f"  slot {i}: [{system['name']}] {rom.name}")
-
-            cycle_group_usage = _resource_group_usage_from_picks(picks)
 
             # Clear the entire virtual desktop while the next cycle is loading.
             win.begin_composite()

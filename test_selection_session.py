@@ -200,3 +200,85 @@ class RetryCandidateStateTests(unittest.TestCase):
                     log.getvalue().count("favorite startup candidates exhausted"),
                     0 if favorites is None else 1,
                 )
+
+
+class CyclePickPlanningTests(unittest.TestCase):
+    def test_favorite_catalog_and_normal_catalog_stay_distinct(self):
+        from unittest.mock import patch
+
+        system = {"id": "a", "name": "A"}
+        systems = [system]
+        favorite_rom = Path("favorite.rom")
+        picks = [(system, Path("normal.rom"))]
+        favorites = [(system, favorite_rom)]
+        catalog = {"a": [picks[0][1]]}
+        favorite_catalog = {"a": [favorite_rom]}
+        failed = set()
+        cfg = {}
+        usage = {"heavy": 1}
+        events = []
+
+        def load(*args):
+            self.assertEqual(args, (Path("favorites.json"), systems, favorite_catalog, failed))
+            self.assertIs(args[2], favorite_catalog)
+            events.append("favorites")
+            return favorites
+
+        def choose(given_systems, given_catalog, given_cfg, count, *, favorites):
+            self.assertIs(given_systems, systems)
+            self.assertIs(given_catalog, catalog)
+            self.assertIs(given_cfg, cfg)
+            self.assertEqual(count, 1)
+            self.assertEqual(favorites, [(system, favorite_rom)])
+            events.append("choose")
+            return picks
+
+        def resource_usage(given):
+            self.assertIs(given, picks)
+            events.append("usage")
+            return usage
+
+        log = io.StringIO()
+        with (
+            patch("favorites.load_cycle_favorites", side_effect=load),
+            contextlib.redirect_stdout(log),
+        ):
+            result = slot_selection.plan_cycle_picks(
+                Path("favorites.json"),
+                systems,
+                catalog,
+                favorite_catalog,
+                failed,
+                cfg,
+                1,
+                choose,
+                resource_usage,
+            )
+        self.assertEqual(events, ["favorites", "choose", "usage"])
+        self.assertIs(result[0], favorites)
+        self.assertIs(result[1], picks)
+        self.assertIs(result[2], usage)
+        self.assertIn("[selector] selected:\n  slot 1: [A] normal.rom\n", log.getvalue())
+
+    def test_success_updates_live_reservation_and_pick(self):
+        initial = {"id": "a", "resource_group": "heavy", "resource_weight": 1}
+        replacement = {"id": "b", "resource_group": "heavy", "resource_weight": 2}
+        rom = Path("success.rom")
+        cases = (
+            (None, ""),
+            ([], "[favorites] normal fallback: [b] success.rom\n"),
+            ([(replacement, rom)], "[favorites] READY: [b] success.rom\n"),
+        )
+        for favorites, expected_log in cases:
+            with self.subTest(favorites=favorites):
+                picks = [(initial, Path("failed.rom"))]
+                usage = {"heavy": 1}
+                log = io.StringIO()
+                with contextlib.redirect_stdout(log):
+                    slot_selection.record_retry_success(
+                        initial, replacement, rom, favorites, usage, picks, 0
+                    )
+                self.assertEqual(usage, {"heavy": 2})
+                self.assertEqual(picks, [(replacement, rom)])
+                self.assertIs(picks[0][0], replacement)
+                self.assertEqual(log.getvalue(), expected_log)
