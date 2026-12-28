@@ -21,9 +21,6 @@ from ctypes import (
     c_void_p,
     c_int,
     c_long,
-    c_ushort,
-    c_ulong,
-    c_wchar_p,
 )
 from pathlib import Path
 
@@ -355,6 +352,8 @@ from libretro_abi import (  # noqa: E402
 )
 
 # ---------------- Win32 GDI / WGL ----------------
+from win32_bindings import bind_process, bind_window, bind_display, bind_drawing  # noqa: E402
+
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
 kernel32 = ctypes.windll.kernel32
@@ -366,23 +365,7 @@ try:
     dwmapi.DwmFlush.restype = c_long
 except Exception:
     dwmapi = None
-kernel32.GetCurrentProcess.argtypes = []
-kernel32.GetCurrentProcess.restype = c_void_p
-kernel32.TerminateProcess.argtypes = [c_void_p, c_uint]
-kernel32.TerminateProcess.restype = c_bool
-
-kernel32.GetLastError.argtypes = []
-kernel32.GetLastError.restype = c_ulong
-kernel32.TerminateJobObject.argtypes = [c_void_p, c_uint]
-kernel32.TerminateJobObject.restype = c_bool
-kernel32.CloseHandle.argtypes = [c_void_p]
-kernel32.CloseHandle.restype = c_bool
-kernel32.CreateJobObjectW.argtypes = [c_void_p, c_wchar_p]
-kernel32.CreateJobObjectW.restype = c_void_p
-kernel32.SetInformationJobObject.argtypes = [c_void_p, c_int, c_void_p, c_ulong]
-kernel32.SetInformationJobObject.restype = c_bool
-kernel32.AssignProcessToJobObject.argtypes = [c_void_p, c_void_p]
-kernel32.AssignProcessToJobObject.restype = c_bool
+bind_process(kernel32)
 
 # Preserve the original Job ABI exports and runtime entry points.
 from worker_job import (  # noqa: E402
@@ -434,6 +417,23 @@ from win32_abi import (  # noqa: E402
     MONITORINFO as MONITORINFO,
     BLENDFUNCTION as BLENDFUNCTION,
     PowerBroadcastSetting as PowerBroadcastSetting,
+    DIB_RGB_COLORS as DIB_RGB_COLORS,
+    SRCCOPY as SRCCOPY,
+    HALFTONE as HALFTONE,
+    COLORONCOLOR as COLORONCOLOR,
+    BI_RGB as BI_RGB,
+    BI_BITFIELDS as BI_BITFIELDS,
+    BLACK_BRUSH as BLACK_BRUSH,
+    TRANSPARENT as TRANSPARENT,
+    FW_NORMAL as FW_NORMAL,
+    DEFAULT_CHARSET as DEFAULT_CHARSET,
+    OUT_DEFAULT_PRECIS as OUT_DEFAULT_PRECIS,
+    CLIP_DEFAULT_PRECIS as CLIP_DEFAULT_PRECIS,
+    DEFAULT_QUALITY as DEFAULT_QUALITY,
+    DEFAULT_PITCH as DEFAULT_PITCH,
+    FF_DONTCARE as FF_DONTCARE,
+    AC_SRC_OVER as AC_SRC_OVER,
+    AC_SRC_ALPHA as AC_SRC_ALPHA,
 )
 
 PFD_TYPE_RGBA = 0
@@ -499,13 +499,6 @@ PM_REMOVE = 0x0001
 IDC_ARROW = 32512
 CS_HREDRAW = 0x0002
 CS_VREDRAW = 0x0001
-DIB_RGB_COLORS = 0
-SRCCOPY = 0x00CC0020
-HALFTONE = 4
-COLORONCOLOR = 3
-BI_RGB = 0
-BI_BITFIELDS = 3
-BLACK_BRUSH = 4
 WS_EX_TOPMOST = 0x00000008
 SM_CXSCREEN = 0
 SM_CYSCREEN = 1
@@ -513,16 +506,6 @@ SM_XVIRTUALSCREEN = 76
 SM_YVIRTUALSCREEN = 77
 SM_CXVIRTUALSCREEN = 78
 SM_CYVIRTUALSCREEN = 79
-TRANSPARENT = 1
-FW_NORMAL = 400
-DEFAULT_CHARSET = 1
-OUT_DEFAULT_PRECIS = 0
-CLIP_DEFAULT_PRECIS = 0
-DEFAULT_QUALITY = 0
-DEFAULT_PITCH = 0
-FF_DONTCARE = 0
-AC_SRC_OVER = 0x00
-AC_SRC_ALPHA = 0x01
 
 
 HMONITOR = c_void_p
@@ -530,98 +513,10 @@ MONITORENUMPROC = ctypes.WINFUNCTYPE(c_bool, HMONITOR, HDC, POINTER(RECT), LPARA
 
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, HWND, c_uint, WPARAM, LPARAM)
 
-# Explicit Win32 signatures are important on 64-bit Windows. Without these,
-# ctypes assumes c_int for return values/arguments it cannot infer, which may
-# truncate HWND/HDC/HBITMAP and overflow pointer-sized LPARAM values.
-kernel32.GetModuleHandleW.argtypes = [c_wchar_p]
-kernel32.GetModuleHandleW.restype = HINSTANCE
-kernel32.FreeLibrary.argtypes = [c_void_p]
-kernel32.FreeLibrary.restype = c_bool
-kernel32.GetProcAddress.argtypes = [c_void_p, c_char_p]
-kernel32.GetProcAddress.restype = c_void_p
-
-user32.GetCursorPos.argtypes = [POINTER(POINT)]
-user32.GetCursorPos.restype = c_int
-
-user32.DefWindowProcW.argtypes = [HWND, c_uint, WPARAM, LPARAM]
-user32.DefWindowProcW.restype = LRESULT
-user32.PostMessageW.argtypes = [HWND, c_uint, WPARAM, LPARAM]
-user32.PostMessageW.restype = c_bool
-user32.DestroyWindow.argtypes = [HWND]
-user32.DestroyWindow.restype = c_bool
-user32.PostQuitMessage.argtypes = [c_int]
-user32.PostQuitMessage.restype = None
-
-user32.LoadCursorW.argtypes = [HINSTANCE, c_void_p]
-user32.LoadCursorW.restype = HCURSOR
-user32.RegisterClassW.argtypes = [POINTER(WNDCLASSW)]
-user32.RegisterClassW.restype = c_ushort
-user32.CreateWindowExW.argtypes = [
-    c_ulong,
-    c_wchar_p,
-    c_wchar_p,
-    c_ulong,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    HWND,
-    c_void_p,
-    HINSTANCE,
-    c_void_p,
-]
-user32.CreateWindowExW.restype = HWND
-user32.ShowWindow.argtypes = [HWND, c_int]
-user32.ShowWindow.restype = c_bool
-user32.UpdateWindow.argtypes = [HWND]
-user32.UpdateWindow.restype = c_bool
-user32.GetClientRect.argtypes = [HWND, POINTER(RECT)]
-user32.GetClientRect.restype = c_bool
-user32.IsWindow.argtypes = [HWND]
-user32.IsWindow.restype = c_bool
-user32.GetDC.argtypes = [HWND]
-user32.GetDC.restype = HDC
-user32.ReleaseDC.argtypes = [HWND, HDC]
-user32.ReleaseDC.restype = c_int
-user32.FillRect.argtypes = [HDC, POINTER(RECT), HBRUSH]
-user32.FillRect.restype = c_int
-gdi32.SetDCBrushColor.argtypes = [HDC, ctypes.c_uint32]
-gdi32.SetDCBrushColor.restype = ctypes.c_uint32
-user32.GetSystemMetrics.argtypes = [c_int]
-user32.GetSystemMetrics.restype = c_int
-user32.PeekMessageW.argtypes = [POINTER(MSG), HWND, c_uint, c_uint, c_uint]
-user32.PeekMessageW.restype = c_bool
-user32.TranslateMessage.argtypes = [POINTER(MSG)]
-user32.TranslateMessage.restype = c_bool
-user32.DispatchMessageW.argtypes = [POINTER(MSG)]
-user32.DispatchMessageW.restype = LRESULT
-user32.ShowCursor.argtypes = [c_bool]
-user32.ShowCursor.restype = c_int
-user32.MessageBoxW.argtypes = [HWND, c_wchar_p, c_wchar_p, c_uint]
-user32.MessageBoxW.restype = c_int
-
-user32.GetDesktopWindow.argtypes = []
-user32.GetDesktopWindow.restype = HWND
-user32.GetShellWindow.argtypes = []
-user32.GetShellWindow.restype = HWND
-user32.InvalidateRect.argtypes = [HWND, POINTER(RECT), c_bool]
-user32.InvalidateRect.restype = c_bool
-user32.RedrawWindow.argtypes = [HWND, POINTER(RECT), c_void_p, c_uint]
-user32.RedrawWindow.restype = c_bool
-user32.SetForegroundWindow.argtypes = [HWND]
-user32.SetForegroundWindow.restype = c_bool
-
+bind_window(kernel32, user32, gdi32)
 
 SESSION_DISPLAY_GUID = uuid.UUID("2b84c20e-ad23-4ddf-93db-05ffbd7efca5").bytes_le
-user32.RegisterPowerSettingNotification.argtypes = [HWND, c_void_p, c_ulong]
-user32.RegisterPowerSettingNotification.restype = c_void_p
-user32.UnregisterPowerSettingNotification.argtypes = [c_void_p]
-user32.UnregisterPowerSettingNotification.restype = c_bool
-
-user32.EnumDisplayMonitors.argtypes = [HDC, POINTER(RECT), MONITORENUMPROC, LPARAM]
-user32.EnumDisplayMonitors.restype = c_bool
-user32.GetMonitorInfoW.argtypes = [HMONITOR, POINTER(MONITORINFO)]
-user32.GetMonitorInfoW.restype = c_bool
+bind_display(user32, MONITORENUMPROC, HMONITOR)
 
 # Desktop-redraw flags used when the persistent black backdrop disappears.
 RDW_INVALIDATE = 0x0001
@@ -738,127 +633,7 @@ def restore_windows_desktop(backdrop=None):
     # here can interfere with Windows display-power transitions.
 
 
-gdi32.CreateCompatibleDC.argtypes = [HDC]
-gdi32.CreateCompatibleDC.restype = HDC
-gdi32.CreateCompatibleBitmap.argtypes = [HDC, c_int, c_int]
-gdi32.CreateCompatibleBitmap.restype = HBITMAP
-gdi32.SelectObject.argtypes = [HDC, HGDIOBJ]
-gdi32.SelectObject.restype = HGDIOBJ
-gdi32.DeleteObject.argtypes = [HGDIOBJ]
-gdi32.DeleteObject.restype = c_bool
-gdi32.DeleteDC.argtypes = [HDC]
-gdi32.DeleteDC.restype = c_bool
-gdi32.GetStockObject.argtypes = [c_int]
-gdi32.GetStockObject.restype = HGDIOBJ
-gdi32.SetStretchBltMode.argtypes = [HDC, c_int]
-gdi32.SetStretchBltMode.restype = c_int
-gdi32.StretchDIBits.argtypes = [
-    HDC,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    c_void_p,
-    c_void_p,
-    c_uint,
-    c_ulong,
-]
-gdi32.StretchDIBits.restype = c_int
-gdi32.BitBlt.argtypes = [
-    HDC,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    HDC,
-    c_int,
-    c_int,
-    c_ulong,
-]
-gdi32.BitBlt.restype = c_bool
-gdi32.CreateFontW.argtypes = [
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    c_ulong,
-    c_ulong,
-    c_ulong,
-    c_ulong,
-    c_ulong,
-    c_ulong,
-    c_ulong,
-    c_ulong,
-    c_wchar_p,
-]
-gdi32.CreateFontW.restype = HFONT
-gdi32.SetTextColor.argtypes = [HDC, COLORREF]
-gdi32.SetTextColor.restype = COLORREF
-gdi32.SetBkMode.argtypes = [HDC, c_int]
-gdi32.SetBkMode.restype = c_int
-gdi32.GetTextExtentPoint32W.argtypes = [HDC, c_wchar_p, c_int, POINTER(SIZE)]
-gdi32.GetTextExtentPoint32W.restype = c_bool
-gdi32.TextOutW.argtypes = [HDC, c_int, c_int, c_wchar_p, c_int]
-gdi32.TextOutW.restype = c_bool
-gdi32.SaveDC.argtypes = [HDC]
-gdi32.SaveDC.restype = c_int
-gdi32.RestoreDC.argtypes = [HDC, c_int]
-gdi32.RestoreDC.restype = c_bool
-gdi32.IntersectClipRect.argtypes = [HDC, c_int, c_int, c_int, c_int]
-gdi32.IntersectClipRect.restype = c_int
-gdi32.ChoosePixelFormat.argtypes = [HDC, POINTER(PIXELFORMATDESCRIPTOR)]
-gdi32.ChoosePixelFormat.restype = c_int
-gdi32.SetPixelFormat.argtypes = [HDC, c_int, POINTER(PIXELFORMATDESCRIPTOR)]
-gdi32.SetPixelFormat.restype = c_bool
-gdi32.SwapBuffers.argtypes = [HDC]
-gdi32.SwapBuffers.restype = c_bool
-
-opengl32.glGetError.argtypes = []
-opengl32.glGetError.restype = c_uint
-
-opengl32.wglCreateContext.argtypes = [HDC]
-opengl32.wglCreateContext.restype = HGLRC
-opengl32.wglDeleteContext.argtypes = [HGLRC]
-opengl32.wglDeleteContext.restype = c_bool
-opengl32.wglMakeCurrent.argtypes = [HDC, HGLRC]
-opengl32.wglMakeCurrent.restype = c_bool
-opengl32.wglShareLists.argtypes = [HGLRC, HGLRC]
-opengl32.wglShareLists.restype = c_bool
-opengl32.wglGetProcAddress.argtypes = [c_char_p]
-opengl32.wglGetProcAddress.restype = c_void_p
-opengl32.glReadPixels.argtypes = [c_int, c_int, c_int, c_int, c_uint, c_uint, c_void_p]
-opengl32.glReadPixels.restype = None
-opengl32.glFinish.argtypes = []
-opengl32.glFinish.restype = None
-opengl32.glPixelStorei.argtypes = [c_uint, c_int]
-opengl32.glPixelStorei.restype = None
-opengl32.glReadBuffer.argtypes = [c_uint]
-opengl32.glReadBuffer.restype = None
-opengl32.glGetIntegerv.argtypes = [c_uint, POINTER(c_int)]
-opengl32.glGetIntegerv.restype = None
-opengl32.glGetString.argtypes = [c_uint]
-opengl32.glGetString.restype = c_char_p
-
-msimg32.AlphaBlend.argtypes = [
-    HDC,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    HDC,
-    c_int,
-    c_int,
-    c_int,
-    c_int,
-    BLENDFUNCTION,
-]
-msimg32.AlphaBlend.restype = c_bool
-
+bind_drawing(gdi32, opengl32, msimg32)
 
 ENV_NAMES = {
     17: "GET_VARIABLE_UPDATE",

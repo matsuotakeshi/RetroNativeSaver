@@ -151,3 +151,23 @@ class PowerBroadcastSetting(Structure):
         ("length", ctypes.c_uint32),
         ("state", ctypes.c_uint32),
     ]
+
+
+# GDI drawing constants.
+DIB_RGB_COLORS = 0
+SRCCOPY = 0x00CC0020
+HALFTONE = 4
+COLORONCOLOR = 3
+BI_RGB = 0
+BI_BITFIELDS = 3
+BLACK_BRUSH = 4
+TRANSPARENT = 1
+FW_NORMAL = 400
+DEFAULT_CHARSET = 1
+OUT_DEFAULT_PRECIS = 0
+CLIP_DEFAULT_PRECIS = 0
+DEFAULT_QUALITY = 0
+DEFAULT_PITCH = 0
+FF_DONTCARE = 0
+AC_SRC_OVER = 0x00
+AC_SRC_ALPHA = 0x01
