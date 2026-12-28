@@ -79,3 +79,24 @@ def install(app_dir, argv):
             # Startup timing is optional and must not prevent application launch.
             pass
     return directory, path, handle
+
+
+def start_runtime_logging(app_dir, argv, version):
+    """Keep the established stream, process header and startup timing order."""
+    directory, path, handle = install(app_dir, argv)
+    print(
+        "=== Retro Native Saver process start "
+        f"pid={os.getpid()} ppid={os.getppid()} "
+        f"argv={argv} log={path} version={version} ===",
+        flush=True,
+    )
+    print(
+        f"[process] app_dir={app_dir} cwd={Path.cwd()}",
+        flush=True,
+    )
+
+    from startup_timing import start, point
+
+    start(directory, version, argv)
+    point("logging_ready")
+    return directory, path, handle

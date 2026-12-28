@@ -42,7 +42,7 @@ from runtime_policy import (
     is_native_access_violation as is_native_access_violation,
 )
 from app_version import APP_VERSION
-from log_output import install as install_log_output
+from product_runtime import initialize_logging
 
 APP_DIR = (
     Path(sys.executable).resolve().parent
@@ -70,28 +70,8 @@ def resolve_app_relative_path(value, default_name):
     return path.resolve()
 
 
-# Logging is opt-in; child processes inherit the choice made at startup.
-_LOG_DIR, _LOG_PATH, _LOG_HANDLE = install_log_output(APP_DIR, sys.argv[1:])
-
-print(
-    "=== Retro Native Saver process start "
-    f"pid={os.getpid()} ppid={os.getppid()} "
-    f"argv={sys.argv[1:]} log={_LOG_PATH} version={APP_VERSION} ===",
-    flush=True,
-)
-print(
-    f"[process] app_dir={APP_DIR} cwd={Path.cwd()}",
-    flush=True,
-)
-
-# Start measuring after normal logging has been established.
-from startup_timing import start as start_startup_timing  # noqa: E402
-
-start_startup_timing(_LOG_DIR, APP_VERSION, sys.argv[1:])
-# Keep the logging-ready marker after the timing session has started.
-from startup_timing import point as startup_point  # noqa: E402
-
-startup_point("logging_ready")
+# Logging is opt-in; product-specific embedded startup stays in product_runtime.
+_LOG_DIR, _LOG_PATH, _LOG_HANDLE = initialize_logging(APP_DIR, sys.argv[1:], APP_VERSION)
 
 WORKER_RESTART_EXIT_CODE = 75
 
@@ -3167,10 +3147,13 @@ class LibretroCore:
     def run_frame(self):
         from startup_timing import point
         from core_callbacks import raise_pending
+        from product_runtime import startup_input_now
 
         raise_pending(self)
         self._run_frame_index += 1
-        if self._startup_input is not None and self._startup_input.advance(time.monotonic()):
+        if self._startup_input is not None and self._startup_input.advance(
+            startup_input_now(self, time.monotonic)
+        ):
             if getattr(self._startup_input, "favorite", False):
                 from favorite_input import input_summary
 

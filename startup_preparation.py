@@ -220,9 +220,9 @@ def apply_loaded_core_settings(core, system, sid, rom=None, app_dir=None):
         core._startup_input = FavoritePress(system["_favorite_startup_input"])
         core._startup_input_label = sid
     elif sid in {"megacd", "pcenginecd", "neocd"} and system.get("startup_start_twice", True):
-        from startup_input import StartTwice
+        from product_runtime import make_start_twice
 
-        core._startup_input = StartTwice()
+        core._startup_input = make_start_twice(sid)
         core._startup_input_label = sid
     if sid == "neocd" and "_favorite_startup_input" not in system:
         from neocd_start import configured_delay, GameStart
