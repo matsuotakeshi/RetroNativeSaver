@@ -13,11 +13,25 @@ import tempfile
 import time
 import uuid
 from ctypes import (
-    CFUNCTYPE, POINTER, Structure, byref,
-    c_bool, c_char_p, c_int64, c_size_t, c_uint, c_uint64, c_void_p,
-    c_int, c_long, c_ushort, c_ulong, c_wchar_p
+    CFUNCTYPE,
+    POINTER,
+    Structure,
+    byref,
+    c_bool,
+    c_char_p,
+    c_int64,
+    c_size_t,
+    c_uint,
+    c_uint64,
+    c_void_p,
+    c_int,
+    c_long,
+    c_ushort,
+    c_ulong,
+    c_wchar_p,
 )
 from pathlib import Path
+
 # Preserve legacy module-level project exports after the runtime split.
 from favorites import (
     load_favorites as load_favorites,
@@ -33,7 +47,11 @@ from runtime_policy import (
 from app_version import APP_VERSION
 from log_output import install as install_log_output
 
-APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+APP_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent
+)
 
 
 def resolve_app_relative_path(value, default_name):
@@ -54,6 +72,7 @@ def resolve_app_relative_path(value, default_name):
         path = APP_DIR / path
     return path.resolve()
 
+
 # Logging is opt-in; child processes inherit the choice made at startup.
 _LOG_DIR, _LOG_PATH, _LOG_HANDLE = install_log_output(APP_DIR, sys.argv[1:])
 
@@ -70,9 +89,11 @@ print(
 
 # Start measuring after normal logging has been established.
 from startup_timing import start as start_startup_timing  # noqa: E402
+
 start_startup_timing(_LOG_DIR, APP_VERSION, sys.argv[1:])
 # Keep the logging-ready marker after the timing session has started.
 from startup_timing import point as startup_point  # noqa: E402
+
 startup_point("logging_ready")
 
 WORKER_RESTART_EXIT_CODE = 75
@@ -80,6 +101,7 @@ WORKER_RESTART_EXIT_CODE = 75
 RUNTIME_TRACE_ENV = "RNS_RUNTIME_TRACE_TAG"
 # Keep diagnostic initialization after the selected logging path.
 from diagnostic_io import RUNTIME_TRACE_SIZE  # noqa: E402
+
 _RUNTIME_TRACE_MAP = None
 
 SESSION_QUARANTINE_ENV = "RNS_SESSION_QUARANTINE_JSON"
@@ -88,6 +110,7 @@ SESSION_DISABLED_SYSTEMS_ENV = "RNS_SESSION_DISABLED_SYSTEMS_JSON"
 
 def _runtime_trace_clean(value) -> str:
     from diagnostic_io import _runtime_trace_clean as clean
+
     return clean(value)
 
 
@@ -135,71 +158,85 @@ def write_runtime_trace(
     call_count=0,
 ):
     from diagnostic_io import write_runtime_trace as write
+
     return write(_RUNTIME_TRACE_MAP, phase, cycle, slot, system, rom, loop_count, call_count)
 
 
 def read_runtime_trace(mm):
     from diagnostic_io import read_runtime_trace as read
+
     return read(mm)
 
 
 def log_runtime_trace_snapshot(mm, worker_pid, reason):
     from diagnostic_io import log_runtime_trace_snapshot as log
+
     return log(mm, worker_pid, reason)
 
 
 def _load_session_safety_from_env():
     from rom_list_policy import load_session_safety
+
     return load_session_safety(os.environ, SESSION_QUARANTINE_ENV, SESSION_DISABLED_SYSTEMS_ENV)
 
 
 def _empty_persistent_rom_state():
     from rom_state_store import _empty_persistent_rom_state as operation
+
     return operation()
 
 
 def _load_persistent_rom_state(path):
     from rom_state_store import _load_persistent_rom_state as operation
+
     return operation(path)
 
 
 def _save_persistent_rom_state(path, state):
     from rom_state_store import _save_persistent_rom_state as operation
+
     return operation(path, state)
 
 
 def _persistent_entry_for_rom(state, system_name, rom_name, create=False):
     from rom_list_policy import _persistent_entry_for_rom as lookup
+
     return lookup(state, system_name, rom_name, create)
 
 
 def _persistent_blacklisted_roms(state):
     from rom_list_policy import _persistent_blacklisted_roms as lookup
+
     return lookup(state)
 
 
 def _empty_persistent_rom_whitelist():
     from rom_state_store import _empty_persistent_rom_whitelist as operation
+
     return operation()
 
 
 def _load_persistent_rom_whitelist(path, seed_path=None):
     from rom_state_store import _load_persistent_rom_whitelist as operation
+
     return operation(path, seed_path)
 
 
 def _persistent_whitelisted_roms(state):
     from rom_list_policy import _persistent_whitelisted_roms as lookup
+
     return lookup(state)
 
 
 def _rom_in_name_map(name_map, system_name, rom_name):
     from rom_list_policy import _rom_in_name_map as lookup
+
     return lookup(name_map, system_name, rom_name)
 
 
 def _apply_persistent_whitelist(blacklisted, whitelisted):
     from rom_list_policy import _apply_persistent_whitelist as lookup
+
     return lookup(blacklisted, whitelisted)
 
 
@@ -214,11 +251,15 @@ def _record_persistent_rom_failure(
     failure_kind,
 ):
     from rom_state_store import _record_persistent_rom_failure as record
-    return record(state, path, session_id, threshold_sessions, system_name, rom_name, phase, failure_kind)
+
+    return record(
+        state, path, session_id, threshold_sessions, system_name, rom_name, phase, failure_kind
+    )
 
 
 def _is_session_runtime_crash(snapshot, unsigned_code, native_crash_codes):
     from runtime_policy import _is_session_runtime_crash as classify
+
     return classify(snapshot, unsigned_code, native_crash_codes)
 
 
@@ -230,7 +271,6 @@ def is_native_access_violation(exc: BaseException) -> bool:
     if winerror is None:
         return False
     return (int(winerror) & 0xFFFFFFFF) == 0xC0000005
-
 
 
 def hard_exit_process(exit_code: int):
@@ -458,12 +498,12 @@ def _create_worker_job_object():
     finally:
         if not transferred:
             from process_cleanup import close_job, retain
+
             try:
                 close_job(kernel32, job)
             except BaseException:
                 retain(job)
                 raise
-
 
 
 def _assign_worker_to_job(job, proc):
@@ -483,6 +523,7 @@ def _assign_worker_to_job(job, proc):
         flush=True,
     )
     return True
+
 
 # Pointer-sized Win32 integer types.  Using c_void_p for WPARAM/LPARAM or
 # leaving ctypes to infer function signatures can truncate/overflow values on
@@ -591,21 +632,33 @@ FF_DONTCARE = 0
 AC_SRC_OVER = 0x00
 AC_SRC_ALPHA = 0x01
 
+
 class WNDCLASSW(Structure):
     _fields_ = [
-        ("style", c_uint), ("lpfnWndProc", c_void_p), ("cbClsExtra", c_int), ("cbWndExtra", c_int),
-        ("hInstance", c_void_p), ("hIcon", c_void_p), ("hCursor", c_void_p), ("hbrBackground", c_void_p),
-        ("lpszMenuName", c_wchar_p), ("lpszClassName", c_wchar_p)
+        ("style", c_uint),
+        ("lpfnWndProc", c_void_p),
+        ("cbClsExtra", c_int),
+        ("cbWndExtra", c_int),
+        ("hInstance", c_void_p),
+        ("hIcon", c_void_p),
+        ("hCursor", c_void_p),
+        ("hbrBackground", c_void_p),
+        ("lpszMenuName", c_wchar_p),
+        ("lpszClassName", c_wchar_p),
     ]
+
 
 class RECT(Structure):
     _fields_ = [("left", c_long), ("top", c_long), ("right", c_long), ("bottom", c_long)]
 
+
 class POINT(Structure):
     _fields_ = [("x", c_long), ("y", c_long)]
 
+
 class SIZE(Structure):
     _fields_ = [("cx", c_long), ("cy", c_long)]
+
 
 class MSG(Structure):
     _fields_ = [
@@ -616,6 +669,7 @@ class MSG(Structure):
         ("time", c_ulong),
         ("pt", POINT),
     ]
+
 
 class PIXELFORMATDESCRIPTOR(Structure):
     _fields_ = [
@@ -647,21 +701,39 @@ class PIXELFORMATDESCRIPTOR(Structure):
         ("dwDamageMask", c_ulong),
     ]
 
+
 class BITMAPINFOHEADER(Structure):
     _fields_ = [
-        ("biSize", c_ulong), ("biWidth", c_long), ("biHeight", c_long), ("biPlanes", c_ushort),
-        ("biBitCount", c_ushort), ("biCompression", c_ulong), ("biSizeImage", c_ulong),
-        ("biXPelsPerMeter", c_long), ("biYPelsPerMeter", c_long), ("biClrUsed", c_ulong), ("biClrImportant", c_ulong)
+        ("biSize", c_ulong),
+        ("biWidth", c_long),
+        ("biHeight", c_long),
+        ("biPlanes", c_ushort),
+        ("biBitCount", c_ushort),
+        ("biCompression", c_ulong),
+        ("biSizeImage", c_ulong),
+        ("biXPelsPerMeter", c_long),
+        ("biYPelsPerMeter", c_long),
+        ("biClrUsed", c_ulong),
+        ("biClrImportant", c_ulong),
     ]
 
+
 class RGBQUAD(Structure):
-    _fields_ = [("rgbBlue", ctypes.c_ubyte), ("rgbGreen", ctypes.c_ubyte), ("rgbRed", ctypes.c_ubyte), ("rgbReserved", ctypes.c_ubyte)]
+    _fields_ = [
+        ("rgbBlue", ctypes.c_ubyte),
+        ("rgbGreen", ctypes.c_ubyte),
+        ("rgbRed", ctypes.c_ubyte),
+        ("rgbReserved", ctypes.c_ubyte),
+    ]
+
 
 class BITMAPINFO(Structure):
     _fields_ = [("bmiHeader", BITMAPINFOHEADER), ("bmiColors", RGBQUAD * 1)]
 
+
 class BITMAPINFO_MASKS(Structure):
     _fields_ = [("bmiHeader", BITMAPINFOHEADER), ("masks", c_ulong * 3)]
+
 
 class MONITORINFO(Structure):
     _fields_ = [
@@ -671,6 +743,7 @@ class MONITORINFO(Structure):
         ("dwFlags", c_ulong),
     ]
 
+
 class BLENDFUNCTION(Structure):
     _fields_ = [
         ("BlendOp", ctypes.c_ubyte),
@@ -678,6 +751,7 @@ class BLENDFUNCTION(Structure):
         ("SourceConstantAlpha", ctypes.c_ubyte),
         ("AlphaFormat", ctypes.c_ubyte),
     ]
+
 
 HMONITOR = c_void_p
 MONITORENUMPROC = ctypes.WINFUNCTYPE(c_bool, HMONITOR, HDC, POINTER(RECT), LPARAM)
@@ -711,9 +785,18 @@ user32.LoadCursorW.restype = HCURSOR
 user32.RegisterClassW.argtypes = [POINTER(WNDCLASSW)]
 user32.RegisterClassW.restype = c_ushort
 user32.CreateWindowExW.argtypes = [
-    c_ulong, c_wchar_p, c_wchar_p, c_ulong,
-    c_int, c_int, c_int, c_int,
-    HWND, c_void_p, HINSTANCE, c_void_p,
+    c_ulong,
+    c_wchar_p,
+    c_wchar_p,
+    c_ulong,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    HWND,
+    c_void_p,
+    HINSTANCE,
+    c_void_p,
 ]
 user32.CreateWindowExW.restype = HWND
 user32.ShowWindow.argtypes = [HWND, c_int]
@@ -756,10 +839,14 @@ user32.RedrawWindow.restype = c_bool
 user32.SetForegroundWindow.argtypes = [HWND]
 user32.SetForegroundWindow.restype = c_bool
 
+
 # Interactive-session display power notifications (Windows 8+).
 class PowerBroadcastSetting(Structure):
-    _fields_ = [("guid", ctypes.c_ubyte * 16),
-                ("length", ctypes.c_uint32), ("state", ctypes.c_uint32)]
+    _fields_ = [
+        ("guid", ctypes.c_ubyte * 16),
+        ("length", ctypes.c_uint32),
+        ("state", ctypes.c_uint32),
+    ]
 
 
 SESSION_DISPLAY_GUID = uuid.UUID("2b84c20e-ad23-4ddf-93db-05ffbd7efca5").bytes_le
@@ -823,13 +910,7 @@ def restore_windows_desktop(backdrop=None):
         # sleeping output alone: do not redraw, steal focus or flush DWM.
         return
 
-    redraw_flags = (
-        RDW_INVALIDATE
-        | RDW_INTERNALPAINT
-        | RDW_ERASE
-        | RDW_ALLCHILDREN
-        | RDW_UPDATENOW
-    )
+    redraw_flags = RDW_INVALIDATE | RDW_INTERNALPAINT | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW
 
     desktop = None
     shell = None
@@ -894,7 +975,6 @@ def restore_windows_desktop(backdrop=None):
     # here can interfere with Windows display-power transitions.
 
 
-
 gdi32.CreateCompatibleDC.argtypes = [HDC]
 gdi32.CreateCompatibleDC.restype = HDC
 gdi32.CreateCompatibleBitmap.argtypes = [HDC, c_int, c_int]
@@ -911,21 +991,47 @@ gdi32.SetStretchBltMode.argtypes = [HDC, c_int]
 gdi32.SetStretchBltMode.restype = c_int
 gdi32.StretchDIBits.argtypes = [
     HDC,
-    c_int, c_int, c_int, c_int,
-    c_int, c_int, c_int, c_int,
-    c_void_p, c_void_p, c_uint, c_ulong,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_void_p,
+    c_void_p,
+    c_uint,
+    c_ulong,
 ]
 gdi32.StretchDIBits.restype = c_int
 gdi32.BitBlt.argtypes = [
-    HDC, c_int, c_int, c_int, c_int,
-    HDC, c_int, c_int, c_ulong,
+    HDC,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    HDC,
+    c_int,
+    c_int,
+    c_ulong,
 ]
 gdi32.BitBlt.restype = c_bool
 gdi32.CreateFontW.argtypes = [
-    c_int, c_int, c_int, c_int, c_int,
-    c_ulong, c_ulong, c_ulong,
-    c_ulong, c_ulong, c_ulong, c_ulong,
-    c_ulong, c_wchar_p,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    c_ulong,
+    c_ulong,
+    c_ulong,
+    c_ulong,
+    c_ulong,
+    c_ulong,
+    c_ulong,
+    c_ulong,
+    c_wchar_p,
 ]
 gdi32.CreateFontW.restype = HFONT
 gdi32.SetTextColor.argtypes = [HDC, COLORREF]
@@ -962,9 +1068,7 @@ opengl32.wglShareLists.argtypes = [HGLRC, HGLRC]
 opengl32.wglShareLists.restype = c_bool
 opengl32.wglGetProcAddress.argtypes = [c_char_p]
 opengl32.wglGetProcAddress.restype = c_void_p
-opengl32.glReadPixels.argtypes = [
-    c_int, c_int, c_int, c_int, c_uint, c_uint, c_void_p
-]
+opengl32.glReadPixels.argtypes = [c_int, c_int, c_int, c_int, c_uint, c_uint, c_void_p]
 opengl32.glReadPixels.restype = None
 opengl32.glFinish.argtypes = []
 opengl32.glFinish.restype = None
@@ -978,8 +1082,16 @@ opengl32.glGetString.argtypes = [c_uint]
 opengl32.glGetString.restype = c_char_p
 
 msimg32.AlphaBlend.argtypes = [
-    HDC, c_int, c_int, c_int, c_int,
-    HDC, c_int, c_int, c_int, c_int,
+    HDC,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
+    HDC,
+    c_int,
+    c_int,
+    c_int,
+    c_int,
     BLENDFUNCTION,
 ]
 msimg32.AlphaBlend.restype = c_bool
@@ -1018,82 +1130,100 @@ ENV_NAMES = {
     68: "SET_CORE_OPTIONS_V2_INTL",
 }
 
+
 def decode_cstr(v):
     return v.decode("utf-8", errors="replace") if v else ""
 
 
 def load_system_configs(systems_dir: Path):
     from system_config import load_system_configs as load
-    return load(systems_dir)
 
+    return load(systems_dir)
 
 
 def _title_key(value) -> str:
     from title_metadata import _title_key as lookup
+
     return lookup(value)
 
 
 def _load_title_json(path: Path) -> dict[str, str]:
     from title_metadata import _load_title_json as load
+
     return load(path)
 
 
-def _load_retroarch_playlist_titles(patterns, core_name_filters=None, path_roots=None) -> dict[str, str]:
+def _load_retroarch_playlist_titles(
+    patterns, core_name_filters=None, path_roots=None
+) -> dict[str, str]:
     from title_metadata import _load_retroarch_playlist_titles as load
+
     return load(patterns, core_name_filters, path_roots)
 
 
 def build_title_maps(systems) -> dict[str, dict[str, str]]:
     from title_metadata import build_title_maps as build
+
     return build(systems, APP_DIR)
 
 
 def resolve_display_title(system: dict, rom_path: Path, title_maps) -> str:
     from title_metadata import resolve_display_title as resolve
+
     return resolve(system, rom_path, title_maps)
+
 
 def should_exclude_rom(system: dict, path: Path):
     from rom_catalog import should_exclude_rom as scan
+
     return scan(system, path)
 
 
 def scan_roms(system: dict, progress=None):
     from rom_catalog import scan_roms as scan
+
     return scan(system, progress)
 
 
 def prepare_rom(system: dict, rom_path: Path, temp_root: Path) -> Path:
     from startup_preparation import prepare_rom as prepare
+
     return prepare(system, rom_path, temp_root)
 
 
 def _resource_group_limit(cfg, group_name):
     from resource_policy import _resource_group_limit as policy
+
     return policy(cfg, group_name)
 
 
 def _resource_group_info(system):
     from resource_policy import _resource_group_info as policy
+
     return policy(system)
 
 
 def _resource_group_can_add(system, group_usage, cfg, replacing_system=None):
     from resource_policy import _resource_group_can_add as policy
+
     return policy(system, group_usage, cfg, replacing_system)
 
 
 def _resource_group_add_usage(system, group_usage):
     from resource_policy import _resource_group_add_usage as policy
+
     return policy(system, group_usage)
 
 
 def _resource_group_usage_from_picks(picks):
     from resource_policy import _resource_group_usage_from_picks as policy
+
     return policy(picks)
 
 
 def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
     from slot_selection import choose_slots as choose
+
     return choose(systems, catalogs, cfg, count, favorites)
 
 
@@ -1116,18 +1246,22 @@ def get_monitor_rects():
 
 def auto_grid_for_monitor(width: int, height: int):
     from screen_layout import auto_grid_for_monitor as layout
+
     return layout(width, height)
 
 
-def build_monitor_slots(monitor_rects, virtual_left, virtual_top, gap_pixels=0, max_slots_per_monitor=16):
+def build_monitor_slots(
+    monitor_rects, virtual_left, virtual_top, gap_pixels=0, max_slots_per_monitor=16
+):
     from screen_layout import build_monitor_slots as layout
+
     return layout(monitor_rects, virtual_left, virtual_top, gap_pixels, max_slots_per_monitor)
 
 
 def build_windowed_slots(width: int, height: int, count: int, gap_pixels=0):
     from screen_layout import build_windowed_slots as layout
-    return layout(width, height, count, gap_pixels)
 
+    return layout(width, height, count, gap_pixels)
 
 
 class WGLHardwareContext:
@@ -1184,8 +1318,14 @@ class WGLHardwareContext:
             "STATIC",
             "Retro Native Saver HW",
             WS_POPUP,
-            0, 0, self.width, self.height,
-            None, None, hinst, None,
+            0,
+            0,
+            self.width,
+            self.height,
+            None,
+            None,
+            hinst,
+            None,
         )
         if not self.hwnd:
             raise ctypes.WinError()
@@ -1230,8 +1370,7 @@ class WGLHardwareContext:
         creator = self._wgl_create_context_attribs
         if creator is None:
             raise RuntimeError(
-                "wglCreateContextAttribsARB unavailable; "
-                "cannot create OpenGL Core Profile context"
+                "wglCreateContextAttribsARB unavailable; cannot create OpenGL Core Profile context"
             )
 
         requested = (
@@ -1243,24 +1382,29 @@ class WGLHardwareContext:
         # Core Profile available even when the core only requests a
         # minimum version (Dolphin asks for 3.3; Intel returns 4.6).
         candidates = [
-            (4, 6), (4, 5), (4, 4), (4, 3),
-            (4, 2), (4, 1), (4, 0), (3, 3),
+            (4, 6),
+            (4, 5),
+            (4, 4),
+            (4, 3),
+            (4, 2),
+            (4, 1),
+            (4, 0),
+            (3, 3),
         ]
 
         # Never fall below the core's requested minimum.
         req_num = requested[0] * 100 + requested[1]
-        candidates = [
-            v for v in candidates
-            if v[0] * 100 + v[1] >= req_num
-        ]
+        candidates = [v for v in candidates if v[0] * 100 + v[1] >= req_num]
         if requested not in candidates:
             candidates.append(requested)
 
         last_error = None
         for major, minor in candidates:
             attrs = [
-                WGL_CONTEXT_MAJOR_VERSION_ARB, major,
-                WGL_CONTEXT_MINOR_VERSION_ARB, minor,
+                WGL_CONTEXT_MAJOR_VERSION_ARB,
+                major,
+                WGL_CONTEXT_MINOR_VERSION_ARB,
+                minor,
             ]
 
             if self.context_type == RETRO_HW_CONTEXT_OPENGL_CORE:
@@ -1293,7 +1437,7 @@ class WGLHardwareContext:
         if self._ready:
             return
         if self.hwnd or self.hdc or self.core_hglrc or self.frontend_hglrc or self._bootstrap_hglrc:
-            raise RuntimeError('WGL resources from an incomplete creation must be closed first')
+            raise RuntimeError("WGL resources from an incomplete creation must be closed first")
         try:
             self._create_window_and_pixel_format()
             self._create_core_context()
@@ -1311,18 +1455,13 @@ class WGLHardwareContext:
         return bool(opengl32.wglMakeCurrent(self.hdc, self.core_hglrc))
 
     def make_frontend_current(self):
-        if (
-            self.shared_context_enabled
-            and self.hdc
-            and self.frontend_hglrc
-        ):
-            return bool(
-                opengl32.wglMakeCurrent(self.hdc, self.frontend_hglrc)
-            )
+        if self.shared_context_enabled and self.hdc and self.frontend_hglrc:
+            return bool(opengl32.wglMakeCurrent(self.hdc, self.frontend_hglrc))
         return self.make_current()
 
     def enable_shared_context(self):
         from wgl_safety import checked
+
         if self.shared_context_enabled:
             return True
         if not self.hdc or not self.core_hglrc:
@@ -1330,10 +1469,12 @@ class WGLHardwareContext:
         try:
             self.frontend_hglrc = self._create_shared_frontend_context()
             self.shared_context_enabled = True
-            checked('activate shared frontend', self.make_frontend_current())
+            checked("activate shared frontend", self.make_frontend_current())
             self._create_frontend_read_fbo()
-            checked('restore core context', self.make_current())
-            print(f"[hw] shared WGL context enabled coreFBO={self.fbo} readFBO={self.frontend_read_fbo}")
+            checked("restore core context", self.make_current())
+            print(
+                f"[hw] shared WGL context enabled coreFBO={self.fbo} readFBO={self.frontend_read_fbo}"
+            )
             return True
         except Exception:
             self.close()
@@ -1341,11 +1482,14 @@ class WGLHardwareContext:
 
     def _create_shared_frontend_context(self):
         from wgl_safety import checked
+
         if self.context_type == RETRO_HW_CONTEXT_OPENGL_CORE:
             self.frontend_hglrc = self._create_attrib_context(share_context=self.core_hglrc)
         else:
-            self.frontend_hglrc = checked('wglCreateContext shared frontend', opengl32.wglCreateContext(self.hdc))
-            checked('wglShareLists', opengl32.wglShareLists(self.core_hglrc, self.frontend_hglrc))
+            self.frontend_hglrc = checked(
+                "wglCreateContext shared frontend", opengl32.wglCreateContext(self.hdc)
+            )
+            checked("wglShareLists", opengl32.wglShareLists(self.core_hglrc, self.frontend_hglrc))
         return self.frontend_hglrc
 
     def _create_frontend_read_fbo(self):
@@ -1353,6 +1497,7 @@ class WGLHardwareContext:
         self.glGenFramebuffers(1, byref(fbo))
         self.frontend_read_fbo = int(fbo.value)
         from wgl_safety import checked
+
         checked("allocate frontend_read_fbo", self.frontend_read_fbo)
 
         self.glBindFramebuffer(GL_FRAMEBUFFER, self.frontend_read_fbo)
@@ -1366,10 +1511,9 @@ class WGLHardwareContext:
 
         status = int(self.glCheckFramebufferStatus(GL_FRAMEBUFFER))
         if status != GL_FRAMEBUFFER_COMPLETE:
-            raise RuntimeError(
-                f"Shared frontend FBO incomplete: 0x{status:04X}"
-            )
+            raise RuntimeError(f"Shared frontend FBO incomplete: 0x{status:04X}")
         from wgl_safety import gl_checked
+
         gl_checked(opengl32, "_create_frontend_read_fbo")
 
     def proc_address(self, name: bytes):
@@ -1404,24 +1548,29 @@ class WGLHardwareContext:
 
     def _init_gl_functions(self):
         from wgl_bindings import bind_gl_functions
+
         bind_gl_functions(self)
 
     def _create_core_context(self):
         from wgl_safety import checked
-        self._bootstrap_hglrc = checked('wglCreateContext bootstrap', opengl32.wglCreateContext(self.hdc))
-        checked('wglMakeCurrent bootstrap', opengl32.wglMakeCurrent(self.hdc, self._bootstrap_hglrc))
+
+        self._bootstrap_hglrc = checked(
+            "wglCreateContext bootstrap", opengl32.wglCreateContext(self.hdc)
+        )
+        checked(
+            "wglMakeCurrent bootstrap", opengl32.wglMakeCurrent(self.hdc, self._bootstrap_hglrc)
+        )
         if self.context_type == RETRO_HW_CONTEXT_OPENGL_CORE:
             if not self._load_wgl_create_context_attribs():
-                raise RuntimeError('WGL_ARB_create_context not available')
+                raise RuntimeError("WGL_ARB_create_context not available")
             self.core_hglrc = self._create_attrib_context()
-            checked('wglMakeCurrent detach bootstrap', opengl32.wglMakeCurrent(None, None))
-            checked('wglDeleteContext bootstrap', opengl32.wglDeleteContext(self._bootstrap_hglrc))
+            checked("wglMakeCurrent detach bootstrap", opengl32.wglMakeCurrent(None, None))
+            checked("wglDeleteContext bootstrap", opengl32.wglDeleteContext(self._bootstrap_hglrc))
             self._bootstrap_hglrc = None
-            checked('activate OpenGL Core context', self.make_current())
+            checked("activate OpenGL Core context", self.make_current())
         else:
             self.core_hglrc = self._bootstrap_hglrc
             self._bootstrap_hglrc = None
-
 
     def _log_context_created(self):
         version = decode_cstr(opengl32.glGetString(GL_VERSION))
@@ -1429,9 +1578,7 @@ class WGLHardwareContext:
         renderer = decode_cstr(opengl32.glGetString(GL_RENDERER))
 
         profile_name = (
-            "OpenGL Core"
-            if self.context_type == RETRO_HW_CONTEXT_OPENGL_CORE
-            else "OpenGL"
+            "OpenGL Core" if self.context_type == RETRO_HW_CONTEXT_OPENGL_CORE else "OpenGL"
         )
         actual = (
             f"{self.created_version[0]}.{self.created_version[1]}"
@@ -1444,15 +1591,14 @@ class WGLHardwareContext:
             f"requested={self.version_major}.{self.version_minor} "
             f"created={actual}"
         )
-        print(
-            f"[hw] GL version={version} vendor={vendor} renderer={renderer}"
-        )
+        print(f"[hw] GL version={version} vendor={vendor} renderer={renderer}")
 
     def _create_color_texture(self):
         tex = c_uint(0)
         self.glGenTextures(1, byref(tex))
         self.color_tex = int(tex.value)
         from wgl_safety import checked
+
         checked("allocate color_tex", self.color_tex)
         self.glBindTexture(GL_TEXTURE_2D, self.color_tex)
         self.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
@@ -1469,6 +1615,7 @@ class WGLHardwareContext:
             None,
         )
         from wgl_safety import gl_checked
+
         gl_checked(opengl32, "_create_color_texture")
 
     def _create_depth_stencil(self):
@@ -1476,6 +1623,7 @@ class WGLHardwareContext:
         self.glGenRenderbuffers(1, byref(rb))
         self.depth_stencil_rb = int(rb.value)
         from wgl_safety import checked
+
         checked("allocate depth_stencil_rb", self.depth_stencil_rb)
         self.glBindRenderbuffer(GL_RENDERBUFFER, self.depth_stencil_rb)
         self.glRenderbufferStorage(
@@ -1485,6 +1633,7 @@ class WGLHardwareContext:
             self.height,
         )
         from wgl_safety import gl_checked
+
         gl_checked(opengl32, "_create_depth_stencil")
 
     def _create_core_framebuffer(self):
@@ -1492,6 +1641,7 @@ class WGLHardwareContext:
         self.glGenFramebuffers(1, byref(fbo))
         self.fbo = int(fbo.value)
         from wgl_safety import checked
+
         checked("allocate fbo", self.fbo)
         self.glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
         self.glFramebufferTexture2D(
@@ -1510,16 +1660,16 @@ class WGLHardwareContext:
 
         status = int(self.glCheckFramebufferStatus(GL_FRAMEBUFFER))
         if status != GL_FRAMEBUFFER_COMPLETE:
-            raise RuntimeError(
-                f"OpenGL FBO incomplete: 0x{status:04X}"
-            )
+            raise RuntimeError(f"OpenGL FBO incomplete: 0x{status:04X}")
 
         self.glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
         from wgl_safety import gl_checked
+
         gl_checked(opengl32, "_create_core_framebuffer")
 
     def _create_offscreen_fbo(self):
         from wgl_safety import checked
+
         checked("activate core for FBO allocation", self.make_current())
 
         self._create_color_texture()
@@ -1540,35 +1690,42 @@ class WGLHardwareContext:
 
     def _read_bgra_buffer(self, w, h):
         from wgl_safety import gl_checked
-        gl_checked(opengl32, 'prepare framebuffer readback')
+
+        gl_checked(opengl32, "prepare framebuffer readback")
         buf = (ctypes.c_ubyte * (w * h * 4))()
         opengl32.glReadPixels(
-            0, 0, w, h,
-            GL_BGRA, GL_UNSIGNED_BYTE,
+            0,
+            0,
+            w,
+            h,
+            GL_BGRA,
+            GL_UNSIGNED_BYTE,
             ctypes.cast(buf, c_void_p),
         )
-        gl_checked(opengl32, 'glReadPixels')
+        gl_checked(opengl32, "glReadPixels")
         return buf
 
     def _capture_shared_bgra(self, w, h):
         from wgl_safety import checked
         from wgl_readback import readback_state
-        checked('activate core for capture', self.make_current())
+
+        checked("activate core for capture", self.make_current())
         opengl32.glFinish()
         try:
-            checked('activate frontend for capture', self.make_frontend_current())
+            checked("activate frontend for capture", self.make_frontend_current())
             with readback_state(self, opengl32):
                 self.glBindFramebuffer(GL_READ_FRAMEBUFFER, self.frontend_read_fbo)
                 opengl32.glReadBuffer(GL_COLOR_ATTACHMENT0)
                 buf = self._read_bgra_buffer(w, h)
         finally:
-            checked('restore core after capture', self.make_current())
+            checked("restore core after capture", self.make_current())
         return bytes(buf), w, h
 
     def _capture_single_bgra(self, w, h):
         from wgl_safety import checked
         from wgl_readback import readback_state
-        checked('activate core for capture', self.make_current())
+
+        checked("activate core for capture", self.make_current())
         with readback_state(self, opengl32):
             self.glBindFramebuffer(GL_READ_FRAMEBUFFER, self.fbo)
             opengl32.glFinish()
@@ -1576,9 +1733,9 @@ class WGLHardwareContext:
             buf = self._read_bgra_buffer(w, h)
         return bytes(buf), w, h
 
-
     def close(self):
         from wgl_safety import close_resources
+
         return close_resources(self, opengl32, user32)
 
 
@@ -1589,6 +1746,7 @@ class GDIDrawingSurface:
     state groups, and controls cleanup ordering. This class owns no separate
     window, callback, timer, or lifetime.
     """
+
     def _init_backbuffer_state(self):
         self.mem_dc = None
         self.mem_bitmap = None
@@ -1605,17 +1763,21 @@ class GDIDrawingSurface:
 
     def _dispose_backbuffer(self):
         from gdi_safety import dispose_bitmap
-        return dispose_bitmap(self, gdi32, 'mem_dc', 'mem_bitmap', 'mem_old_bitmap')
+
+        return dispose_bitmap(self, gdi32, "mem_dc", "mem_bitmap", "mem_old_bitmap")
 
     def _create_backbuffer(self, width, height):
         from gdi_safety import checked, selected, release_dc, GDIError, require_released_window_dcs
+
         require_released_window_dcs(self, user32)
         if self.mem_dc or self.mem_bitmap:
-            raise GDIError('Cannot overwrite an unresolved backbuffer')
-        hdc = checked('GetDC', user32.GetDC, self.hwnd)
+            raise GDIError("Cannot overwrite an unresolved backbuffer")
+        hdc = checked("GetDC", user32.GetDC, self.hwnd)
         try:
-            self.mem_dc = checked('CreateCompatibleDC', gdi32.CreateCompatibleDC, hdc)
-            self.mem_bitmap = checked('CreateCompatibleBitmap', gdi32.CreateCompatibleBitmap, hdc, width, height)
+            self.mem_dc = checked("CreateCompatibleDC", gdi32.CreateCompatibleDC, hdc)
+            self.mem_bitmap = checked(
+                "CreateCompatibleBitmap", gdi32.CreateCompatibleBitmap, hdc, width, height
+            )
             self.mem_old_bitmap = selected(gdi32.SelectObject, self.mem_dc, self.mem_bitmap)
             self.mem_w, self.mem_h = width, height
         except Exception:
@@ -1626,6 +1788,7 @@ class GDIDrawingSurface:
 
     def _dispose_overlay_fonts(self):
         from gdi_safety import dispose_fonts
+
         dispose_fonts(self, gdi32)
 
     def _ensure_backbuffer(self, width: int, height: int):
@@ -1634,30 +1797,36 @@ class GDIDrawingSurface:
 
         # Dispose old backing bitmap/DC first.
         from gdi_safety import GDIError
+
         if not self._dispose_overlay_bg_resources():
-            raise GDIError('Overlay resources could not be released before resize')
+            raise GDIError("Overlay resources could not be released before resize")
         if not self._dispose_backbuffer():
-            raise GDIError('Backbuffer could not be released before resize')
+            raise GDIError("Backbuffer could not be released before resize")
         self._create_backbuffer(width, height)
 
     def begin_composite(self):
         from gdi_safety import checked
+
         if not self.hwnd:
             return
         dst_w, dst_h = self.client_size()
         self._ensure_backbuffer(dst_w, dst_h)
         rect = RECT(0, 0, dst_w, dst_h)
-        brush = checked('GetStockObject', gdi32.GetStockObject, BLACK_BRUSH)
-        checked('FillRect', user32.FillRect, self.mem_dc, byref(rect), brush)
+        brush = checked("GetStockObject", gdi32.GetStockObject, BLACK_BRUSH)
+        checked("FillRect", user32.FillRect, self.mem_dc, byref(rect), brush)
 
-    def _fit_inside(self, src_w: int, src_h: int, display_aspect: float,
-                    x: int, y: int, w: int, h: int):
+    def _fit_inside(
+        self, src_w: int, src_h: int, display_aspect: float, x: int, y: int, w: int, h: int
+    ):
         from screen_layout import fit_inside
+
         return fit_inside(src_w, src_h, display_aspect, x, y, w, h)
 
-    def _pack_dib_rows(self, frame_bytes: bytes, src_w: int, src_h: int,
-                       src_pitch: int, bytes_per_pixel: int):
+    def _pack_dib_rows(
+        self, frame_bytes: bytes, src_w: int, src_h: int, src_pitch: int, bytes_per_pixel: int
+    ):
         from frame_format import pack_dib_rows
+
         return pack_dib_rows(frame_bytes, src_w, src_h, src_pitch, bytes_per_pixel)
 
     def _make_bitmap_info(self, src_w, src_h, dib_stride, pixel_format, bottom_up):
@@ -1681,18 +1850,32 @@ class GDIDrawingSurface:
                 bmi.masks[2] = 0x001F
         return bmi
 
-    def draw_frame_to_rect(self, frame_bytes: bytes, src_w: int, src_h: int,
-                           src_pitch: int, pixel_format: int, display_aspect: float,
-                           x: int, y: int, w: int, h: int, bottom_up: bool = False):
+    def draw_frame_to_rect(
+        self,
+        frame_bytes: bytes,
+        src_w: int,
+        src_h: int,
+        src_pitch: int,
+        pixel_format: int,
+        display_aspect: float,
+        x: int,
+        y: int,
+        w: int,
+        h: int,
+        bottom_up: bool = False,
+    ):
         from gdi_safety import checked
+
         if not self.hwnd or not frame_bytes:
             return
 
-        dx, dy, dw, dh = self._fit_inside(
-            src_w, src_h, display_aspect, x, y, w, h
+        dx, dy, dw, dh = self._fit_inside(src_w, src_h, display_aspect, x, y, w, h)
+        checked(
+            "SetStretchBltMode",
+            gdi32.SetStretchBltMode,
+            self.mem_dc,
+            getattr(self, "stretch_blt_mode", HALFTONE),
         )
-        checked('SetStretchBltMode', gdi32.SetStretchBltMode, self.mem_dc,
-                getattr(self, 'stretch_blt_mode', HALFTONE))
 
         bytes_per_pixel = 4 if pixel_format == RETRO_PIXEL_FORMAT_XRGB8888 else 2
         dib_bytes, dib_stride = self._pack_dib_rows(
@@ -1703,36 +1886,62 @@ class GDIDrawingSurface:
         bmi = self._make_bitmap_info(src_w, src_h, dib_stride, pixel_format, bottom_up)
         bmi_ptr = byref(bmi)
 
-        checked('StretchDIBits', gdi32.StretchDIBits, 
+        checked(
+            "StretchDIBits",
+            gdi32.StretchDIBits,
             self.mem_dc,
-            dx, dy, dw, dh,
-            0, 0, src_w, src_h,
-            buf, bmi_ptr, DIB_RGB_COLORS, SRCCOPY
+            dx,
+            dy,
+            dw,
+            dh,
+            0,
+            0,
+            src_w,
+            src_h,
+            buf,
+            bmi_ptr,
+            DIB_RGB_COLORS,
+            SRCCOPY,
         )
 
     def _dispose_overlay_bg_resources(self):
         self._overlay_bg_ready = False
         from gdi_safety import dispose_bitmap
-        return dispose_bitmap(self, gdi32, 'overlay_bg_dc', 'overlay_bg_bitmap', 'overlay_bg_old_bitmap')
+
+        return dispose_bitmap(
+            self, gdi32, "overlay_bg_dc", "overlay_bg_bitmap", "overlay_bg_old_bitmap"
+        )
 
     def _ensure_overlay_bg_resources(self):
         from gdi_safety import checked, selected
-        if self.overlay_bg_dc and self.overlay_bg_bitmap and self.overlay_bg_old_bitmap and getattr(self, '_overlay_bg_ready', True):
+
+        if (
+            self.overlay_bg_dc
+            and self.overlay_bg_bitmap
+            and self.overlay_bg_old_bitmap
+            and getattr(self, "_overlay_bg_ready", True)
+        ):
             return
         if not self.mem_dc:
             return
         if not self._dispose_overlay_bg_resources():
             return
         try:
-            self.overlay_bg_dc = checked('CreateCompatibleDC', gdi32.CreateCompatibleDC, self.mem_dc)
-            self.overlay_bg_bitmap = checked('CreateCompatibleBitmap', gdi32.CreateCompatibleBitmap, self.mem_dc, 1, 1)
-            self.overlay_bg_old_bitmap = selected(gdi32.SelectObject, self.overlay_bg_dc, self.overlay_bg_bitmap)
+            self.overlay_bg_dc = checked(
+                "CreateCompatibleDC", gdi32.CreateCompatibleDC, self.mem_dc
+            )
+            self.overlay_bg_bitmap = checked(
+                "CreateCompatibleBitmap", gdi32.CreateCompatibleBitmap, self.mem_dc, 1, 1
+            )
+            self.overlay_bg_old_bitmap = selected(
+                gdi32.SelectObject, self.overlay_bg_dc, self.overlay_bg_bitmap
+            )
             black = RECT(0, 0, 1, 1)
-            brush = checked('GetStockObject', gdi32.GetStockObject, BLACK_BRUSH)
-            checked('FillRect', user32.FillRect, self.overlay_bg_dc, byref(black), brush)
+            brush = checked("GetStockObject", gdi32.GetStockObject, BLACK_BRUSH)
+            checked("FillRect", user32.FillRect, self.overlay_bg_dc, byref(black), brush)
             self._overlay_bg_ready = True
         except Exception as exc:
-            print(f'[gdi] overlay background unavailable: {exc}', flush=True)
+            print(f"[gdi] overlay background unavailable: {exc}", flush=True)
             self._dispose_overlay_bg_resources()
 
     def _draw_overlay_background(self, x: int, y: int, w: int, h: int, alpha: int):
@@ -1750,7 +1959,12 @@ class GDIDrawingSurface:
             return
 
         self._ensure_overlay_bg_resources()
-        if not (self.overlay_bg_dc and self.overlay_bg_bitmap and self.overlay_bg_old_bitmap and getattr(self, '_overlay_bg_ready', True)):
+        if not (
+            self.overlay_bg_dc
+            and self.overlay_bg_bitmap
+            and self.overlay_bg_old_bitmap
+            and getattr(self, "_overlay_bg_ready", True)
+        ):
             self._fill_overlay_black(box)
             return
 
@@ -1758,14 +1972,23 @@ class GDIDrawingSurface:
 
     def _fill_overlay_black(self, box):
         from gdi_safety import checked
-        brush = checked('GetStockObject', gdi32.GetStockObject, BLACK_BRUSH)
-        checked('FillRect', user32.FillRect, self.mem_dc, byref(box), brush)
+
+        brush = checked("GetStockObject", gdi32.GetStockObject, BLACK_BRUSH)
+        checked("FillRect", user32.FillRect, self.mem_dc, byref(box), brush)
 
     def _blend_overlay_background(self, x, y, w, h, alpha, box):
         blend = BLENDFUNCTION(AC_SRC_OVER, 0, alpha, 0)
         ok = msimg32.AlphaBlend(
-            self.mem_dc, x, y, w, h,
-            self.overlay_bg_dc, 0, 0, 1, 1,
+            self.mem_dc,
+            x,
+            y,
+            w,
+            h,
+            self.overlay_bg_dc,
+            0,
+            0,
+            1,
+            1,
             blend,
         )
         if not ok:
@@ -1774,15 +1997,28 @@ class GDIDrawingSurface:
     @staticmethod
     def _colorref_from_hex(value: str, default="#B8B8B8"):
         from frame_format import colorref_from_hex
+
         return colorref_from_hex(value, default)
 
     def _create_overlay_font(self, pixel_size, minimum):
         from gdi_safety import checked
-        return checked('CreateFontW', gdi32.CreateFontW,
-            -max(minimum, int(pixel_size)), 0, 0, 0, FW_NORMAL,
-            False, False, False,
-            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-            DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+
+        return checked(
+            "CreateFontW",
+            gdi32.CreateFontW,
+            -max(minimum, int(pixel_size)),
+            0,
+            0,
+            0,
+            FW_NORMAL,
+            False,
+            False,
+            False,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            DEFAULT_QUALITY,
+            DEFAULT_PITCH | FF_DONTCARE,
             "Segoe UI",
         )
 
@@ -1792,10 +2028,21 @@ class GDIDrawingSurface:
         if not self.overlay_game_font:
             self.overlay_game_font = self._create_overlay_font(game_px, 9)
 
-    def _draw_overlay_line(self, text_value: str, font: HFONT, color: int,
-                           x: int, y: int, padding: int, background_alpha: int,
-                           *, top_padding=None, bottom_padding=None):
+    def _draw_overlay_line(
+        self,
+        text_value: str,
+        font: HFONT,
+        color: int,
+        x: int,
+        y: int,
+        padding: int,
+        background_alpha: int,
+        *,
+        top_padding=None,
+        bottom_padding=None,
+    ):
         from gdi_safety import selected
+
         if not text_value or not font:
             return 0
 
@@ -1826,9 +2073,14 @@ class GDIDrawingSurface:
 
     def _paint_overlay_text(self, text_value, color, x, y, padding, *, top_padding=None):
         from gdi_safety import checked
-        checked('SetBkMode', gdi32.SetBkMode, self.mem_dc, TRANSPARENT)
-        checked('SetTextColor', gdi32.SetTextColor, self.mem_dc, color, invalid=(None, -1, 0xFFFFFFFF))
-        checked('TextOutW', gdi32.TextOutW, 
+
+        checked("SetBkMode", gdi32.SetBkMode, self.mem_dc, TRANSPARENT)
+        checked(
+            "SetTextColor", gdi32.SetTextColor, self.mem_dc, color, invalid=(None, -1, 0xFFFFFFFF)
+        )
+        checked(
+            "TextOutW",
+            gdi32.TextOutW,
             self.mem_dc,
             x + padding,
             y + (padding if top_padding is None else top_padding),
@@ -1849,16 +2101,19 @@ class GDIDrawingSurface:
             max(0, min(255, int(alpha))),
         )
 
-    def draw_overlay(self, system_name: str, game_name: str,
-                     x: int, y: int, w: int, h: int, overlay_cfg: dict):
+    def draw_overlay(
+        self, system_name: str, game_name: str, x: int, y: int, w: int, h: int, overlay_cfg: dict
+    ):
         if not overlay_cfg.get("enabled", True):
             return
 
         from title_metadata import display_system_name
+
         system_name = display_system_name(system_name)
 
         if overlay_cfg.get("scroll_enabled", True):
             from overlay_scroll import draw
+
             draw(self, gdi32, SIZE, system_name, game_name, x, y, w, h, overlay_cfg)
             return
 
@@ -1871,12 +2126,8 @@ class GDIDrawingSurface:
 
         self._ensure_overlay_fonts(system_px, game_px)
 
-        system_color = self._colorref_from_hex(
-            overlay_cfg.get("system_color", "#909090")
-        )
-        game_color = self._colorref_from_hex(
-            overlay_cfg.get("game_color", "#B8B8B8")
-        )
+        system_color = self._colorref_from_hex(overlay_cfg.get("system_color", "#909090"))
+        game_color = self._colorref_from_hex(overlay_cfg.get("game_color", "#B8B8B8"))
 
         ox = x + margin
         oy = y + margin
@@ -1907,22 +2158,18 @@ class GDIDrawingSurface:
 
     def present(self):
         from startup_timing import presented
+
         pending = getattr(self, "_startup_pending_present", ())
         self._startup_pending_present = []
         from gdi_safety import checked, release_dc, require_released_window_dcs
+
         if not self.hwnd or not self.mem_dc:
             return
         require_released_window_dcs(self, user32)
         dst_w, dst_h = self.client_size()
-        hdc = checked('GetDC', user32.GetDC, self.hwnd)
+        hdc = checked("GetDC", user32.GetDC, self.hwnd)
         try:
-            checked('BitBlt', gdi32.BitBlt, 
-                hdc,
-                0, 0, dst_w, dst_h,
-                self.mem_dc,
-                0, 0,
-                SRCCOPY
-            )
+            checked("BitBlt", gdi32.BitBlt, hdc, 0, 0, dst_w, dst_h, self.mem_dc, 0, 0, SRCCOPY)
             presented(self, pending)
         finally:
             release_dc(user32, self.hwnd, hdc, self)
@@ -1986,7 +2233,12 @@ class GDIWindow(GDIDrawingSurface):
 
     def _unregister_power_notification(self):
         from gdi_safety import release
-        if self.power_notification and release('UnregisterPowerSettingNotification', user32.UnregisterPowerSettingNotification, self.power_notification):
+
+        if self.power_notification and release(
+            "UnregisterPowerSettingNotification",
+            user32.UnregisterPowerSettingNotification,
+            self.power_notification,
+        ):
             self.power_notification = None
 
     def _handle_power_message(self, hwnd, wparam, lparam):
@@ -2000,7 +2252,10 @@ class GDIWindow(GDIDrawingSurface):
                     self.display_was_off = state == 0
                     if not self.power_idle:
                         self.power_idle = True
-                        print("[display-power] standby requested; stopping emulators, keeping saver alive", flush=True)
+                        print(
+                            "[display-power] standby requested; stopping emulators, keeping saver alive",
+                            flush=True,
+                        )
                     return 1
                 if state == 1 and getattr(self, "power_idle", False):
                     self.display_was_dimmed = False
@@ -2054,18 +2309,29 @@ class GDIWindow(GDIDrawingSurface):
                 return self._handle_power_message(hwnd, wparam, lparam)
         if not self.preview_mode and not self.should_close and not self.power_idle:
             from tile_layout import handle_keys
-            if handle_keys(getattr(self, 'tile_layout', None), msg, wparam, lparam):
+
+            if handle_keys(getattr(self, "tile_layout", None), msg, wparam, lparam):
                 return 0
             from saver_controls import handle_message
-            if handle_message(getattr(self, 'saver_controls', None), msg, wparam, lparam):
+
+            if handle_message(getattr(self, "saver_controls", None), msg, wparam, lparam):
                 return 0
         if not self.preview_mode and msg in (
-            WM_KEYDOWN, WM_SYSKEYDOWN, WM_LBUTTONDOWN,
-            WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEWHEEL
+            WM_KEYDOWN,
+            WM_SYSKEYDOWN,
+            WM_LBUTTONDOWN,
+            WM_RBUTTONDOWN,
+            WM_MBUTTONDOWN,
+            WM_MOUSEWHEEL,
         ):
-            names = {WM_KEYDOWN: "key-down", WM_SYSKEYDOWN: "system-key-down",
-                     WM_LBUTTONDOWN: "left-button", WM_RBUTTONDOWN: "right-button",
-                     WM_MBUTTONDOWN: "middle-button", WM_MOUSEWHEEL: "mouse-wheel"}
+            names = {
+                WM_KEYDOWN: "key-down",
+                WM_SYSKEYDOWN: "system-key-down",
+                WM_LBUTTONDOWN: "left-button",
+                WM_RBUTTONDOWN: "right-button",
+                WM_MBUTTONDOWN: "middle-button",
+                WM_MOUSEWHEEL: "mouse-wheel",
+            }
             self._note_exit(hwnd, names[msg], f"message=0x{msg:04X}")
             self.should_close = True
             user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
@@ -2171,7 +2437,8 @@ class GDIWindow(GDIDrawingSurface):
         if self.fullscreen and not self.preview_mode:
             guid = (ctypes.c_ubyte * 16).from_buffer_copy(SESSION_DISPLAY_GUID)
             self.power_notification = user32.RegisterPowerSettingNotification(
-                self.hwnd, byref(guid), 0)
+                self.hwnd, byref(guid), 0
+            )
             if self.power_notification:
                 print("[display-power] session notifications registered", flush=True)
             else:
@@ -2191,8 +2458,18 @@ class GDIWindow(GDIDrawingSurface):
         x, y, w, h, style, ex_style, parent = geometry
 
         self.hwnd = user32.CreateWindowExW(
-            ex_style, self._class_name, f"Retro Native Saver {APP_VERSION}", style | 0x02000000,
-            x, y, w, h, parent, None, hinst, None
+            ex_style,
+            self._class_name,
+            f"Retro Native Saver {APP_VERSION}",
+            style | 0x02000000,
+            x,
+            y,
+            w,
+            h,
+            parent,
+            None,
+            hinst,
+            None,
         )
         if not self.hwnd:
             raise ctypes.WinError()
@@ -2215,12 +2492,14 @@ class GDIWindow(GDIDrawingSurface):
 
     def client_size(self):
         from gdi_safety import checked
+
         r = RECT()
-        checked('GetClientRect', user32.GetClientRect, self.hwnd, byref(r))
+        checked("GetClientRect", user32.GetClientRect, self.hwnd, byref(r))
         return max(1, r.right - r.left), max(1, r.bottom - r.top)
 
     def close(self):
         from gdi_safety import release_pending_dcs, release
+
         release_pending_dcs(self, user32)
         self._unregister_power_notification()
         self._dispose_overlay_bg_resources()
@@ -2235,7 +2514,7 @@ class GDIWindow(GDIDrawingSurface):
             try:
                 user32.ShowCursor(True)
             except Exception as exc:
-                print(f'[gdi-cleanup] ShowCursor: {exc}', flush=True)
+                print(f"[gdi-cleanup] ShowCursor: {exc}", flush=True)
             else:
                 self.cursor_hidden = False
         if self.hwnd:
@@ -2243,9 +2522,9 @@ class GDIWindow(GDIDrawingSurface):
             try:
                 alive = bool(user32.IsWindow(self.hwnd))
             except Exception as exc:
-                print(f'[gdi-cleanup] IsWindow: {exc}', flush=True)
+                print(f"[gdi-cleanup] IsWindow: {exc}", flush=True)
                 alive = True
-            if not alive or release('DestroyWindow', user32.DestroyWindow, self.hwnd):
+            if not alive or release("DestroyWindow", user32.DestroyWindow, self.hwnd):
                 self.hwnd = None
 
 
@@ -2272,11 +2551,7 @@ class LibretroCore:
         self.system_dir = system_dir.resolve()
         self.save_dir = save_dir.resolve()
         self.save_dir.mkdir(parents=True, exist_ok=True)
-        self.assets_dir = (
-            assets_dir.resolve()
-            if assets_dir is not None
-            else self.system_dir
-        )
+        self.assets_dir = assets_dir.resolve() if assets_dir is not None else self.system_dir
         self._system_dir_bytes = str(self.system_dir).encode("utf-8")
         self._save_dir_bytes = str(self.save_dir).encode("utf-8")
         self._assets_dir_bytes = str(self.assets_dir).encode("utf-8")
@@ -2325,8 +2600,7 @@ class LibretroCore:
         self._frame_layout_logged = False
         self.variables = {}
         self.core_option_overrides = {
-            str(k): str(v).encode("utf-8")
-            for k, v in (core_options or {}).items()
+            str(k): str(v).encode("utf-8") for k, v in (core_options or {}).items()
         }
         self.system_info = None
         self._game_data_buffer = None
@@ -2340,6 +2614,7 @@ class LibretroCore:
             self._bind_api()
             self._install_callbacks()
             from core_callbacks import raise_pending
+
             raise_pending(self)
         except Exception:
             self.close()
@@ -2347,45 +2622,47 @@ class LibretroCore:
 
     def _bind_api(self):
         from libretro_abi import bind_api
+
         bind_api(self.dll)
 
     def _register_perf_interface(self, data):
         from core_callbacks import protect
+
         if not self.provide_perf_interface or not data:
             return False
 
         import time as _time
 
         @RetroPerfGetTimeUsecCallback
-        @protect(self, 'get_time_usec', 0)
+        @protect(self, "get_time_usec", 0)
         def get_time_usec():
             return int(_time.perf_counter_ns() // 1000)
 
         @RetroPerfGetCpuFeaturesCallback
-        @protect(self, 'get_cpu_features', 0)
+        @protect(self, "get_cpu_features", 0)
         def get_cpu_features():
             # Diagnostic frontend: report no optional SIMD feature bits.
             return 0
 
         @RetroPerfGetCounterCallback
-        @protect(self, 'get_perf_counter', 0)
+        @protect(self, "get_perf_counter", 0)
         def get_perf_counter():
             return int(_time.perf_counter_ns())
 
         @RetroPerfRegisterCallback
-        @protect(self, 'perf_register', None)
+        @protect(self, "perf_register", None)
         def perf_register(counter):
             if counter:
                 counter[0].registered = True
 
         @RetroPerfStartCallback
-        @protect(self, 'perf_start', None)
+        @protect(self, "perf_start", None)
         def perf_start(counter):
             if counter:
                 counter[0].start = int(_time.perf_counter_ns())
 
         @RetroPerfStopCallback
-        @protect(self, 'perf_stop', None)
+        @protect(self, "perf_stop", None)
         def perf_stop(counter):
             if counter:
                 now = int(_time.perf_counter_ns())
@@ -2395,7 +2672,7 @@ class LibretroCore:
                     counter[0].call_cnt += 1
 
         @RetroPerfLogCallback
-        @protect(self, 'perf_log', None)
+        @protect(self, "perf_log", None)
         def perf_log():
             return None
 
@@ -2419,6 +2696,7 @@ class LibretroCore:
 
     def _register_hw_render(self, data):
         from core_callbacks import protect
+
         if self.render_backend not in ("opengl", "glcore") or not data:
             return False
 
@@ -2445,14 +2723,14 @@ class LibretroCore:
         }
 
         @RetroHWGetCurrentFramebufferCallback
-        @protect(self, 'get_current_framebuffer', 0)
+        @protect(self, "get_current_framebuffer", 0)
         def get_current_framebuffer():
             if not self.hw_context:
                 return 0
             return self.hw_context.framebuffer_id()
 
         @RetroHWGetProcAddressCallback
-        @protect(self, 'get_proc_address', 0)
+        @protect(self, "get_proc_address", 0)
         def get_proc_address(sym):
             if not self.hw_context:
                 return 0
@@ -2461,12 +2739,8 @@ class LibretroCore:
         self._hw_get_fb_cb = get_current_framebuffer
         self._hw_get_proc_cb = get_proc_address
 
-        hw.get_current_framebuffer = ctypes.cast(
-            self._hw_get_fb_cb, c_void_p
-        ).value
-        hw.get_proc_address = ctypes.cast(
-            self._hw_get_proc_cb, c_void_p
-        ).value
+        hw.get_current_framebuffer = ctypes.cast(self._hw_get_fb_cb, c_void_p).value
+        hw.get_proc_address = ctypes.cast(self._hw_get_proc_cb, c_void_p).value
 
         self.frame_bottom_up = True
         print(
@@ -2479,10 +2753,7 @@ class LibretroCore:
         w, h = int(width), int(height)
 
         data_value = int(data or 0)
-        if (
-            self.hw_context is not None
-            and data_value == RETRO_HW_FRAME_BUFFER_VALID
-        ):
+        if self.hw_context is not None and data_value == RETRO_HW_FRAME_BUFFER_VALID:
             # IMPORTANT:
             # Do not touch shared OpenGL state from inside the libretro
             # video callback. Hardware cores such as Dolphin can still be
@@ -2501,11 +2772,18 @@ class LibretroCore:
         # For common SNES software formats (0RGB1555/RGB565/XRGB8888),
         # GDI can consume it directly via StretchDIBits + BI_BITFIELDS.
         frame = ctypes.string_at(data, p * h)
-        rotation = getattr(self, '_software_rotation', 0)
+        rotation = getattr(self, "_software_rotation", 0)
         if rotation:
             from frame_format import rotate_frame
-            frame, w, h, p = rotate_frame(frame, w, h, p,
-                4 if self.pixel_format == RETRO_PIXEL_FORMAT_XRGB8888 else 2, rotation)
+
+            frame, w, h, p = rotate_frame(
+                frame,
+                w,
+                h,
+                p,
+                4 if self.pixel_format == RETRO_PIXEL_FORMAT_XRGB8888 else 2,
+                rotation,
+            )
         self.frame_bytes = frame
         self.frame_w = w
         self.frame_h = h
@@ -2523,12 +2801,18 @@ class LibretroCore:
             self._frame_layout_logged = True
 
     def _prepare_game_info(self, rom: Path):
-        if self.system_info is not None and "WonderSwan" in decode_cstr(self.system_info.library_name):
+        if self.system_info is not None and "WonderSwan" in decode_cstr(
+            self.system_info.library_name
+        ):
             if "wswan_rotate_display" not in self.core_option_overrides:
                 from wonderswan_rotation import orientation_from_rom
+
                 orientation = orientation_from_rom(rom)
-                self.core_option_overrides["wswan_rotate_display"] = orientation.encode('ascii')
-                print(f"[video-rotation] WonderSwan ROM orientation={orientation}; core software rotation", flush=True)
+                self.core_option_overrides["wswan_rotate_display"] = orientation.encode("ascii")
+                print(
+                    f"[video-rotation] WonderSwan ROM orientation={orientation}; core software rotation",
+                    flush=True,
+                )
         self._rom_path_bytes = str(rom.resolve()).encode("utf-8")
 
         need_fullpath = True
@@ -2553,15 +2837,12 @@ class LibretroCore:
         # Diagnostic mode can deliberately avoid *all* frontend GL work after
         # retro_run(). If Dolphin survives frame 2+ only in this mode, the
         # readback/state handoff is conclusively implicated.
-        if (
-            self.hw_context
-            and self._pending_hw_frame
-            and self.hw_readback
-        ):
+        if self.hw_context and self._pending_hw_frame and self.hw_readback:
             w, h = self._pending_hw_frame
             self._pending_hw_frame = None
 
             from wgl_safety import checked
+
             checked("activate core HW context", self.hw_context.make_current())
             frame, cw, ch = self.hw_context.capture_bgra(w, h)
             self.frame_bytes = frame
@@ -2572,18 +2853,14 @@ class LibretroCore:
             self.frame_bottom_up = True
 
             if not self._frame_layout_logged:
-                print(
-                    f"[frame-hw] {cw}x{ch} OpenGL BGRA "
-                    f"pitch={self.frame_pitch} deferred"
-                )
+                print(f"[frame-hw] {cw}x{ch} OpenGL BGRA pitch={self.frame_pitch} deferred")
                 self._frame_layout_logged = True
 
         elif self.hw_context and self._pending_hw_frame:
             if not self._frame_layout_logged:
                 w, h = self._pending_hw_frame
                 print(
-                    f"[frame-hw] {w}x{h} readback DISABLED "
-                    f"(diagnostic)",
+                    f"[frame-hw] {w}x{h} readback DISABLED (diagnostic)",
                     flush=True,
                 )
                 self._frame_layout_logged = True
@@ -2595,11 +2872,12 @@ class LibretroCore:
         # Diagnostic builds can reject the interface entirely, which
         # is explicitly allowed by libretro.
         from core_callbacks import protect
+
         if not self.provide_log_interface or not data:
             return False
 
         @RetroLogPrintfCallback
-        @protect(self, 'retro_log', None)
+        @protect(self, "retro_log", None)
         def retro_log(level, msg):
             # Release frontend: keep Flycast's log interface valid,
             # but do not spam the screen saver console.
@@ -2620,7 +2898,10 @@ class LibretroCore:
             raw = decode_cstr(ptr[i].value)
 
             from core_options import register_variable
-            register_variable(key, raw, self.variables, self.core_option_overrides, self.trace_core_vars)
+
+            register_variable(
+                key, raw, self.variables, self.core_option_overrides, self.trace_core_vars
+            )
 
             i += 1
 
@@ -2629,8 +2910,7 @@ class LibretroCore:
                 vv = v.decode("utf-8", errors="replace")
                 present = k in self.variables
                 print(
-                    f"[corevar] override-summary key={k} "
-                    f"value={vv!r} registered={present}",
+                    f"[corevar] override-summary key={k} value={vv!r} registered={present}",
                     flush=True,
                 )
             print("[corevar] SET_VARIABLES end", flush=True)
@@ -2644,6 +2924,7 @@ class LibretroCore:
         key = decode_cstr(var_ptr[0].key)
 
         from core_options import lookup_variable
+
         val = lookup_variable(key, self.variables, self.core_option_overrides, self.trace_core_vars)
 
         if val is not None:
@@ -2654,10 +2935,7 @@ class LibretroCore:
         return True
 
     def _handle_environment(self, cmd, data):
-        if (
-            self.env_trace_frames > 0
-            and 0 < self._run_frame_index <= self.env_trace_frames
-        ):
+        if self.env_trace_frames > 0 and 0 < self._run_frame_index <= self.env_trace_frames:
             print(
                 f"[env-frame {self._run_frame_index}] "
                 f"cmd={int(cmd)} {ENV_NAMES.get(int(cmd), '?')} "
@@ -2680,16 +2958,24 @@ class LibretroCore:
         if cmd == RETRO_ENVIRONMENT_SET_ROTATION:
             # Beetle WonderSwan rotates pixels and updates geometry itself
             # when frontend rotation is unavailable. Do not claim support.
-            if self.system_info is not None and "WonderSwan" in decode_cstr(self.system_info.library_name):
+            if self.system_info is not None and "WonderSwan" in decode_cstr(
+                self.system_info.library_name
+            ):
                 return False
-            if self.system_info is not None and decode_cstr(self.system_info.library_name) == 'FinalBurn Neo':
+            if (
+                self.system_info is not None
+                and decode_cstr(self.system_info.library_name) == "FinalBurn Neo"
+            ):
                 if not data:
                     return False
                 rotation = ctypes.cast(data, POINTER(ctypes.c_uint))[0]
                 if rotation > 3:
                     return False
-                if rotation != getattr(self, '_software_rotation', 0):
-                    print(f'[video-rotation] FBNeo software rotation={rotation * 90} degrees counter-clockwise', flush=True)
+                if rotation != getattr(self, "_software_rotation", 0):
+                    print(
+                        f"[video-rotation] FBNeo software rotation={rotation * 90} degrees counter-clockwise",
+                        flush=True,
+                    )
                 self._software_rotation = rotation
                 # FBNeo already reports its intended display aspect ratio.
                 # Only its software pixels/dimensions/pitch need rotation.
@@ -2723,6 +3009,7 @@ class LibretroCore:
 
         if cmd == RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
             from favorite_input import register_keyboard_callback
+
             return register_keyboard_callback(self, data)
 
         if cmd == RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
@@ -2767,7 +3054,11 @@ class LibretroCore:
 
         if cmd == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
             fmt = int(ctypes.cast(data, POINTER(c_uint))[0])
-            if fmt in (RETRO_PIXEL_FORMAT_0RGB1555, RETRO_PIXEL_FORMAT_XRGB8888, RETRO_PIXEL_FORMAT_RGB565):
+            if fmt in (
+                RETRO_PIXEL_FORMAT_0RGB1555,
+                RETRO_PIXEL_FORMAT_XRGB8888,
+                RETRO_PIXEL_FORMAT_RGB565,
+            ):
                 self.pixel_format = fmt
                 print(f"[libretro] pixel format={fmt}")
                 return True
@@ -2812,27 +3103,31 @@ class LibretroCore:
 
     def _install_callbacks(self):
         from core_callbacks import protect
+
         @EnvironmentCallback
-        @protect(self, 'env', False)
+        @protect(self, "env", False)
         def env(cmd, data):
             return self._handle_environment(cmd, data)
 
         @VideoRefreshCallback
-        @protect(self, 'video', None)
+        @protect(self, "video", None)
         def video(data, width, height, pitch):
             return self._receive_video(data, width, height, pitch)
 
         @AudioSampleCallback
         def audio_sample(left, right):
             return
+
         @AudioSampleBatchCallback
         def audio_batch(data, frames):
             return frames
+
         @InputPollCallback
         def input_poll():
             return
+
         @InputStateCallback
-        @protect(self, 'input_state', 0)
+        @protect(self, "input_state", 0)
         def input_state(port, device, index, ident):
             if self._startup_input is not None:
                 return self._startup_input.state(port, device, index, ident)
@@ -2854,6 +3149,7 @@ class LibretroCore:
     def initialize(self):
         import startup_timing as startup
         from core_callbacks import raise_pending
+
         raise_pending(self)
         v = int(self.dll.retro_api_version())
         if v != RETRO_API_VERSION:
@@ -2863,6 +3159,7 @@ class LibretroCore:
             raise_pending(self)
         except Exception as exc:
             from core_lifecycle import retain_uncertain
+
             retain_uncertain(self, str(exc))
             raise
         self._initialized = True
@@ -2892,6 +3189,7 @@ class LibretroCore:
             debug_context=bool(req["debug_context"]),
         )
         from startup_timing import measure
+
         measure("wgl_create", self.hw_context.create)
 
         if self._hw_shared_requested:
@@ -2907,6 +3205,7 @@ class LibretroCore:
     def load_game(self, rom: Path):
         import startup_timing as startup
         from core_callbacks import raise_pending
+
         raise_pending(self)
         gi = startup.measure("game_info_prepare", self._prepare_game_info, rom)
 
@@ -2918,6 +3217,7 @@ class LibretroCore:
             raise_pending(self)
         except Exception as exc:
             from core_lifecycle import retain_uncertain
+
             retain_uncertain(self, str(exc))
             raise
         finally:
@@ -2937,12 +3237,9 @@ class LibretroCore:
         # Only now create WGL/FBO resources requested by SET_HW_RENDER.
         self._create_deferred_hw_context()
 
-        if (
-            self.hw_context
-            and not self.hw_context_reset_done
-            and self.hw_context_reset_addr
-        ):
+        if self.hw_context and not self.hw_context_reset_done and self.hw_context_reset_addr:
             from wgl_safety import checked
+
             checked("activate core HW context", self.hw_context.make_current())
             reset_cb = RetroHWContextResetCallback(self.hw_context_reset_addr)
             try:
@@ -2950,6 +3247,7 @@ class LibretroCore:
                 raise_pending(self)
             except Exception as exc:
                 from core_lifecycle import retain_uncertain
+
                 retain_uncertain(self, str(exc))
                 raise
             self.hw_context_reset_done = True
@@ -2969,21 +3267,30 @@ class LibretroCore:
     def run_frame(self):
         from startup_timing import point
         from core_callbacks import raise_pending
+
         raise_pending(self)
         self._run_frame_index += 1
         if self._startup_input is not None and self._startup_input.advance(time.monotonic()):
-            if getattr(self._startup_input, 'favorite', False):
+            if getattr(self._startup_input, "favorite", False):
                 from favorite_input import input_summary
-                print(f"[favorite-input] {self._startup_input_label} {input_summary(self._startup_input.config)} pressed", flush=True)
+
+                print(
+                    f"[favorite-input] {self._startup_input_label} {input_summary(self._startup_input.config)} pressed",
+                    flush=True,
+                )
             else:
-                print(f"[startup-input] {self._startup_input_label} START {self._startup_input.count}/{getattr(self._startup_input, 'total', 2)}", flush=True)
+                print(
+                    f"[startup-input] {self._startup_input_label} START {self._startup_input.count}/{getattr(self._startup_input, 'total', 2)}",
+                    flush=True,
+                )
 
         if self.hw_context and self.frame_rebind_context:
             from wgl_safety import checked
+
             checked("activate core HW context", self.hw_context.make_current())
 
-        if getattr(self._startup_input, 'favorite', False):
-            self._startup_input.dispatch_keyboard(getattr(self, '_keyboard_event', None))
+        if getattr(self._startup_input, "favorite", False):
+            self._startup_input.dispatch_keyboard(getattr(self, "_keyboard_event", None))
             raise_pending(self)
         self._pending_hw_frame = None
 
@@ -3014,34 +3321,59 @@ class LibretroCore:
         self._read_pending_hw_frame()
         if self.frame_bytes and not getattr(self, "_startup_frame_recorded", False):
             self._startup_frame_recorded = True
-            point("first_frame_ready", width=self.frame_w, height=self.frame_h,
-                  **getattr(self, "_startup_identity", {}))
+            point(
+                "first_frame_ready",
+                width=self.frame_w,
+                height=self.frame_h,
+                **getattr(self, "_startup_identity", {}),
+            )
 
     def close(self):
         from core_lifecycle import close_core
-        close_core(self, kernel32, RetroHWContextResetCallback)
 
+        close_core(self, kernel32, RetroHWContextResetCallback)
 
 
 def prepare_dolphin_user_config(save_dir: Path, core_values: dict):
     from startup_preparation import prepare_dolphin_user_config as prepare
+
     return prepare(save_dir, core_values)
 
-def start_slot_with_retry(slot_index, initial_system, initial_rom,
-                          systems, catalogs, cfg, temp_root,
-                          failed_roms, max_attempts=5, worker_mode=False,
-                          cycle_number=0, cycle_group_usage=None, favorite_retries=None, favorite_inputs=None,
-                          cycle_picks=None, *, single_core_process=False):
+
+def start_slot_with_retry(
+    slot_index,
+    initial_system,
+    initial_rom,
+    systems,
+    catalogs,
+    cfg,
+    temp_root,
+    failed_roms,
+    max_attempts=5,
+    worker_mode=False,
+    cycle_number=0,
+    cycle_group_usage=None,
+    favorite_retries=None,
+    favorite_inputs=None,
+    cycle_picks=None,
+    *,
+    single_core_process=False,
+):
     """
     Start one slot. If a selected ROM/core fails to load, mark that ROM as failed
     for this run and retry with another candidate. The whole saver continues.
     """
     import startup_timing as startup
     from slot_selection import initial_retry_candidates
-    candidates, enabled_supported = initial_retry_candidates(initial_system, initial_rom, systems, catalogs, failed_roms, favorite_retries)
+
+    candidates, enabled_supported = initial_retry_candidates(
+        initial_system, initial_rom, systems, catalogs, failed_roms, favorite_retries
+    )
     favorite_fallback_logged = False
     preferred_system = initial_system
-    other_picks = None if cycle_picks is None else cycle_picks[:slot_index] + cycle_picks[slot_index + 1:]
+    other_picks = (
+        None if cycle_picks is None else cycle_picks[:slot_index] + cycle_picks[slot_index + 1 :]
+    )
 
     attempt = 0
     while attempt < max_attempts:
@@ -3051,16 +3383,29 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
             system, rom = candidates.pop(0)
         else:
             if favorite_retries is not None and not favorite_fallback_logged:
-                print("[favorites] favorite startup candidates exhausted; trying normal ROMs", flush=True)
+                print(
+                    "[favorites] favorite startup candidates exhausted; trying normal ROMs",
+                    flush=True,
+                )
                 favorite_fallback_logged = True
             from slot_selection import normal_retry_candidate
-            selected = normal_retry_candidate(preferred_system, enabled_supported, catalogs, failed_roms, cycle_group_usage, cfg, other_picks)
+
+            selected = normal_retry_candidate(
+                preferred_system,
+                enabled_supported,
+                catalogs,
+                failed_roms,
+                cycle_group_usage,
+                cfg,
+                other_picks,
+            )
             if selected is None:
                 continue
             system, rom = selected
 
         if other_picks is not None:
             from resource_policy import independent_fits
+
             # Include reservations for slots not yet started, as well as the
             # actual successful replacements of preceding slots.
             if not independent_fits(system, other_picks, cfg):
@@ -3068,6 +3413,7 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
 
         if favorite_inputs is not None:
             from favorite_input import system_for_favorite_rom
+
             system = system_for_favorite_rom(system, rom, favorite_inputs)
         sid = system["id"]
         rom_key = str(rom)
@@ -3076,7 +3422,10 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
             continue
 
         from startup_preparation import prepare_core_paths
-        prepared_paths = prepare_core_paths(system, APP_DIR, temp_root, slot_index, attempt, failed_roms, rom_key)
+
+        prepared_paths = prepare_core_paths(
+            system, APP_DIR, temp_root, slot_index, attempt, failed_roms, rom_key
+        )
         if prepared_paths is None:
             continue
         source_core, slot_core, slot_dir = prepared_paths
@@ -3091,7 +3440,14 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
                 rom=rom.name,
             )
 
-            startup.point("core_preparation", slot=slot_index + 1, system=sid, rom=str(rom), cycle=cycle_number, attempt=attempt)
+            startup.point(
+                "core_preparation",
+                slot=slot_index + 1,
+                system=sid,
+                rom=str(rom),
+                cycle=cycle_number,
+                attempt=attempt,
+            )
             # Each independent tile owns a fresh process, so the core's writable
             # state stays isolated even when the DLL image is shared.
             if single_core_process:
@@ -3101,18 +3457,38 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
             actual_rom = startup.measure("rom_prepare", prepare_rom, system, rom, slot_dir)
 
             from startup_preparation import prepare_environment
-            system_dir, save_dir, assets_dir, core_options = startup.measure("environment_prepare", prepare_environment,
-                system, cfg, slot_dir, slot_index, sid, resolve_app_relative_path,
+
+            system_dir, save_dir, assets_dir, core_options = startup.measure(
+                "environment_prepare",
+                prepare_environment,
+                system,
+                cfg,
+                slot_dir,
+                slot_index,
+                sid,
+                resolve_app_relative_path,
             )
 
             from startup_preparation import create_configured_core
-            core = startup.measure("core_construct", create_configured_core,
-                LibretroCore, slot_core, system_dir, save_dir, assets_dir, core_options, system,
+
+            core = startup.measure(
+                "core_construct",
+                create_configured_core,
+                LibretroCore,
+                slot_core,
+                system_dir,
+                save_dir,
+                assets_dir,
+                core_options,
+                system,
             )
-            core._startup_identity = dict(slot=slot_index + 1, system=sid, rom=str(rom), cycle=cycle_number)
+            core._startup_identity = dict(
+                slot=slot_index + 1, system=sid, rom=str(rom), cycle=cycle_number
+            )
             startup.measure("core_initialize", core.initialize)
             av = startup.measure("core_load", core.load_game, actual_rom)
             from startup_preparation import apply_loaded_core_settings
+
             apply_loaded_core_settings(core, system, sid, rom=rom, app_dir=APP_DIR)
 
             write_runtime_trace(
@@ -3123,15 +3499,16 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
                 rom=rom.name,
             )
 
-            print(
-                f"[slot {slot_index + 1}] READY "
-                f"[{system['name']}] {rom.name}"
-            )
+            print(f"[slot {slot_index + 1}] READY [{system['name']}] {rom.name}")
             if favorite_retries is not None and cycle_group_usage is not None:
                 from favorites import record_favorite_startup
-                record_favorite_startup(initial_system, system, rom, favorite_retries, cycle_group_usage)
+
+                record_favorite_startup(
+                    initial_system, system, rom, favorite_retries, cycle_group_usage
+                )
             elif cycle_group_usage is not None:
                 from resource_policy import replace_cycle_usage
+
                 replace_cycle_usage(initial_system, system, cycle_group_usage)
             if cycle_picks is not None:
                 cycle_picks[slot_index] = (system, rom)
@@ -3140,9 +3517,7 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
 
         except Exception as exc:
             startup_phase = (
-                "START_NATIVE_FAULT"
-                if is_native_access_violation(exc)
-                else "START_FAILED"
+                "START_NATIVE_FAULT" if is_native_access_violation(exc) else "START_FAILED"
             )
             write_runtime_trace(
                 startup_phase,
@@ -3152,10 +3527,7 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
                 rom=rom.name,
             )
 
-            print(
-                f"[slot {slot_index + 1}] START FAILED "
-                f"[{system['name']}] {rom.name}: {exc}"
-            )
+            print(f"[slot {slot_index + 1}] START FAILED [{system['name']}] {rom.name}: {exc}")
             failed_roms.add(rom_key)
 
             if core is not None:
@@ -3174,14 +3546,23 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
                         hard_exit_process(WORKER_RESTART_EXIT_CODE)
                 else:
                     try:
-                        write_runtime_trace('START_CLOSE_ENTER', cycle=cycle_number, slot=slot_index + 1,
-                                            system=system.get('name', sid), rom=rom.name)
+                        write_runtime_trace(
+                            "START_CLOSE_ENTER",
+                            cycle=cycle_number,
+                            slot=slot_index + 1,
+                            system=system.get("name", sid),
+                            rom=rom.name,
+                        )
                         core.close()
-                        if worker_mode and (getattr(core, '_cleanup_requires_recycle', False) or getattr(core, '_native_fault_during_close', False)):
+                        if worker_mode and (
+                            getattr(core, "_cleanup_requires_recycle", False)
+                            or getattr(core, "_native_fault_during_close", False)
+                        ):
                             hard_exit_process(WORKER_RESTART_EXIT_CODE)
                     except Exception:
                         pass
             from core_lifecycle import ensure_no_retained_resources
+
             ensure_no_retained_resources()
 
     raise RuntimeError(
@@ -3189,40 +3570,54 @@ def start_slot_with_retry(slot_index, initial_system, initial_rom,
     )
 
 
-
 def parse_screensaver_args(argv):
     from launch_options import parse_screensaver_args as parse_args
+
     return parse_args(argv)
 
 
 def show_config_dialog():
     from settings_dialog import parse_config_args, show_settings_dialog
+
     try:
         config_path, owner = parse_config_args(sys.argv[1:], APP_DIR)
         show_settings_dialog(APP_DIR, config_path, owner)
         return 0
     except Exception as exc:
-        user32.MessageBoxW(None, _tr('設定画面を開けませんでした。\n{v0}\n\n既存の設定ファイルは変更していません。', v0=exc),
-                           "Retro Native Saver", 0x10)
+        user32.MessageBoxW(
+            None,
+            _tr(
+                "設定画面を開けませんでした。\n{v0}\n\n既存の設定ファイルは変更していません。",
+                v0=exc,
+            ),
+            "Retro Native Saver",
+            0x10,
+        )
         return 1
 
 
 def main():
     import startup_timing as startup
     from ui_text import configure as configure_ui_language
+
     configure_ui_language({})
     launch_mode, preview_parent, cli_args = parse_screensaver_args(sys.argv[1:])
 
     if "--rom-lists" in cli_args:
         from rom_list_editor import show_rom_list_editor
         from launch_options import parse_rom_list_args
+
         options = parse_rom_list_args(cli_args, APP_DIR)
 
         try:
             show_rom_list_editor(APP_DIR, options.config)
         except Exception as exc:
-            user32.MessageBoxW(None, _tr('ROMリスト画面を開けませんでした。\n{v0}', v0=exc),
-                               "Retro Native Saver", 0x10)
+            user32.MessageBoxW(
+                None,
+                _tr("ROMリスト画面を開けませんでした。\n{v0}", v0=exc),
+                "Retro Native Saver",
+                0x10,
+            )
             return 1
         return 0
 
@@ -3243,6 +3638,7 @@ def main():
             return 0
 
     from launch_options import parse_main_args
+
     args = parse_main_args(cli_args, APP_DIR)
 
     worker_mode = bool(args.worker)
@@ -3253,14 +3649,20 @@ def main():
     write_runtime_trace("CONFIG_LOAD")
     from launch_options import load_config
     from config_snapshot import load_worker_config
+
     try:
         with startup.span("worker_config_load"):
-            cfg = load_worker_config(args.config, os.environ) if worker_mode else load_config(args.config)
+            cfg = (
+                load_worker_config(args.config, os.environ)
+                if worker_mode
+                else load_config(args.config)
+            )
     except (OSError, ValueError) as exc:
         print(f"[config] cannot start saver: {args.config}: {exc}", flush=True)
         return 2
     systems_dir = APP_DIR / cfg.get("systems_dir", "systems")
     from tile_layout import refresh_saved_rows
+
     if worker_mode:
         cfg = refresh_saved_rows(cfg, args.config)
     configure_ui_language(cfg)
@@ -3270,20 +3672,35 @@ def main():
             show_favorites_editor(APP_DIR, systems_dir, favorites_path)
         except Exception as exc:
             print(f"[favorites] editor could not open: {exc}", flush=True)
-            user32.MessageBoxW(None,
-                _tr('お気に入り設定画面を開けませんでした。\nPythonのTcl/Tkを含めてビルドし直してください。\nfavorites.json を直接編集することもできます。\n\n{v0}', v0=exc),
-                _tr('Retro Native Saver — お気に入り設定'), 0x10)
+            user32.MessageBoxW(
+                None,
+                _tr(
+                    "お気に入り設定画面を開けませんでした。\nPythonのTcl/Tkを含めてビルドし直してください。\nfavorites.json を直接編集することもできます。\n\n{v0}",
+                    v0=exc,
+                ),
+                _tr("Retro Native Saver — お気に入り設定"),
+                0x10,
+            )
             return 1
         return 0
-    from single_system_mode import prepare_session, selected_systems, monitor_slots, scheduler_inputs, scheduler_config
+    from single_system_mode import (
+        prepare_session,
+        selected_systems,
+        monitor_slots,
+        scheduler_inputs,
+        scheduler_config,
+    )
+
     cfg = prepare_session(cfg, APP_DIR, args, launch_mode, reuse=worker_mode)
     systems = startup.measure("system_config_load", load_system_configs, systems_dir)
 
     from system_config import apply_cli_system_overrides
+
     systems = apply_cli_system_overrides(systems, args)
 
     if launch_mode == "preview":
         from system_config import filter_preview_systems
+
         systems = filter_preview_systems(systems)
 
     session_quarantine = {}
@@ -3295,6 +3712,7 @@ def main():
         ) = _load_session_safety_from_env()
 
         from system_config import apply_session_suspensions
+
         apply_session_suspensions(systems, session_quarantine, session_disabled_systems)
 
     write_runtime_trace("TITLE_CATALOG")
@@ -3302,19 +3720,35 @@ def main():
     title_maps = startup.measure("title_catalog", build_title_maps, systems)
 
     from rom_catalog import build_catalogs
-    catalogs = startup.measure("rom_catalog_all", build_catalogs,
-        systems, title_maps, worker_mode, session_quarantine, write_runtime_trace,
-        catalog_path=APP_DIR / 'state/rom_catalog.json',
+
+    catalogs = startup.measure(
+        "rom_catalog_all",
+        build_catalogs,
+        systems,
+        title_maps,
+        worker_mode,
+        session_quarantine,
+        write_runtime_trace,
+        catalog_path=APP_DIR / "state/rom_catalog.json",
     )
     favorite_catalogs = catalogs
-    if worker_mode and not cfg.get('independent_slots_enabled', False):
+    if worker_mode and not cfg.get("independent_slots_enabled", False):
         # Persistent exclusions affect ordinary selection, while the input
         # catalog still protects favorites from this session's failed ROMs.
         from runtime_catalogs import load_state
-        _, _, _, catalogs = startup.measure('cycle_safety', load_state,
-            sys.modules[__name__], systems, catalogs, cfg, whitelist_seed=True)
+
+        _, _, _, catalogs = startup.measure(
+            "cycle_safety",
+            load_state,
+            sys.modules[__name__],
+            systems,
+            catalogs,
+            cfg,
+            whitelist_seed=True,
+        )
 
     from system_config import display_mode
+
     preview_mode, fullscreen = display_mode(launch_mode, cfg, args)
     single_system = selected_systems(cfg, systems, catalogs) if not preview_mode else None
 
@@ -3326,8 +3760,11 @@ def main():
         parent_hwnd=preview_parent if preview_mode else None,
         preview_mode=preview_mode,
     )
-    win.hold_on_display_power = bool(fullscreen and not preview_mode and cfg.get("independent_slots_enabled", False))
+    win.hold_on_display_power = bool(
+        fullscreen and not preview_mode and cfg.get("independent_slots_enabled", False)
+    )
     from saver_controls import enabled as controls_enabled, ForwardKeys
+
     if controls_enabled(cfg) and not preview_mode:
         win.saver_controls = ForwardKeys(user32)  # consume reserved keys until scheduler is ready
     if startup.measure("worker_window_create", win.create) is False:
@@ -3336,8 +3773,17 @@ def main():
     layout_group = single_system
     if fullscreen and bool(cfg.get("multi_monitor", True)):
         monitor_rects = get_monitor_rects()
-        slot_rects = monitor_slots(monitor_rects, win.virtual_left, win.virtual_top,
-                                  int(cfg.get('gap_pixels', 0)), systems=single_system) if single_system is not None else None
+        slot_rects = (
+            monitor_slots(
+                monitor_rects,
+                win.virtual_left,
+                win.virtual_top,
+                int(cfg.get("gap_pixels", 0)),
+                systems=single_system,
+            )
+            if single_system is not None
+            else None
+        )
         if slot_rects is None:
             single_system = None
             slot_rects = build_monitor_slots(
@@ -3350,10 +3796,16 @@ def main():
     else:
         dst_w, dst_h = win.client_size()
         from system_config import requested_slot_count
+
         requested_slots = requested_slot_count(cfg, args, preview_mode)
 
-        slot_rects = monitor_slots([(0, 0, dst_w, dst_h)], 0, 0,
-                                  int(cfg.get('gap_pixels', 0)), systems=single_system) if single_system is not None and fullscreen else None
+        slot_rects = (
+            monitor_slots(
+                [(0, 0, dst_w, dst_h)], 0, 0, int(cfg.get("gap_pixels", 0)), systems=single_system
+            )
+            if single_system is not None and fullscreen
+            else None
+        )
         if slot_rects is None:
             slot_rects = build_windowed_slots(
                 dst_w,
@@ -3368,43 +3820,81 @@ def main():
     if fullscreen and not preview_mode and args.slots is None:
         from tile_layout import configured_rows, plan, Controller, MAX_TILES, resize_keys_enabled
         from single_system_mode import tile_limit
-        layout_monitors = monitor_rects if cfg.get('multi_monitor', True) else [(0, 0, *win.client_size())]
-        layout_origin = (win.virtual_left, win.virtual_top) if cfg.get('multi_monitor', True) else (0, 0)
+
+        layout_monitors = (
+            monitor_rects if cfg.get("multi_monitor", True) else [(0, 0, *win.client_size())]
+        )
+        layout_origin = (
+            (win.virtual_left, win.virtual_top) if cfg.get("multi_monitor", True) else (0, 0)
+        )
         if configured_rows(cfg):
             single_system = layout_group  # Explicit grids need not fit the legacy dense layout.
         layout_limit = tile_limit(single_system) if single_system is not None else MAX_TILES
         if configured_rows(cfg):
-            _, slot_rects, grids = plan(layout_monitors, layout_origin, configured_rows(cfg),
-                                       int(cfg.get('gap_pixels', 0)), layout_limit)
-            print(f'[layout] configured grids={grids} tiles={len(slot_rects)}', flush=True)
+            _, slot_rects, grids = plan(
+                layout_monitors,
+                layout_origin,
+                configured_rows(cfg),
+                int(cfg.get("gap_pixels", 0)),
+                layout_limit,
+            )
+            print(f"[layout] configured grids={grids} tiles={len(slot_rects)}", flush=True)
         if resize_keys_enabled(cfg) and len(slot_rects) <= MAX_TILES:
-            layout_control = Controller(cfg, args.config, layout_monitors, layout_origin, slot_rects, layout_limit)
+            layout_control = Controller(
+                cfg, args.config, layout_monitors, layout_origin, slot_rects, layout_limit
+            )
             win.tile_layout = layout_control
 
     slot_count = len(slot_rects)
-    startup.point("layout", slots=slot_count, independent=bool(cfg.get("independent_slots_enabled", False) and not preview_mode), rects=slot_rects)
+    startup.point(
+        "layout",
+        slots=slot_count,
+        independent=bool(cfg.get("independent_slots_enabled", False) and not preview_mode),
+        rects=slot_rects,
+    )
     if slot_count <= 0:
         raise RuntimeError("No display slots were created.")
 
     if cfg.get("independent_slots_enabled", False) and not preview_mode:
         from independent_slots import run_scheduler
+
         if args.cycle_seconds is not None:
-            cfg = dict(cfg, cycle_seconds=args.cycle_seconds,
-                       _cycle_seconds_override=True)
+            cfg = dict(cfg, cycle_seconds=args.cycle_seconds, _cycle_seconds_override=True)
         try:
             if single_system is not None:
                 systems, catalogs = scheduler_inputs(single_system, catalogs, slot_count)
                 cfg = scheduler_config(cfg)
-                print(f"[presentation] active=single-system group={','.join(s['id'] for s in single_system)} slots={slot_count}", flush=True)
-            return run_scheduler(sys.modules[__name__], win, slot_rects,
-                                 systems, catalogs, cfg, favorites_path, title_maps)
+                print(
+                    f"[presentation] active=single-system group={','.join(s['id'] for s in single_system)} slots={slot_count}",
+                    flush=True,
+                )
+            return run_scheduler(
+                sys.modules[__name__],
+                win,
+                slot_rects,
+                systems,
+                catalogs,
+                cfg,
+                favorites_path,
+                title_maps,
+            )
         finally:
             win.close()
 
     from system_config import cycle_settings
-    cycle_enabled, cycle_seconds, retry_attempts, overlay_cfg, fade_enabled, fade_duration, runtime_heartbeat_seconds = cycle_settings(cfg, args, preview_mode)
+
+    (
+        cycle_enabled,
+        cycle_seconds,
+        retry_attempts,
+        overlay_cfg,
+        fade_enabled,
+        fade_duration,
+        runtime_heartbeat_seconds,
+    ) = cycle_settings(cfg, args, preview_mode)
 
     from worker_workspace import worker_temp_parent
+
     temp = tempfile.TemporaryDirectory(
         prefix="retro_native_multi_",
         dir=worker_temp_parent(),
@@ -3427,16 +3917,22 @@ def main():
             )
 
             from favorites import load_cycle_favorites
-            favorites = startup.measure("favorites_match", load_cycle_favorites, favorites_path, systems, favorite_catalogs, failed_roms)
+
+            favorites = startup.measure(
+                "favorites_match",
+                load_cycle_favorites,
+                favorites_path,
+                systems,
+                favorite_catalogs,
+                failed_roms,
+            )
             picks = choose_slots(systems, catalogs, cfg, slot_count, favorites=favorites)
 
             print("[selector] selected:")
             for i, (system, rom) in enumerate(picks, 1):
                 print(f"  slot {i}: [{system['name']}] {rom.name}")
 
-            cycle_group_usage = _resource_group_usage_from_picks(
-                picks
-            )
+            cycle_group_usage = _resource_group_usage_from_picks(picks)
 
             # Clear the entire virtual desktop while the next cycle is loading.
             win.begin_composite()
@@ -3464,7 +3960,10 @@ def main():
                         break
 
                     from favorites import cycle_favorite_retries
-                    favorite_retries = cycle_favorite_retries(i, system, rom, favorites, picks, slot_count, cfg)
+
+                    favorite_retries = cycle_favorite_retries(
+                        i, system, rom, favorites, picks, slot_count, cfg
+                    )
                     core, av, actual_system, actual_rom = start_slot_with_retry(
                         i,
                         system,
@@ -3490,7 +3989,10 @@ def main():
                         setattr(core, "_skip_inprocess_close", True)
 
                     from title_metadata import append_slot_metadata
-                    append_slot_metadata(actual_system, actual_rom, title_maps, slot_overlays, slot_runtime_contexts)
+
+                    append_slot_metadata(
+                        actual_system, actual_rom, title_maps, slot_overlays, slot_runtime_contexts
+                    )
 
                 if win.should_close:
                     if worker_mode and cycle_requires_process_recycle:
@@ -3504,6 +4006,7 @@ def main():
                 # In the unlikely event fewer cores were created than display
                 # slots, the remaining slots simply stay black.
                 from runtime_policy import cycle_frame_timing, cycle_fade_alpha
+
                 fps, step = cycle_frame_timing(av_infos)
                 next_t = time.perf_counter()
                 cycle_started = time.monotonic()
@@ -3522,7 +4025,11 @@ def main():
                             hard_exit_process(0)
                         break
 
-                    replacement = layout_control.take(time.monotonic()) if layout_control is not None else None
+                    replacement = (
+                        layout_control.take(time.monotonic())
+                        if layout_control is not None
+                        else None
+                    )
                     if replacement is not None:
                         slot_rects, slot_count = replacement, len(replacement)
                         layout_changed = True
@@ -3534,9 +4041,7 @@ def main():
 
                     for slot_index, core in enumerate(cores):
                         if slot_index < len(slot_runtime_contexts):
-                            runtime_system, runtime_rom = (
-                                slot_runtime_contexts[slot_index]
-                            )
+                            runtime_system, runtime_rom = slot_runtime_contexts[slot_index]
                         else:
                             runtime_system, runtime_rom = ("?", "?")
 
@@ -3605,9 +4110,7 @@ def main():
                             )
 
                     if overlay_cfg.get("enabled", True):
-                        for (system_name, game_name), rect in zip(
-                            slot_overlays, slot_rects
-                        ):
+                        for (system_name, game_name), rect in zip(slot_overlays, slot_rects):
                             win.draw_overlay(
                                 system_name,
                                 game_name,
@@ -3628,12 +4131,18 @@ def main():
                     # safely with process-isolated Dolphin/LRPS2/MAME workers.
                     now_mono = time.monotonic()
                     elapsed = now_mono - cycle_started
-                    fade_alpha = cycle_fade_alpha(elapsed, fade_enabled, fade_duration, cycle_enabled, cycle_seconds)
+                    fade_alpha = cycle_fade_alpha(
+                        elapsed, fade_enabled, fade_duration, cycle_enabled, cycle_seconds
+                    )
                     if fade_alpha > 0:
                         win.draw_fade_black(fade_alpha)
 
-                    if cycle_number == 1 and len(getattr(win, "_startup_unfaded_slots", ())) < len(cores):
-                        startup.arm_presentation(win, [i + 1 for i, c in enumerate(cores) if c.frame_bytes], fade_alpha)
+                    if cycle_number == 1 and len(getattr(win, "_startup_unfaded_slots", ())) < len(
+                        cores
+                    ):
+                        startup.arm_presentation(
+                            win, [i + 1 for i, c in enumerate(cores) if c.frame_bytes], fade_alpha
+                        )
                     win.present()
 
                     if now_mono >= next_heartbeat:
@@ -3655,9 +4164,7 @@ def main():
                         next_heartbeat = now_mono + runtime_heartbeat_seconds
 
                     if cycle_enabled and elapsed >= cycle_seconds:
-                        print(
-                            f"[cycle] switching after {elapsed:.1f}s"
-                        )
+                        print(f"[cycle] switching after {elapsed:.1f}s")
                         write_runtime_trace(
                             "CYCLE_SWITCH",
                             cycle=cycle_number,
@@ -3666,8 +4173,7 @@ def main():
                         )
                         if worker_mode and cycle_requires_process_recycle:
                             print(
-                                "[worker] process recycle requested; "
-                                "skipping buggy Dolphin unload",
+                                "[worker] process recycle requested; skipping buggy Dolphin unload",
                                 flush=True,
                             )
                             hard_exit_process(WORKER_RESTART_EXIT_CODE)
@@ -3685,9 +4191,7 @@ def main():
                     core = cores[reverse_index]
                     slot_number = reverse_index + 1
                     if reverse_index < len(slot_runtime_contexts):
-                        close_system, close_rom = (
-                            slot_runtime_contexts[reverse_index]
-                        )
+                        close_system, close_rom = slot_runtime_contexts[reverse_index]
                     else:
                         close_system, close_rom = ("?", "?")
 
@@ -3699,10 +4203,7 @@ def main():
                         rom=close_rom,
                     )
 
-                    if (
-                        worker_mode
-                        and bool(getattr(core, "_skip_inprocess_close", False))
-                    ):
+                    if worker_mode and bool(getattr(core, "_skip_inprocess_close", False)):
                         print(
                             "[shutdown] skipping in-process close for "
                             f"process-isolated core slot={slot_number} "
@@ -3735,20 +4236,25 @@ def main():
                             rom=close_rom,
                         )
 
-                    if worker_mode and getattr(core, '_cleanup_requires_recycle', False):
-                        print(f"[worker] incomplete core cleanup; recycling worker slot={slot_number}", flush=True)
-                        write_runtime_trace('CLOSE_INCOMPLETE', cycle=cycle_number, slot=slot_number,
-                                            system=close_system, rom=close_rom)
+                    if worker_mode and getattr(core, "_cleanup_requires_recycle", False):
+                        print(
+                            f"[worker] incomplete core cleanup; recycling worker slot={slot_number}",
+                            flush=True,
+                        )
+                        write_runtime_trace(
+                            "CLOSE_INCOMPLETE",
+                            cycle=cycle_number,
+                            slot=slot_number,
+                            system=close_system,
+                            rom=close_rom,
+                        )
                         hard_exit_process(WORKER_RESTART_EXIT_CODE)
 
-                    if (
-                        worker_mode
-                        and bool(
-                            getattr(
-                                core,
-                                "_native_fault_during_close",
-                                False,
-                            )
+                    if worker_mode and bool(
+                        getattr(
+                            core,
+                            "_native_fault_during_close",
+                            False,
                         )
                     ):
                         print(
@@ -3775,6 +4281,7 @@ def main():
                     )
 
                 from core_lifecycle import ensure_no_retained_resources
+
                 ensure_no_retained_resources()
 
                 # Show black immediately between cycles.
@@ -3802,7 +4309,10 @@ def wait_for_scheduler_standby(backdrop, job, proc, trace):
     """Keep the existing scheduler window alive; fall back if it cannot stop tiles."""
     deadline = time.monotonic() + 5.0
     acknowledged = False
-    print("[power-standby] preserving scheduler parent; waiting for tile-stop acknowledgement", flush=True)
+    print(
+        "[power-standby] preserving scheduler parent; waiting for tile-stop acknowledgement",
+        flush=True,
+    )
     while not backdrop.should_close:
         backdrop.pump()
         if backdrop.should_close or proc.poll() is not None:
@@ -3812,7 +4322,10 @@ def wait_for_scheduler_standby(backdrop, job, proc, trace):
             acknowledged = True
             print("[power-standby] scheduler acknowledged; parent window retained", flush=True)
         if not acknowledged and time.monotonic() >= deadline:
-            print("[power-standby] scheduler acknowledgement timeout; terminating worker group", flush=True)
+            print(
+                "[power-standby] scheduler acknowledgement timeout; terminating worker group",
+                flush=True,
+            )
             if not kernel32.TerminateJobObject(job, 0):
                 raise RuntimeError("Could not stop unresponsive scheduler group")
             return wait_for_display_resume(backdrop, None)
@@ -3863,6 +4376,7 @@ def create_supervisor_backdrop(cfg: dict):
     # remains responsive even when a core is blocked in a graphics call.
     backdrop.hold_on_display_power = True
     from saver_controls import enabled as controls_enabled, ForwardKeys
+
     if controls_enabled(cfg):
         backdrop.saver_controls = ForwardKeys(user32)
     try:
@@ -3895,17 +4409,24 @@ def supervisor_main():
     unexpected supervisor/.scr termination cannot leave a worker orphaned.
     """
     import startup_timing as startup
+
     raw_args = list(sys.argv[1:])
 
     if "--supervisor-guard" in raw_args:
         from supervisor_guard import watch
-        index = raw_args.index("--supervisor-guard")
-        watch(int(raw_args[index+1]), int(raw_args[index+2]), raw_args[index+3], raw_args[index+4])
-        return 0
 
+        index = raw_args.index("--supervisor-guard")
+        watch(
+            int(raw_args[index + 1]),
+            int(raw_args[index + 2]),
+            raw_args[index + 3],
+            raw_args[index + 4],
+        )
+        return 0
 
     if "--slot-worker" in raw_args:
         from independent_slots import run_slot
+
         run_slot(sys.modules[__name__], raw_args[raw_args.index("--slot-worker") + 1])
         return 0
 
@@ -3921,6 +4442,7 @@ def supervisor_main():
     # Configuration is trivial and does not load a libretro core.
     if "--update-rom-catalog" in remaining:
         from fixed_rom_catalog import run_update_command
+
         return run_update_command(APP_DIR, remaining)
 
     if launch_mode == "config" or "--favorites" in remaining or "--rom-lists" in remaining:
@@ -3934,6 +4456,7 @@ def supervisor_main():
     # Resolve the same config path main() would use. This is intentionally
     # lightweight: supervisor only needs backdrop-related values.
     from launch_options import load_supervisor_config
+
     try:
         with startup.span("supervisor_config_load"):
             supervisor_cfg = load_supervisor_config(remaining, APP_DIR)
@@ -3942,8 +4465,10 @@ def supervisor_main():
 
     from single_system_mode import prepare_session
     from launch_options import parse_main_args
-    supervisor_cfg = prepare_session(supervisor_cfg, APP_DIR,
-                                     parse_main_args(remaining, APP_DIR), launch_mode)
+
+    supervisor_cfg = prepare_session(
+        supervisor_cfg, APP_DIR, parse_main_args(remaining, APP_DIR), launch_mode
+    )
 
     backdrop = None
     guard = None
@@ -3961,15 +4486,26 @@ def supervisor_main():
     def finish_worker_files():
         nonlocal workspace
         if workspace is not None:
-            workspace.cleanup(kernel32, job, proc, worker_assigned,
-                              backdrop.pump if backdrop is not None else None)
+            workspace.cleanup(
+                kernel32,
+                job,
+                proc,
+                worker_assigned,
+                backdrop.pump if backdrop is not None else None,
+            )
             workspace = None
 
     from supervisor_safety import SupervisorSafety
     from supervisor_watchdog import WorkerWatchdog, terminate_hung_worker
     from runtime_policy import RestartBudget
+
     restart_budget = RestartBudget()
-    from presentation_restart import RESELECT, read_state as read_presentation_state, write_state as write_presentation_state
+    from presentation_restart import (
+        RESELECT,
+        read_state as read_presentation_state,
+        write_state as write_presentation_state,
+    )
+
     presentation_state = None
     safety = SupervisorSafety(supervisor_cfg, resolve_app_relative_path)
     startup.measure("supervisor_safety", safety.load)
@@ -3987,15 +4523,14 @@ def supervisor_main():
             ]
 
         print(
-            f"[supervisor] starting worker parent_pid={os.getpid()} "
-            f"cmd={cmd}",
+            f"[supervisor] starting worker parent_pid={os.getpid()} cmd={cmd}",
             flush=True,
         )
         child_env = os.environ.copy()
         workspace.apply(child_env)
         if presentation_state is not None:
             write_presentation_state(workspace.path, *presentation_state, pid=0)
-        child_env['RNS_SLOT_SESSION_ID'] = safety.persistent_session_id
+        child_env["RNS_SLOT_SESSION_ID"] = safety.persistent_session_id
         config_snapshot.apply(child_env)
         if launch_channel is not None:
             launch_channel.apply(child_env)
@@ -4016,10 +4551,7 @@ def supervisor_main():
             ensure_ascii=False,
         )
 
-        quarantine_total = sum(
-            len(names)
-            for names in safety.session_quarantine.values()
-        )
+        quarantine_total = sum(len(names) for names in safety.session_quarantine.values())
         if quarantine_total or safety.session_disabled_systems:
             print(
                 f"[session-safety] passing state to worker: "
@@ -4034,9 +4566,7 @@ def supervisor_main():
         # Shared memory survives a worker crash because the supervisor owns
         # the mapping. The worker only updates its latest native-call position.
         if os.name == "nt":
-            runtime_trace_tag = (
-                f"RetroNativeSaverRuntimeTrace_{os.getpid()}"
-            )
+            runtime_trace_tag = f"RetroNativeSaverRuntimeTrace_{os.getpid()}"
             try:
                 runtime_trace_mm = mmap.mmap(
                     -1,
@@ -4046,45 +4576,61 @@ def supervisor_main():
                 runtime_trace_mm.seek(0)
                 runtime_trace_mm.write(b"SUPERVISOR_READY\0")
                 print(
-                    "[runtime-trace] supervisor shared trace ready "
-                    f"tag={runtime_trace_tag}",
+                    f"[runtime-trace] supervisor shared trace ready tag={runtime_trace_tag}",
                     flush=True,
                 )
             except Exception as exc:
                 if runtime_trace_mm is not None:
                     from process_cleanup import close_trace
+
                     close_trace(runtime_trace_mm)
                 runtime_trace_mm = None
                 runtime_trace_tag = None
                 print(
-                    "[runtime-trace] supervisor could not create "
-                    f"shared trace: {exc}",
+                    f"[runtime-trace] supervisor could not create shared trace: {exc}",
                     flush=True,
                 )
 
         # Create black coverage before the first worker starts. This window
         # remains alive through normal cycle recycle and crash recovery.
         from config_snapshot import ConfigSnapshot
+
         config_snapshot = ConfigSnapshot(supervisor_cfg)
         from saver_controls import enabled as controls_enabled
+
         if controls_enabled(supervisor_cfg):
             from retroarch_launch import LaunchChannel
+
             launch_channel = LaunchChannel()
         with startup.span("backdrop_create"):
             backdrop = create_supervisor_backdrop(supervisor_cfg)
         from saver_controls import enabled as controls_enabled, ForwardKeys, window_for_process
+
         if backdrop is not None and controls_enabled(supervisor_cfg):
-            backdrop.saver_controls = ForwardKeys(user32,
-                lambda: window_for_process(user32, proc.pid if proc is not None and proc.poll() is None else None))
+            backdrop.saver_controls = ForwardKeys(
+                user32,
+                lambda: window_for_process(
+                    user32, proc.pid if proc is not None and proc.poll() is None else None
+                ),
+            )
         from tile_layout import resize_keys_enabled, RowKeyForward
-        if (backdrop is not None and resize_keys_enabled(supervisor_cfg)
-                and parse_main_args(remaining, APP_DIR).slots is None):
-            backdrop.tile_layout = RowKeyForward(user32,
-                lambda: window_for_process(user32, proc.pid if proc is not None and proc.poll() is None else None))
+
+        if (
+            backdrop is not None
+            and resize_keys_enabled(supervisor_cfg)
+            and parse_main_args(remaining, APP_DIR).slots is None
+        ):
+            backdrop.tile_layout = RowKeyForward(
+                user32,
+                lambda: window_for_process(
+                    user32, proc.pid if proc is not None and proc.poll() is None else None
+                ),
+            )
 
         if backdrop is not None and supervisor_cfg.get("supervisor_watchdog_enabled", True):
             try:
                 from supervisor_guard import Guard
+
                 guard = Guard(APP_DIR, _LOG_DIR)
                 backdrop.supervisor_guard = guard
             except Exception as exc:
@@ -4094,7 +4640,11 @@ def supervisor_main():
         if backdrop is not None:
             startup.point("initial_power_wait_begin")
             deadline = time.monotonic() + 0.5
-            while time.monotonic() < deadline and not backdrop.should_close and not backdrop.power_idle:
+            while (
+                time.monotonic() < deadline
+                and not backdrop.should_close
+                and not backdrop.power_idle
+            ):
                 backdrop.pump()
                 time.sleep(0.01)
             startup.point("initial_power_wait_end")
@@ -4114,6 +4664,7 @@ def supervisor_main():
                     return 0
             if controls_enabled(supervisor_cfg) and proc is not None:
                 from saver_actions import refresh_safety
+
                 refresh_safety(safety)
             proc = None
             worker_assigned = False
@@ -4149,7 +4700,8 @@ def supervisor_main():
             # the core is hung rather than crashed. Terminate the worker from
             # the supervisor so normal crash containment can continue.
             watchdog = WorkerWatchdog(
-                supervisor_cfg, safety.worker_watchdog_poll_seconds,
+                supervisor_cfg,
+                safety.worker_watchdog_poll_seconds,
                 read_runtime_trace,
                 lambda child: terminate_hung_worker(child, kernel32, WORKER_RESTART_EXIT_CODE),
             )
@@ -4197,8 +4749,7 @@ def supervisor_main():
             code = int(proc.returncode)
             unsigned_code = code & 0xFFFFFFFF
             print(
-                f"[supervisor] worker pid={proc.pid} exited "
-                f"code={code} hex=0x{unsigned_code:08X}",
+                f"[supervisor] worker pid={proc.pid} exited code={code} hex=0x{unsigned_code:08X}",
                 flush=True,
             )
 
@@ -4216,12 +4767,15 @@ def supervisor_main():
             native_crash_codes = NATIVE_CRASH_CODES
 
             from runtime_policy import worker_runtime_failure
+
             runtime_failure = worker_runtime_failure(
-                snapshot, unsigned_code, watchdog.watchdog_triggered, native_crash_codes)
+                snapshot, unsigned_code, watchdog.watchdog_triggered, native_crash_codes
+            )
 
             if runtime_failure:
                 if controls_enabled(supervisor_cfg):
                     from saver_actions import record_failure_with_fresh_lists
+
                     record_failure_with_fresh_lists(safety, snapshot, watchdog.watchdog_triggered)
                 else:
                     safety.record_runtime_failure(snapshot, watchdog.watchdog_triggered)
@@ -4240,25 +4794,33 @@ def supervisor_main():
                         flush=True,
                     )
 
-            if code == RESELECT and not watchdog.watchdog_triggered and controls_enabled(supervisor_cfg):
+            if (
+                code == RESELECT
+                and not watchdog.watchdog_triggered
+                and controls_enabled(supervisor_cfg)
+            ):
                 # Read only the owned worker's completed request, then verify all
                 # descendants have exited before replacing the frozen mode.
                 presentation_state = read_presentation_state(workspace.path, proc.pid)
                 finish_worker_files()
-                next_cfg = prepare_session(supervisor_cfg, APP_DIR,
-                                           parse_main_args(remaining, APP_DIR), launch_mode)
+                next_cfg = prepare_session(
+                    supervisor_cfg, APP_DIR, parse_main_args(remaining, APP_DIR), launch_mode
+                )
                 previous_snapshot = config_snapshot
                 config_snapshot = ConfigSnapshot(next_cfg)
                 from process_cleanup import close_trace
+
                 close_trace(previous_snapshot)
                 supervisor_cfg = next_cfg
                 restart_budget = RestartBudget()
-                print('[presentation] Up key -> redraw mode and group', flush=True)
+                print("[presentation] Up key -> redraw mode and group", flush=True)
                 continue
 
             if code == WORKER_RESTART_EXIT_CODE or unsigned_code in native_crash_codes:
                 if not restart_budget.allow(code, snapshot, watchdog.watchdog_triggered):
-                    print('[supervisor] repeated abnormal worker exits; closing session', flush=True)
+                    print(
+                        "[supervisor] repeated abnormal worker exits; closing session", flush=True
+                    )
                     return 1
 
             if code == WORKER_RESTART_EXIT_CODE:
@@ -4269,8 +4831,7 @@ def supervisor_main():
             # structured-exception status instead of returning a Python exception.
             if unsigned_code in native_crash_codes:
                 print(
-                    f"[supervisor] native worker crash "
-                    f"0x{unsigned_code:08X}; restarting worker",
+                    f"[supervisor] native worker crash 0x{unsigned_code:08X}; restarting worker",
                     flush=True,
                 )
                 continue
@@ -4281,11 +4842,19 @@ def supervisor_main():
             return code
     finally:
         from process_cleanup import cleanup_supervisor
+
         try:
-            cleanup_supervisor(kernel32, job, backdrop, guard, runtime_trace_mm,
-                               config_snapshot, restore_windows_desktop,
-                               unassigned=proc if not worker_assigned else None,
-                               workspace_cleanup=finish_worker_files)
+            cleanup_supervisor(
+                kernel32,
+                job,
+                backdrop,
+                guard,
+                runtime_trace_mm,
+                config_snapshot,
+                restore_windows_desktop,
+                unassigned=proc if not worker_assigned else None,
+                workspace_cleanup=finish_worker_files,
+            )
         finally:
             if launch_channel is not None:
                 launch_channel.close()
@@ -4293,13 +4862,20 @@ def supervisor_main():
         # placed in the worker Job or run on a screen-saver desktop.
         if launch_pick is not None:
             from retroarch_launch import launch
+
             try:
                 launch(launch_pick, supervisor_cfg, APP_DIR)
             except Exception as exc:
-                print(f'[retroarch] launch failed: {exc}', flush=True)
+                print(f"[retroarch] launch failed: {exc}", flush=True)
                 from ui_text import configure as configure_ui_language, tr as _tr
+
                 configure_ui_language(supervisor_cfg)
-                user32.MessageBoxW(None, _tr('RetroArchを起動できませんでした。\n{v0}', v0=exc), 'Retro Native Saver', 0x10)
+                user32.MessageBoxW(
+                    None,
+                    _tr("RetroArchを起動できませんでした。\n{v0}", v0=exc),
+                    "Retro Native Saver",
+                    0x10,
+                )
 
 
 if __name__ == "__main__":
@@ -4318,6 +4894,7 @@ if __name__ == "__main__":
         # libretro cores may leave threads/DLL teardown paths alive and the
         # process can remain half-dead after its window has disappeared.
         import traceback as _traceback
+
         _traceback.print_exc(file=sys.stderr)
         if "--slot-worker" in sys.argv[1:]:
             hard_exit_process(76)
@@ -4329,8 +4906,7 @@ if __name__ == "__main__":
 
         if "--worker" in sys.argv[1:]:
             print(
-                "[worker] unhandled exception; stopping session "
-                "to avoid native shutdown hang",
+                "[worker] unhandled exception; stopping session to avoid native shutdown hang",
                 file=sys.stderr,
                 flush=True,
             )
@@ -4338,17 +4914,18 @@ if __name__ == "__main__":
 
         from core_lifecycle import has_retained_resources
         from process_cleanup import has_retained_resources as has_process_resources
+
         if has_retained_resources() or has_process_resources():
             hard_exit_process(76)
         raise
     finally:
         from core_lifecycle import has_retained_resources
         from process_cleanup import has_retained_resources as has_process_resources
+
         if has_retained_resources() or has_process_resources():
             hard_exit_process(76)
         print(
-            f"=== Retro Native Saver process end pid={os.getpid()} "
-            f"exit_code={_exit_code} ===",
+            f"=== Retro Native Saver process end pid={os.getpid()} exit_code={_exit_code} ===",
             flush=True,
         )
     raise SystemExit(_exit_code)
