@@ -1,9 +1,6 @@
 import ast
 from test_gdi_support import drawing_classes
-import contextlib
-import copy
 import ctypes
-import io
 from pathlib import Path
 import random
 import unittest

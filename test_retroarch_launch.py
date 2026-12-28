@@ -1,11 +1,9 @@
 import contextlib
-import ctypes
 import io
 import json
 import os
 from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 import zipfile

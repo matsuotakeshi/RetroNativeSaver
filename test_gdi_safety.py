@@ -1,6 +1,5 @@
 """Resource-model regressions for allocation rollback and unsuccessful release."""
 import ctypes
-from types import SimpleNamespace
 import unittest
 import gdi_safety as safe
 from test_gdi_drawing import CODE
