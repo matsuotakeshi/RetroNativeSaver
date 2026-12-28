@@ -14,29 +14,37 @@ from tests_fixtures import legacy_diagnostics_v083 as old
 
 class Clock:
     @staticmethod
-    def now(*args): return datetime.datetime(2026,10,9,12,34,56,123456)
+    def now(*args):
+        return datetime.datetime(2026,10,9,12,34,56,123456)
 
 
 class Buffer(io.BytesIO):
     def __init__(self, data=b'', failure=None):
-        super().__init__(data); self.events=[]; self.failure=failure
+        super().__init__(data)
+        self.events=[]
+        self.failure=failure
     def seek(self, offset, *args):
         self.events.append(('seek',offset))
-        if self.failure=='seek': raise OSError('seek blocked')
+        if self.failure=='seek':
+            raise OSError('seek blocked')
         return super().seek(offset,*args)
     def read(self, size=-1):
         self.events.append(('read',size))
-        if self.failure=='read': raise OSError('read blocked')
+        if self.failure=='read':
+            raise OSError('read blocked')
         return super().read(size)
     def write(self, data):
         self.events.append(('write',data))
-        if self.failure=='write': raise OSError('write blocked')
+        if self.failure=='write':
+            raise OSError('write blocked')
         return super().write(data)
 
 
 def outcome(fn,*args):
-    try:return ('ok',fn(*args))
-    except Exception as exc:return ('error',type(exc).__name__,str(exc))
+    try:
+        return ('ok',fn(*args))
+    except Exception as exc:
+        return ('error',type(exc).__name__,str(exc))
 
 
 class TraceCompatibilityTests(unittest.TestCase):
@@ -47,7 +55,8 @@ class TraceCompatibilityTests(unittest.TestCase):
             if module is old:
                 module._RUNTIME_TRACE_MAP=buffer
                 result=outcome(module.write_runtime_trace,*args)
-            else: result=outcome(module.write_runtime_trace,buffer,*args)
+            else:
+                result=outcome(module.write_runtime_trace,buffer,*args)
             results.append((result,None if absent else buffer.getvalue(),None if absent else buffer.events))
         self.assertEqual(*results)
         return results[1]
@@ -72,7 +81,8 @@ class TraceCompatibilityTests(unittest.TestCase):
         cases=[b'',b'\0tail',b'P',b'P\tbad\t2',b'P\t1\t2\ts\tr\t3\t4\textra',
                b'\xff\t\xfe',b'a'*9000,b'P\t1\t2\ts\tr\t3\t4\0stale']
         for data in cases:
-            a=Buffer(data); b=Buffer(data)
+            a=Buffer(data)
+            b=Buffer(data)
             self.assertEqual(outcome(old.read_runtime_trace,a),outcome(current.read_runtime_trace,b))
             self.assertEqual(a.events,b.events)
 
@@ -86,8 +96,10 @@ class TraceCompatibilityTests(unittest.TestCase):
         for data,failure in ((b'',None),(b'RUN\t1\t2\tSYS\tROM\t3\t4',None),(b'P','seek'),(b'P','read')):
             results=[]
             for module in (old,current):
-                log=io.StringIO(); buffer=Buffer(data,failure)
-                with contextlib.redirect_stdout(log): value=module.log_runtime_trace_snapshot(buffer,42,'exit')
+                log=io.StringIO()
+                buffer=Buffer(data,failure)
+                with contextlib.redirect_stdout(log):
+                    value=module.log_runtime_trace_snapshot(buffer,42,'exit')
                 results.append((value,log.getvalue(),buffer.events))
             self.assertEqual(*results)
         self.assertIsNone(current.read_runtime_trace(None))
@@ -107,7 +119,8 @@ class TraceCompatibilityTests(unittest.TestCase):
         exec(compile(ast.Module(body=nodes,type_ignores=[]),'<trace wrappers>','exec'),ns)
         ns['write_runtime_trace']('NO_MAP','bad')
         for phase in ('FIRST','SECOND'):
-            mm=Buffer(); ns['_RUNTIME_TRACE_MAP']=mm
+            mm=Buffer()
+            ns['_RUNTIME_TRACE_MAP']=mm
             ns['write_runtime_trace'](phase,slot=2)
             self.assertEqual(ns['read_runtime_trace'](mm)['phase'],phase)
 
@@ -116,8 +129,10 @@ class TraceCompatibilityTests(unittest.TestCase):
         for module in (old,current):
             with mmap.mmap(-1,8192) as mm:
                 if module is old:
-                    with patch.object(old,'_RUNTIME_TRACE_MAP',mm):old.write_runtime_trace('RUN',3,2,'機種','ROM',4,5)
-                else:current.write_runtime_trace(mm,'RUN',3,2,'機種','ROM',4,5)
+                    with patch.object(old,'_RUNTIME_TRACE_MAP',mm):
+                        old.write_runtime_trace('RUN',3,2,'機種','ROM',4,5)
+                else:
+                    current.write_runtime_trace(mm,'RUN',3,2,'機種','ROM',4,5)
                 results.append((bytes(mm[:]),module.read_runtime_trace(mm)))
         self.assertEqual(*results)
 
@@ -127,15 +142,19 @@ class StreamCompatibilityTests(unittest.TestCase):
         events=[]
         class Sink:
             encoding='cp932'
-            def __init__(self,name): self.name=name
+            def __init__(self,name):
+                self.name=name
             def write(self,value):
                 events.append((self.name,'write',value))
-                if broken:raise OSError('sink failed')
+                if broken:
+                    raise OSError('sink failed')
             def flush(self):
                 events.append((self.name,'flush'))
-                if broken:raise OSError('flush failed')
+                if broken:
+                    raise OSError('flush failed')
             def isatty(self):
-                if broken:raise OSError('isatty failed')
+                if broken:
+                    raise OSError('isatty failed')
                 return True
         with patch.object(module,'datetime',SimpleNamespace(datetime=Clock)),patch.object(module.os,'getpid',return_value=123),patch.object(module.sys,'argv',['saver']+argv):
             stream=module._DiagnosticStream(Sink('console') if original else None,Sink('file'),'OUT')

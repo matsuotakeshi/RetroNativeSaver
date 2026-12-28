@@ -27,8 +27,10 @@ def call(ns,name,*args):
     args=copy.deepcopy(args)
     log=io.StringIO()
     with contextlib.redirect_stdout(log):
-        try: value=('ok',ns[name](*args))
-        except Exception as exc: value=('error',type(exc).__name__,str(exc))
+        try:
+            value=('ok',ns[name](*args))
+        except Exception as exc:
+            value=('error',type(exc).__name__,str(exc))
     return value,args,log.getvalue()
 
 
@@ -41,7 +43,8 @@ class RomPolicyCompatibilityTests(unittest.TestCase):
         self.new['_record_persistent_rom_failure']=rom_state_store._record_failure_in_state
 
     def compare(self,name,*args):
-        a=call(self.old,name,*args); b=call(self.new,name,*args)
+        a=call(self.old,name,*args)
+        b=call(self.new,name,*args)
         self.assertEqual(a,b)
         return b
 
@@ -123,4 +126,5 @@ class RomPolicyCompatibilityTests(unittest.TestCase):
         self.assertTrue(state['systems']['MAME']['Game.zip']['blacklisted'])
 
 
-if __name__=='__main__': unittest.main()
+if __name__=='__main__':
+    unittest.main()

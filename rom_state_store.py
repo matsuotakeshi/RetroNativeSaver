@@ -3,6 +3,7 @@
 Writers serialize read/modify/replace across processes. Failed reads never
 replace existing evidence; session-only containment remains available.
 """
+
 import json
 import os
 
@@ -20,12 +21,11 @@ def _read_state_json(path):
 
 def _write_state_json(path, state):
     from file_transaction import file_locks
+
     with file_locks(path):
         original = path.read_bytes() if path.exists() else None
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = path.with_name(
-            f"{path.name}.tmp.{os.getpid()}"
-        )
+        tmp_path = path.with_name(f"{path.name}.tmp.{os.getpid()}")
         tmp_path.write_text(
             json.dumps(
                 state,
@@ -36,6 +36,7 @@ def _write_state_json(path, state):
             encoding="utf-8",
         )
         from file_transaction import replace_checked
+
         replace_checked(tmp_path, path, original)
 
 
@@ -85,25 +86,25 @@ def _save_state_locked(path, state):
             flush=True,
         )
         try:
-            tmp_path = path.with_name(
-                f"{path.name}.tmp.{os.getpid()}"
-            )
+            tmp_path = path.with_name(f"{path.name}.tmp.{os.getpid()}")
             if tmp_path.exists():
                 tmp_path.unlink()
         except Exception:
+            # Cleanup is best-effort; the original write failure was already logged.
             pass
         return False
 
 
 def _save_persistent_rom_state(path, state):
     from file_transaction import file_lock
+
     try:
         # Keep failed-temp cleanup inside the same lock too: another thread in
         # this process uses the same PID suffix and must not lose its new temp.
         with file_lock(path):
             return _save_state_locked(path, state)
     except Exception as exc:
-        print(f'[persistent-safety] could not save {path}: {exc}', flush=True)
+        print(f"[persistent-safety] could not save {path}: {exc}", flush=True)
         return False
 
 
@@ -137,6 +138,7 @@ def _load_persistent_rom_whitelist(path, seed_path=None):
             if not isinstance(seed_raw, dict):
                 raise ValueError("seed root is not an object")
             from file_transaction import file_lock
+
             with file_lock(path):
                 if not path.exists():
                     _write_state_json(path, seed_raw)
@@ -205,14 +207,9 @@ def _record_failure_in_state(
     ) + 1
 
     already_blacklisted = bool(entry.get("blacklisted", False))
-    newly_blacklisted = (
-        not already_blacklisted
-        and failure_sessions >= threshold_sessions
-    )
+    newly_blacklisted = not already_blacklisted and failure_sessions >= threshold_sessions
 
-    now_iso = datetime.datetime.now(
-        datetime.timezone.utc
-    ).isoformat()
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     entry["failure_sessions"] = failure_sessions
     entry["last_session_id"] = session_id
@@ -231,20 +228,30 @@ def _record_failure_in_state(
     return failure_sessions, newly_blacklisted, False
 
 
-def _record_persistent_rom_failure(state, path, session_id, threshold_sessions,
-                                   system_name, rom_name, phase, failure_kind):
+def _record_persistent_rom_failure(
+    state, path, session_id, threshold_sessions, system_name, rom_name, phase, failure_kind
+):
     from file_transaction import file_lock
     from rom_list_editor import read_state
+
     try:
         with file_lock(path):
             if path is not None:
                 # Do not turn an unreadable or malformed existing file into an
                 # empty state and then overwrite it on the next crash.
-                fresh, _ = read_state(path, 'black')
+                fresh, _ = read_state(path, "black")
                 state.clear()
                 state.update(fresh)
-            return _record_failure_in_state(state, path, session_id, threshold_sessions,
-                                            system_name, rom_name, phase, failure_kind)
+            return _record_failure_in_state(
+                state,
+                path,
+                session_id,
+                threshold_sessions,
+                system_name,
+                rom_name,
+                phase,
+                failure_kind,
+            )
     except (OSError, ValueError) as exc:
-        print(f'[persistent-safety] cannot merge failure evidence: {exc}', flush=True)
+        print(f"[persistent-safety] cannot merge failure evidence: {exc}", flush=True)
         return 0, False, False

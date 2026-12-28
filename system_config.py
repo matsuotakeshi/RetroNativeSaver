@@ -1,4 +1,5 @@
 """System JSON loading and CLI overrides, preserving legacy behavior."""
+
 import json
 from pathlib import Path
 
@@ -12,6 +13,7 @@ def read_system_config(path):
     data = json.loads(path.read_text(encoding="utf-8"))
     data["_config_path"] = str(path)
     return data
+
 
 def load_system_configs(systems_dir: Path):
     systems = []
@@ -31,7 +33,8 @@ def apply_cli_system_overrides(systems, args):
     if args.system:
         wanted = args.system.strip().lower()
         systems = [
-            s for s in systems
+            s
+            for s in systems
             if str(s.get("id", "")).lower() == wanted
             or str(s.get("name", "")).lower() == wanted
         ]
@@ -94,6 +97,7 @@ def requested_slot_count(cfg, args, preview_mode):
 
 def cycle_settings(cfg, args, preview_mode):
     from runtime_policy import DEFAULT_CYCLE_SECONDS
+
     cycle_enabled = (
         bool(cfg.get("preview_cycle_enabled", False))
         if preview_mode
@@ -124,15 +128,20 @@ def cycle_settings(cfg, args, preview_mode):
         1.0,
         float(cfg.get("runtime_heartbeat_seconds", 10.0)),
     )
-    return cycle_enabled, cycle_seconds, retry_attempts, overlay_cfg, fade_enabled, fade_duration, runtime_heartbeat_seconds
+    return (
+        cycle_enabled,
+        cycle_seconds,
+        retry_attempts,
+        overlay_cfg,
+        fade_enabled,
+        fade_duration,
+        runtime_heartbeat_seconds,
+    )
 
 
 def filter_preview_systems(systems):
     before = len(systems)
-    systems = [
-        s for s in systems
-        if not bool(s.get("process_recycle_required", False))
-    ]
+    systems = [s for s in systems if not bool(s.get("process_recycle_required", False))]
     skipped = before - len(systems)
     if skipped:
         print(
@@ -144,9 +153,7 @@ def filter_preview_systems(systems):
 
 def apply_session_suspensions(systems, session_quarantine, session_disabled_systems):
     for system in systems:
-        system_name = str(
-            system.get("name", system.get("id", "?"))
-        )
+        system_name = str(system.get("name", system.get("id", "?")))
         if system_name in session_disabled_systems:
             system["enabled"] = False
             print(
@@ -155,10 +162,7 @@ def apply_session_suspensions(systems, session_quarantine, session_disabled_syst
                 flush=True,
             )
 
-    quarantine_total = sum(
-        len(names)
-        for names in session_quarantine.values()
-    )
+    quarantine_total = sum(len(names) for names in session_quarantine.values())
     if quarantine_total or session_disabled_systems:
         print(
             f"[session-safety] worker state: "

@@ -30,10 +30,14 @@ class StateStoreCompatibilityTests(unittest.TestCase):
 
     def run_case(self,ns,operation,content=None,seed=None,state=None,failure=None,null_path=False):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp); path=root/'state/list.json'; seed_path=root/'default.json'
+            root=Path(tmp)
+            path=root/'state/list.json'
+            seed_path=root/'default.json'
             if content is not None:
-                path.parent.mkdir(); path.write_bytes(content)
-            if seed is not None: seed_path.write_bytes(seed)
+                path.parent.mkdir()
+                path.write_bytes(content)
+            if seed is not None:
+                seed_path.write_bytes(seed)
             state=copy.deepcopy(state)
             initial=copy.deepcopy(state)
             log=io.StringIO()
@@ -47,17 +51,25 @@ class StateStoreCompatibilityTests(unittest.TestCase):
                     stack.enter_context(patch.object(os,'replace',side_effect=OSError('replace denied')))
                 if failure=='replace+unlink':
                     stack.enter_context(patch.object(Path,'unlink',side_effect=OSError('unlink denied')))
-                if failure=='write': stack.enter_context(patch.object(Path,'write_text',new=partial_write))
-                if failure=='mkdir': stack.enter_context(patch.object(Path,'mkdir',side_effect=OSError('mkdir denied')))
-                if failure=='read': stack.enter_context(patch.object(Path,'read_text',side_effect=OSError('read denied')))
-                if failure=='exists': stack.enter_context(patch.object(Path,'exists',side_effect=OSError('exists denied')))
+                if failure=='write':
+                    stack.enter_context(patch.object(Path,'write_text',new=partial_write))
+                if failure=='mkdir':
+                    stack.enter_context(patch.object(Path,'mkdir',side_effect=OSError('mkdir denied')))
+                if failure=='read':
+                    stack.enter_context(patch.object(Path,'read_text',side_effect=OSError('read denied')))
+                if failure=='exists':
+                    stack.enter_context(patch.object(Path,'exists',side_effect=OSError('exists denied')))
                 actual_path=None if null_path else path
                 try:
-                    if operation=='save': result=ns['_save_persistent_rom_state'](actual_path,state)
-                    elif operation=='white': result=ns['_load_persistent_rom_whitelist'](actual_path,seed_path if seed is not None else None)
-                    else: result=ns['_load_persistent_rom_state'](actual_path)
+                    if operation=='save':
+                        result=ns['_save_persistent_rom_state'](actual_path,state)
+                    elif operation=='white':
+                        result=ns['_load_persistent_rom_whitelist'](actual_path,seed_path if seed is not None else None)
+                    else:
+                        result=ns['_load_persistent_rom_state'](actual_path)
                     value=('ok',result)
-                except Exception as exc: value=('error',type(exc).__name__,str(exc))
+                except Exception as exc:
+                    value=('error',type(exc).__name__,str(exc))
             self.assertEqual(state,initial)
             files=[(str(p.relative_to(root)),p.read_bytes() if p.is_file() else 'dir') for p in sorted(root.rglob('*')) if p.suffix != '.lock']
             return value,log.getvalue().replace(str(root),'<root>'),files
@@ -77,14 +89,16 @@ class StateStoreCompatibilityTests(unittest.TestCase):
                 for op in ('load','white'):
                     self.compare(op,content=content)
         for raw in (b'{broken',b'\xff\xfe',b''):
-            for op in ('load','white'): self.compare(op,content=raw)
+            for op in ('load','white'):
+                self.compare(op,content=raw)
 
     def test_missing_null_and_fresh_empty_states(self):
         for op in ('load','white','save'):
             self.compare(op,null_path=True,state={})
             self.compare(op,state={})
         for name in ('_empty_persistent_rom_state','_empty_persistent_rom_whitelist'):
-            first=self.new[name](); second=self.new[name]()
+            first=self.new[name]()
+            second=self.new[name]()
             self.assertEqual(first,self.old[name]())
             first['systems']['changed']=[]
             self.assertEqual(second,{'version':1,'systems':{}})
@@ -103,7 +117,8 @@ class StateStoreCompatibilityTests(unittest.TestCase):
             for content in (None,b'original'):
                 result=self.compare('save',content=content,state={'new':1},failure=failure)
                 self.assertEqual(result[0],('ok',False))
-                if content is not None: self.assertIn(('state\\list.json',content),result[2])
+                if content is not None:
+                    self.assertIn(('state\\list.json',content),result[2])
 
     def test_seed_only_when_missing_and_preserve_failure_residue(self):
         seeds=[b'{"version":1,"systems":{"MAME":["game.zip"]},"unknown":3}', b'{bad', b'[]', b'\xef\xbb\xbf{}']
@@ -123,4 +138,5 @@ class StateStoreCompatibilityTests(unittest.TestCase):
                 self.assertEqual(result[0][0],'error' if failure=='exists' else 'ok')
 
 
-if __name__=='__main__': unittest.main()
+if __name__=='__main__':
+    unittest.main()

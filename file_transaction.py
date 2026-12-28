@@ -4,6 +4,7 @@ The sidecar remains on disk: unlinking it could split two writers onto different
 locks. JSON readers still use atomic replacement and need no lock. External
 editors do not participate; callers retain their optimistic revision checks.
 """
+
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 import errno
@@ -29,44 +30,48 @@ def file_lock(path, timeout=5):
     with _registry_guard:
         local = _locks.setdefault(key, threading.RLock())
     if not local.acquire(timeout=timeout):
-        raise TimeoutError(f'{path}: another writer is busy; try again')
+        raise TimeoutError(f"{path}: another writer is busy; try again")
     try:
-        held = getattr(_held, 'paths', None)
+        held = getattr(_held, "paths", None)
         if held is None:
             held = _held.paths = set()
         if key in held:
             yield
             return
-        sidecar = Path(key + '.lock')
+        sidecar = Path(key + ".lock")
         sidecar.parent.mkdir(parents=True, exist_ok=True)
-        with sidecar.open('a+b') as stream:
+        with sidecar.open("a+b") as stream:
             if not stream.seek(0, os.SEEK_END):
-                stream.write(b'\0')
+                stream.write(b"\0")
                 stream.flush()
             deadline = time.monotonic() + timeout
             while True:
                 stream.seek(0)
                 try:
-                    if os.name == 'nt':
+                    if os.name == "nt":
                         import msvcrt
+
                         msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
                     else:
                         import fcntl
+
                         fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     break
                 except OSError as exc:
                     if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
                         raise
                     if time.monotonic() >= deadline:
-                        raise TimeoutError(f'{path}: another writer is busy; try again') from exc
-                    time.sleep(.025)
+                        raise TimeoutError(
+                            f"{path}: another writer is busy; try again"
+                        ) from exc
+                    time.sleep(0.025)
             held.add(key)
             try:
                 yield
             finally:
                 held.remove(key)
                 stream.seek(0)
-                if os.name == 'nt':
+                if os.name == "nt":
                     msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
                 else:
                     fcntl.flock(stream, fcntl.LOCK_UN)
@@ -93,11 +98,11 @@ def replace_checked(temporary, path, original, timeout=1):
     while True:
         current = path.read_bytes() if path.exists() else None
         if current != original:
-            raise RuntimeError(f'{path.name}: another edit detected; reopen and try again')
+            raise RuntimeError(f"{path.name}: another edit detected; reopen and try again")
         try:
             os.replace(temporary, path)
             return
         except PermissionError as exc:
-            if getattr(exc, 'winerror', None) not in (5, 32, 33) or time.monotonic() >= deadline:
+            if getattr(exc, "winerror", None) not in (5, 32, 33) or time.monotonic() >= deadline:
                 raise
-            time.sleep(.025)
+            time.sleep(0.025)
