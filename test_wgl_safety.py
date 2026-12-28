@@ -1,6 +1,5 @@
 """Resource model tests: no window, driver or emulator is started."""
 import ctypes as C
-from types import SimpleNamespace
 import unittest
 import libretro_abi as abi
 from test_wgl_creation import CODES

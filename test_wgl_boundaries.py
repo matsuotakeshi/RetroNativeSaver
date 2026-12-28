@@ -3,7 +3,6 @@ import copy
 import ctypes
 from pathlib import Path
 import random
-from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).parent

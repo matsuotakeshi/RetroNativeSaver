@@ -3,7 +3,6 @@
 import ast
 import json
 from pathlib import Path
-import re
 import string
 import tempfile
 import tkinter as tk
