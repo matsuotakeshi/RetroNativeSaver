@@ -1,4 +1,5 @@
 """Diagnostic stream and trace records; caller owns log files and memory mappings."""
+
 import datetime
 import os
 import sys
@@ -23,9 +24,15 @@ class _DiagnosticStream:
         pieces = text_value.splitlines(True)
         for piece in pieces:
             if self._line_start:
-                role = ("supervisor-guard" if "--supervisor-guard" in sys.argv[1:]
-                        else "slot-worker" if "--slot-worker" in sys.argv[1:]
-                        else "worker" if "--worker" in sys.argv[1:] else "supervisor")
+                role = (
+                    "supervisor-guard"
+                    if "--supervisor-guard" in sys.argv[1:]
+                    else "slot-worker"
+                    if "--slot-worker" in sys.argv[1:]
+                    else "worker"
+                    if "--worker" in sys.argv[1:]
+                    else "supervisor"
+                )
                 stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
                 prefix = f"{stamp} pid={os.getpid()} {role} {self.channel} "
             else:
@@ -35,11 +42,13 @@ class _DiagnosticStream:
             try:
                 self.logfile.write(payload)
             except Exception:
+                # A failed diagnostic sink must not interrupt the caller.
                 pass
             if self.original is not None:
                 try:
                     self.original.write(payload)
                 except Exception:
+                    # The original stream may be unavailable in a windowed process.
                     pass
 
             self._line_start = piece.endswith("\n") or piece.endswith("\r")
@@ -50,11 +59,13 @@ class _DiagnosticStream:
         try:
             self.logfile.flush()
         except Exception:
+            # Flushing diagnostic output is best-effort.
             pass
         if self.original is not None:
             try:
                 self.original.flush()
             except Exception:
+                # A closed or unavailable console must not interrupt the caller.
                 pass
 
     def isatty(self):
@@ -106,7 +117,7 @@ def write_runtime_trace(
     ).encode("utf-8", errors="replace")
 
     if len(record) >= RUNTIME_TRACE_SIZE:
-        record = record[:RUNTIME_TRACE_SIZE - 1]
+        record = record[: RUNTIME_TRACE_SIZE - 1]
 
     try:
         mm.seek(0)
@@ -177,12 +188,12 @@ def log_runtime_trace_snapshot(mm, worker_pid, reason):
 
     print(
         f"[runtime-trace] worker pid={worker_pid} reason={reason} "
-        f"last phase={snapshot['phase']} "
-        f"cycle={snapshot['cycle']} "
-        f"slot={snapshot['slot']} "
-        f"[{snapshot['system']}] {snapshot['rom']} "
-        f"loop={snapshot['loop_count']} "
-        f"call={snapshot['call_count']}",
+        f"last phase={snapshot["phase"]} "
+        f"cycle={snapshot["cycle"]} "
+        f"slot={snapshot["slot"]} "
+        f"[{snapshot["system"]}] {snapshot["rom"]} "
+        f"loop={snapshot["loop_count"]} "
+        f"call={snapshot["call_count"]}",
         flush=True,
     )
     return snapshot

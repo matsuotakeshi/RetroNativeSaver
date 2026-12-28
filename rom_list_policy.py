@@ -5,6 +5,7 @@ within an exact system key, while whitelist membership casefolds both names.
 Entry lookup may create the systems dictionary even when create is false.
 """
 
+
 def _persistent_entry_for_rom(state, system_name, rom_name, create=False):
     """
     Return (stored_rom_key, entry) with case-insensitive ROM-name matching.
@@ -51,13 +52,8 @@ def _persistent_blacklisted_roms(state):
         if not isinstance(roms, dict):
             continue
         for rom_name, entry in roms.items():
-            if (
-                isinstance(entry, dict)
-                and bool(entry.get("blacklisted", False))
-            ):
-                result.setdefault(str(system_name), set()).add(
-                    str(rom_name)
-                )
+            if isinstance(entry, dict) and bool(entry.get("blacklisted", False)):
+                result.setdefault(str(system_name), set()).add(str(rom_name))
     return result
 
 
@@ -75,11 +71,7 @@ def _persistent_whitelisted_roms(state):
     for system_name, roms in systems.items():
         if not isinstance(roms, list):
             continue
-        cleaned = {
-            str(rom_name)
-            for rom_name in roms
-            if str(rom_name).strip()
-        }
+        cleaned = {str(rom_name) for rom_name in roms if str(rom_name).strip()}
         if cleaned:
             result[str(system_name)] = cleaned
     return result
@@ -95,10 +87,7 @@ def _rom_in_name_map(name_map, system_name, rom_name):
     for stored_system, rom_names in name_map.items():
         if str(stored_system).casefold() != wanted_system:
             continue
-        return any(
-            str(stored_rom).casefold() == wanted_rom
-            for stored_rom in rom_names
-        )
+        return any(str(stored_rom).casefold() == wanted_rom for stored_rom in rom_names)
     return False
 
 
@@ -154,9 +143,7 @@ def load_session_safety(environ, quarantine_key, disabled_key):
                     if not isinstance(rom_names, list):
                         continue
                     quarantine[str(system_name)] = {
-                        str(name).casefold()
-                        for name in rom_names
-                        if str(name).strip()
+                        str(name).casefold() for name in rom_names if str(name).strip()
                     }
         except Exception as exc:
             print(
@@ -172,11 +159,7 @@ def load_session_safety(environ, quarantine_key, disabled_key):
         try:
             parsed = json.loads(raw_disabled)
             if isinstance(parsed, list):
-                disabled = {
-                    str(name)
-                    for name in parsed
-                    if str(name).strip()
-                }
+                disabled = {str(name) for name in parsed if str(name).strip()}
         except Exception as exc:
             print(
                 f"[session-safety] could not parse suspended systems: {exc}",
