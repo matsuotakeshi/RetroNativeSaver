@@ -148,7 +148,7 @@ class FavoriteInputEditorTests(unittest.TestCase):
                 with (
                     patch.object(tk, "Tk", return_value=root),
                     patch.object(root, "mainloop", side_effect=drive),
-                    patch("favorites.load_titles", return_value={}),
+                    patch("favorites_editor.load_titles", return_value={}),
                     patch(
                         "tkinter.filedialog.askopenfilenames",
                         return_value=(str(folder / "one.nes"), str(folder / "two.nes")),
@@ -239,7 +239,7 @@ class FavoriteInputEditorTests(unittest.TestCase):
                 with (
                     patch.object(tk, "Tk", return_value=root),
                     patch.object(root, "mainloop", side_effect=drive),
-                    patch("favorites.load_titles", return_value={}),
+                    patch("favorites_editor.load_titles", return_value={}),
                     patch(
                         "tkinter.filedialog.askopenfilenames",
                         return_value=(str(first), str(second)),
