@@ -1,6 +1,8 @@
 """System JSON loading and CLI overrides, preserving legacy behavior."""
 
 import json
+from argparse import Namespace
+from collections.abc import Callable
 from pathlib import Path
 
 
@@ -170,3 +172,22 @@ def apply_session_suspensions(systems, session_quarantine, session_disabled_syst
             flush=True,
         )
     return None
+
+
+def prepare_active_systems(
+    systems: list[dict],
+    args: Namespace,
+    launch_mode: str,
+    worker_mode: bool,
+    load_session_safety: Callable[[], tuple[dict, set]],
+) -> tuple[list[dict], dict]:
+    """Apply CLI, preview and worker-session policy in startup order."""
+    systems = apply_cli_system_overrides(systems, args)
+    if launch_mode == "preview":
+        systems = filter_preview_systems(systems)
+
+    session_quarantine = {}
+    if worker_mode:
+        session_quarantine, session_disabled_systems = load_session_safety()
+        apply_session_suspensions(systems, session_quarantine, session_disabled_systems)
+    return systems, session_quarantine

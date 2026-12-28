@@ -275,5 +275,76 @@ class LaunchSystemCompatibilityTests(unittest.TestCase):
         self.assertFalse(mutated[0][3]["enabled"])
 
 
+class ActiveSystemPreparationTests(unittest.TestCase):
+    def test_preview_filter_precedes_worker_suspension(self):
+        from system_config import prepare_active_systems
+
+        systems = [
+            dict(id="a", name="A", enabled=True),
+            dict(id="b", name="B", enabled=True, process_recycle_required=True),
+        ]
+        args = SimpleNamespace(
+            system=None,
+            no_hw_readback=True,
+            env_trace_frames=0,
+            disable_log_interface=False,
+            disable_perf_interface=False,
+            no_frame_rebind=False,
+            trace_core_vars=False,
+        )
+        quarantine = {"A": {"bad.rom"}}
+        calls = []
+
+        def load_safety():
+            calls.append("load")
+            self.assertFalse(systems[0]["hw_readback"])
+            self.assertFalse(systems[1]["hw_readback"])
+            return quarantine, {"A", "B"}
+
+        result, returned_quarantine = prepare_active_systems(
+            systems, args, "preview", True, load_safety
+        )
+        self.assertEqual(calls, ["load"])
+        self.assertEqual(result, [systems[0]])
+        self.assertIs(result[0], systems[0])
+        self.assertIs(returned_quarantine, quarantine)
+        self.assertFalse(systems[0]["enabled"])
+        self.assertTrue(systems[1]["enabled"])
+
+    def test_non_worker_does_not_load_session_safety(self):
+        from system_config import prepare_active_systems
+
+        systems = [dict(id="a", enabled=False), dict(id="b", enabled=True)]
+        args = SimpleNamespace(
+            system="a",
+            force_system=True,
+            no_hw_readback=False,
+            env_trace_frames=0,
+            disable_log_interface=False,
+            disable_perf_interface=False,
+            no_frame_rebind=False,
+            trace_core_vars=False,
+        )
+
+        def load_safety():
+            self.fail("non-worker must not load session safety")
+
+        result, quarantine = prepare_active_systems(systems, args, "screen", False, load_safety)
+        self.assertEqual(result, [systems[0]])
+        self.assertTrue(systems[0]["enabled"])
+        self.assertEqual(quarantine, {})
+
+    def test_cli_failure_does_not_load_session_safety(self):
+        from system_config import prepare_active_systems
+
+        def load_safety():
+            self.fail("invalid CLI selection must fail before session safety")
+
+        with self.assertRaisesRegex(RuntimeError, "System not found: missing"):
+            prepare_active_systems(
+                [], SimpleNamespace(system="missing"), "screen", True, load_safety
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

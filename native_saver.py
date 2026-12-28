@@ -3694,26 +3694,11 @@ def main():
     cfg = prepare_session(cfg, APP_DIR, args, launch_mode, reuse=worker_mode)
     systems = startup.measure("system_config_load", load_system_configs, systems_dir)
 
-    from system_config import apply_cli_system_overrides
+    from system_config import prepare_active_systems
 
-    systems = apply_cli_system_overrides(systems, args)
-
-    if launch_mode == "preview":
-        from system_config import filter_preview_systems
-
-        systems = filter_preview_systems(systems)
-
-    session_quarantine = {}
-    session_disabled_systems = set()
-    if worker_mode:
-        (
-            session_quarantine,
-            session_disabled_systems,
-        ) = _load_session_safety_from_env()
-
-        from system_config import apply_session_suspensions
-
-        apply_session_suspensions(systems, session_quarantine, session_disabled_systems)
+    systems, session_quarantine = prepare_active_systems(
+        systems, args, launch_mode, worker_mode, _load_session_safety_from_env
+    )
 
     write_runtime_trace("TITLE_CATALOG")
     print("[prepare] loading title catalogs", flush=True)
