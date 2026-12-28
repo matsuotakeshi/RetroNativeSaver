@@ -1,10 +1,12 @@
 """Resource-model regressions for allocation rollback and unsuccessful release."""
+
 import ctypes
 import unittest
 import gdi_safety as safe
 from test_gdi_drawing import CODE
 from ctypes import wintypes
 import libretro_abi as abi
+
 
 class Model:
     def __init__(self):
@@ -15,13 +17,14 @@ class Model:
         self.events = []
         self.fail = {}
         self.calls = {}
+
     def __getattr__(self, name):
         def call(*args):
             self.events.append(name)
-            self.calls[name] = self.calls.get(name, 0)+1
+            self.calls[name] = self.calls.get(name, 0) + 1
             fault = self.fail.get((name, self.calls[name]), self.fail.get(name))
             if fault == "raise":
-                raise OSError(name+" injected")
+                raise OSError(name + " injected")
             if fault is not None:
                 return fault
             if name == "GetDC":
@@ -61,23 +64,22 @@ class Model:
                 args[-1]._obj.cx = 20
                 args[-1]._obj.cy = 12
             return 1
+
         return call
+
 
 def window(api):
     ns = dict(vars(ctypes))
     ns.update(vars(wintypes))
     ns.update(vars(abi))
     ns.update(
-        ctypes=ctypes,
-        user32=api,
-        gdi32=api,
-        msimg32=api,
-        WNDPROC=lambda fn:ctypes.c_void_p(99)
+        ctypes=ctypes, user32=api, gdi32=api, msimg32=api, WNDPROC=lambda fn: ctypes.c_void_p(99)
     )
     exec(CODE, ns)
     obj = ns["GDIWindow"]()
     obj.hwnd = 13
     return obj
+
 
 class GdiSafetyTests(unittest.TestCase):
     def test_partial_allocation_rolls_back(self):
@@ -146,7 +148,7 @@ class GdiSafetyTests(unittest.TestCase):
             obj = window(api)
             obj.begin_composite()
             original = dict(api.live)
-            api.fail[(name, api.calls.get(name, 0)+1)] = 0
+            api.fail[(name, api.calls.get(name, 0) + 1)] = 0
             obj._draw_overlay_background(0, 0, 10, 10, 100)
             self.assertEqual(api.live, original)
             self.assertFalse(getattr(obj, "_overlay_bg_ready", False))
@@ -161,7 +163,7 @@ class GdiSafetyTests(unittest.TestCase):
             "BitBlt",
             "FillRect",
             "TextOutW",
-            "SetBkMode"
+            "SetBkMode",
         ):
             api = Model()
             obj = window(api)
@@ -265,6 +267,7 @@ class GdiSafetyTests(unittest.TestCase):
         import ast
         from pathlib import Path
         from unittest.mock import Mock
+
         tree = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
         node = next(n for n in tree.body if getattr(n, "name", "") == "create_supervisor_backdrop")
         for phase in ("create", "begin_composite", "present"):
@@ -275,6 +278,7 @@ class GdiSafetyTests(unittest.TestCase):
             with self.assertRaises(safe.GDIError):
                 ns["create_supervisor_backdrop"]({})
             obj.close.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

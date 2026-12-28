@@ -60,8 +60,7 @@ class LayoutCompatibilityTests(unittest.TestCase):
         self.assertEqual(self.ns["build_windowed_slots"](1281, 721, 0, 99), [(0, 0, 1281, 721)])
         rects = self.ns["build_windowed_slots"](1281, 721, 4, 0)
         self.assertEqual(
-            rects,
-            [(0, 0, 640, 360), (640, 0, 641, 360), (0, 360, 640, 361), (640, 360, 641, 361)]
+            rects, [(0, 0, 640, 360), (640, 0, 641, 360), (0, 360, 640, 361), (640, 360, 641, 361)]
         )
 
     def test_degenerate_and_invalid_values(self):
@@ -82,9 +81,14 @@ class LayoutCompatibilityTests(unittest.TestCase):
             width, height = rng.randrange(1, 8001), rng.randrange(1, 5001)
             left, top = rng.randrange(-4000, 4000), rng.randrange(-2000, 2000)
             gap = rng.randrange(-3, 50)
-            self.compare("build_monitor_slots", [(left, top, left+width, top+height)],
-                         rng.randrange(-4000, 0), rng.randrange(-2000, 0),
-                         gap, rng.randrange(0, 20))
+            self.compare(
+                "build_monitor_slots",
+                [(left, top, left + width, top + height)],
+                rng.randrange(-4000, 0),
+                rng.randrange(-2000, 0),
+                gap,
+                rng.randrange(0, 20),
+            )
             self.compare("build_windowed_slots", width, height, rng.randrange(0, 25), gap)
 
 

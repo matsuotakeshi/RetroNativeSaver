@@ -1,4 +1,5 @@
 """Exercise the real GDI inheritance boundary using simulated Win32 calls."""
+
 import ast
 import ctypes
 from ctypes import wintypes
@@ -16,7 +17,7 @@ STRUCTURES = {
     "RGBQUAD",
     "BITMAPINFO",
     "BITMAPINFO_MASKS",
-    "BLENDFUNCTION"
+    "BLENDFUNCTION",
 }
 CONSTANTS = {
     "WM_DISPLAYCHANGE",
@@ -68,18 +69,25 @@ CONSTANTS = {
     "DIB_RGB_COLORS",
     "BI_RGB",
     "WM_RBUTTONDOWN",
-    "PM_REMOVE"
+    "PM_REMOVE",
 }
-NODES = [n for n in TREE.body if (isinstance(n, ast.ClassDef) and n.name in STRUCTURES|{
-    "GDIDrawingSurface",
-    "GDIWindow"
-}) or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in CONSTANTS for t in n.targets))]
+NODES = [
+    n
+    for n in TREE.body
+    if (isinstance(n, ast.ClassDef) and n.name in STRUCTURES | {"GDIDrawingSurface", "GDIWindow"})
+    or (
+        isinstance(n, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id in CONSTANTS for t in n.targets)
+    )
+]
 CODE = compile(ast.Module(body=NODES, type_ignores=[]), "<drawing boundary>", "exec")
+
 
 class DrawingBoundaryTests(unittest.TestCase):
     def make(self):
         events = []
         counter = [100]
+
         class API:
             def __getattr__(self, name):
                 def call(*args):
@@ -94,7 +102,9 @@ class DrawingBoundaryTests(unittest.TestCase):
                         counter[0] += 1
                         return counter[0]
                     return 1
+
                 return call
+
         api = API()
         ns = dict(vars(ctypes))
         ns.update(vars(wintypes))
@@ -104,7 +114,7 @@ class DrawingBoundaryTests(unittest.TestCase):
             user32=api,
             gdi32=api,
             msimg32=api,
-            WNDPROC=lambda fn:ctypes.c_void_p(99)
+            WNDPROC=lambda fn: ctypes.c_void_p(99),
         )
         exec(CODE, ns)
         return ns["GDIWindow"], events
@@ -175,8 +185,15 @@ class DrawingBoundaryTests(unittest.TestCase):
                     obj = cls()
                     obj.hwnd = 13
                     obj.begin_composite()
-                    obj.draw_overlay("Sharp X68000 (PX68k)", "日本語タイトル", 10, 20, 320, 240,
-                                     dict(padding=padding, line_gap=gap, scroll_enabled=False))
+                    obj.draw_overlay(
+                        "Sharp X68000 (PX68k)",
+                        "日本語タイトル",
+                        10,
+                        20,
+                        320,
+                        240,
+                        dict(padding=padding, line_gap=gap, scroll_enabled=False),
+                    )
                     text = [args for name, args in events if name == "TextOutW"]
                     self.assertEqual([args[3] for args in text], ["Sharp X68000", "日本語タイトル"])
                     self.assertEqual(text[0][1:3], (16 + padding, 26 + padding))
@@ -221,11 +238,11 @@ class DrawingBoundaryTests(unittest.TestCase):
             events.clear()
             obj.draw_frame_to_rect(bytes(16), 2, 2, 8, 1, 1.0, 0, 0, 320, 240)
             self.assertEqual(
-                [args[1] for name, args in events if name == "SetStretchBltMode"],
-                [expected]
+                [args[1] for name, args in events if name == "SetStretchBltMode"], [expected]
             )
         normal.close()
         dense.close()
+
 
 if __name__ == "__main__":
     unittest.main()

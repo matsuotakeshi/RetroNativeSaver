@@ -1,4 +1,5 @@
 """Scroll timing, title changes, clipping and GDI failure recovery."""
+
 import unittest
 from unittest.mock import Mock, patch
 from ctypes.wintypes import RECT
@@ -129,24 +130,23 @@ class ScrollDrawingTests(unittest.TestCase):
 
     def test_legacy_two_line_mode_remains_available(self):
         self.draw(scroll_enabled=False)
-        self.assertEqual([args[3] for args in self.calls("TextOutW")],
-                         ["Sharp X68000", "日本語ゲーム"])
+        self.assertEqual(
+            [args[3] for args in self.calls("TextOutW")], ["Sharp X68000", "日本語ゲーム"]
+        )
         self.assertNotEqual(self.calls("TextOutW")[0][2], self.calls("TextOutW")[1][2])
         self.assertEqual(self.calls("SaveDC"), [])
 
     def test_selection_help_keeps_static_two_line_display(self):
         import saver_controls as controls
+
         tile = controls.TileControls.__new__(controls.TileControls)
         tile.index = 0
         tile.shared = controls.STATE.pack(1, 0, controls.NORMAL, 200, 1)
         gdi = SimpleNamespace(
-            GetStockObject=Mock(return_value=1),
-            SetDCBrushColor=Mock(return_value=1)
+            GetStockObject=Mock(return_value=1), SetDCBrushColor=Mock(return_value=1)
         )
         api = SimpleNamespace(
-            gdi32=gdi,
-            user32=SimpleNamespace(FillRect=Mock(return_value=1)),
-            RECT=RECT
+            gdi32=gdi, user32=SimpleNamespace(FillRect=Mock(return_value=1)), RECT=RECT
         )
         win = SimpleNamespace(mem_dc=1, client_size=lambda: (320, 240), draw_overlay=Mock())
         with patch.object(controls.time, "monotonic", return_value=100):
