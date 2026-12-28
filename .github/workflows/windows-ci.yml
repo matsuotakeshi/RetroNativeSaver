@@ -123,3 +123,11 @@ jobs:
           }
           Get-ChildItem $root
           Get-ChildItem $root -File | Where-Object { $_.Extension -in '.exe', '.scr' } | Get-FileHash -Algorithm SHA256
+      - name: Upload Windows test package
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroNativeSaver-Windows-x64-test-${{ github.sha }}
+          path: dist/RetroNativeSaver/
+          if-no-files-found: error
+          retention-days: 7
