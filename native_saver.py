@@ -2017,7 +2017,7 @@ class GDIWindow(GDIDrawingSurface):
         point = POINT()
         if not user32.GetCursorPos(byref(point)):
             if not getattr(self, "cursor_read_failed", False):
-                print(f"[input] GetCursorPos failed; mouse notification ignored", flush=True)
+                print("[input] GetCursorPos failed; mouse notification ignored", flush=True)
             self.cursor_read_failed = True
             return 0
         self.cursor_read_failed = False

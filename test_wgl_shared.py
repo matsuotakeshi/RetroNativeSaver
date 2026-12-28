@@ -1,4 +1,9 @@
-import ast, copy, ctypes, contextlib, io, unittest
+import ast
+import copy
+import ctypes
+import contextlib
+import io
+import unittest
 from pathlib import Path
 import libretro_abi as abi
 import wgl_bindings
