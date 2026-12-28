@@ -33,7 +33,7 @@ class StartupTimingTests(unittest.TestCase):
                     raise ValueError("original")
 
     def present_method(self):
-        tree = ast.parse((Path(__file__).parent / "native_saver.py").read_text(encoding="utf-8"))
+        tree = ast.parse((Path(__file__).parent / "gdi_surface.py").read_text(encoding="utf-8"))
         cls = next(
             n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "GDIDrawingSurface"
         )

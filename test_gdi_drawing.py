@@ -72,9 +72,10 @@ CONSTANTS = {
     "WM_RBUTTONDOWN",
     "PM_REMOVE",
 }
+SURFACE_TREE = ast.parse(Path(__file__).with_name("gdi_surface.py").read_text(encoding="utf-8"))
 NODES = [
     n
-    for n in (*ABI_TREE.body, *TREE.body)
+    for n in (*ABI_TREE.body, *SURFACE_TREE.body, *TREE.body)
     if (isinstance(n, ast.ClassDef) and n.name in STRUCTURES | {"GDIDrawingSurface", "GDIWindow"})
     or (
         isinstance(n, ast.Assign)
