@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 from copy import deepcopy
 from favorite_titles import load_titles, display_title, title_database, choose_roms
+from resource_policy import _resource_group_usage_from_picks, _resource_group_can_add
 
 
 def validate_favorites(data):
@@ -280,9 +281,6 @@ def show_favorites_editor(app_dir, systems_dir, favorites_path):
     refresh()
     root.protocol('WM_DELETE_WINDOW', close)
     root.mainloop()
-
-
-from resource_policy import _resource_group_usage_from_picks, _resource_group_can_add
 
 
 def load_cycle_favorites(favorites_path, systems, catalogs, failed_roms):

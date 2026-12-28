@@ -6,6 +6,9 @@ replace existing evidence; session-only containment remains available.
 
 import json
 import os
+import datetime
+
+from rom_list_policy import _persistent_entry_for_rom
 
 
 def _read_state_json(path):
@@ -166,10 +169,6 @@ def _load_persistent_rom_whitelist(path, seed_path=None):
             flush=True,
         )
         return _empty_persistent_rom_whitelist()
-
-
-import datetime
-from rom_list_policy import _persistent_entry_for_rom
 
 
 def _record_failure_in_state(

@@ -31,6 +31,7 @@ from runtime_policy import (
     NATIVE_CRASH_CODES,
 )
 from app_version import APP_VERSION
+from log_output import install as install_log_output
 
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 
@@ -54,7 +55,6 @@ def resolve_app_relative_path(value, default_name):
     return path.resolve()
 
 # Logging is opt-in; child processes inherit the choice made at startup.
-from log_output import install as install_log_output
 _LOG_DIR, _LOG_PATH, _LOG_HANDLE = install_log_output(APP_DIR, sys.argv[1:])
 
 print(
@@ -68,15 +68,18 @@ print(
     flush=True,
 )
 
-from startup_timing import start as start_startup_timing
+# Start measuring after normal logging has been established.
+from startup_timing import start as start_startup_timing  # noqa: E402
 start_startup_timing(_LOG_DIR, APP_VERSION, sys.argv[1:])
-from startup_timing import point as startup_point
+# Keep the logging-ready marker after the timing session has started.
+from startup_timing import point as startup_point  # noqa: E402
 startup_point("logging_ready")
 
 WORKER_RESTART_EXIT_CODE = 75
 
 RUNTIME_TRACE_ENV = "RNS_RUNTIME_TRACE_TAG"
-from diagnostic_io import RUNTIME_TRACE_SIZE
+# Keep diagnostic initialization after the selected logging path.
+from diagnostic_io import RUNTIME_TRACE_SIZE  # noqa: E402
 _RUNTIME_TRACE_MAP = None
 
 SESSION_QUARANTINE_ENV = "RNS_SESSION_QUARANTINE_JSON"
@@ -274,7 +277,8 @@ except (RuntimeError, OSError, ValueError):
 
 # ---------------- libretro ABI ----------------
 # Retain legacy module-level ABI type exports for runtime consumers.
-from libretro_abi import (
+# Import ABI definitions after logging and fault diagnostics are ready.
+from libretro_abi import (  # noqa: E402
     RETRO_API_VERSION,
     RETRO_ENVIRONMENT_GET_CAN_DUPE,
     RETRO_ENVIRONMENT_SET_ROTATION,
