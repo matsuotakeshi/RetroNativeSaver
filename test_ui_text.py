@@ -63,6 +63,14 @@ class LanguageTests(unittest.TestCase):
             "お気に入りに追加 — 日本語 {title}",
         )
 
+    def test_product_translation_groups_are_included_without_overlap(self):
+        from product_ui_text import PRODUCT_GENERAL_TEXT, PRODUCT_SYSTEM_TEXT
+
+        self.assertFalse(PRODUCT_GENERAL_TEXT.keys() & PRODUCT_SYSTEM_TEXT.keys())
+        for group in (PRODUCT_GENERAL_TEXT, PRODUCT_SYSTEM_TEXT):
+            for source, target in group.items():
+                self.assertEqual(ui.ENGLISH[source], target)
+
     def test_all_dialog_messages_and_field_labels_have_translations(self):
         modules = (
             "settings_dialog",
