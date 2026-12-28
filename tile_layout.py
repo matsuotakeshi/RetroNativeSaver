@@ -5,12 +5,17 @@ The scheduler owns geometry; each child applies its rectangle on its own thread.
 """
 
 import ctypes
+from argparse import Namespace
+from collections.abc import Callable
 import json
 import mmap
 import os
 from pathlib import Path
 import struct
 import time
+from typing import Any
+
+Rect = tuple[int, int, int, int]
 
 MIN_HEIGHT = 270  # Existing 1080-pixel display divided into four rows.
 MAX_TILES = 64
@@ -254,3 +259,94 @@ def resize_slots(slots, next_try, rects, replacement, dispose, now):
     slots.extend([None] * (len(replacement) - len(slots)))
     next_try.extend([now] * (len(replacement) - len(next_try)))
     rects[:] = replacement
+
+
+def initial_window_layout(
+    cfg: dict,
+    args: Namespace,
+    win: Any,
+    fullscreen: bool,
+    preview_mode: bool,
+    single_system: list[dict] | None,
+    get_monitor_rects: Callable[[], list[Rect]],
+    build_monitor_slots: Callable[..., list[Rect]],
+    build_windowed_slots: Callable[..., list[Rect]],
+) -> tuple[list[Rect], list[dict] | None, Controller | None]:
+    """Choose startup geometry and optionally attach the live row controller."""
+    from single_system_mode import monitor_slots
+
+    layout_group = single_system
+    if fullscreen and bool(cfg.get("multi_monitor", True)):
+        monitor_rects = get_monitor_rects()
+        slot_rects = (
+            monitor_slots(
+                monitor_rects,
+                win.virtual_left,
+                win.virtual_top,
+                int(cfg.get("gap_pixels", 0)),
+                systems=single_system,
+            )
+            if single_system is not None
+            else None
+        )
+        if slot_rects is None:
+            single_system = None
+            slot_rects = build_monitor_slots(
+                monitor_rects,
+                win.virtual_left,
+                win.virtual_top,
+                gap_pixels=int(cfg.get("gap_pixels", 0)),
+                max_slots_per_monitor=int(cfg.get("max_slots_per_monitor", 16)),
+            )
+    else:
+        dst_w, dst_h = win.client_size()
+        from system_config import requested_slot_count
+
+        requested_slots = requested_slot_count(cfg, args, preview_mode)
+
+        slot_rects = (
+            monitor_slots(
+                [(0, 0, dst_w, dst_h)], 0, 0, int(cfg.get("gap_pixels", 0)), systems=single_system
+            )
+            if single_system is not None and fullscreen
+            else None
+        )
+        if slot_rects is None:
+            slot_rects = build_windowed_slots(
+                dst_w,
+                dst_h,
+                requested_slots,
+                gap_pixels=int(cfg.get("gap_pixels", 0)),
+            )
+        kind = "preview" if preview_mode else "windowed"
+        print(f"[display] {kind} slots={len(slot_rects)}")
+
+    layout_control = None
+    if fullscreen and not preview_mode and args.slots is None:
+        from single_system_mode import tile_limit
+
+        layout_monitors = (
+            monitor_rects if cfg.get("multi_monitor", True) else [(0, 0, *win.client_size())]
+        )
+        layout_origin = (
+            (win.virtual_left, win.virtual_top) if cfg.get("multi_monitor", True) else (0, 0)
+        )
+        if configured_rows(cfg):
+            single_system = layout_group  # Explicit grids need not fit the legacy dense layout.
+        layout_limit = tile_limit(single_system) if single_system is not None else MAX_TILES
+        if configured_rows(cfg):
+            _, slot_rects, grids = plan(
+                layout_monitors,
+                layout_origin,
+                configured_rows(cfg),
+                int(cfg.get("gap_pixels", 0)),
+                layout_limit,
+            )
+            print(f"[layout] configured grids={grids} tiles={len(slot_rects)}", flush=True)
+        if resize_keys_enabled(cfg) and len(slot_rects) <= MAX_TILES:
+            layout_control = Controller(
+                cfg, args.config, layout_monitors, layout_origin, slot_rects, layout_limit
+            )
+            win.tile_layout = layout_control
+
+    return slot_rects, single_system, layout_control

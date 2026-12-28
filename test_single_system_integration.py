@@ -18,6 +18,65 @@ from fixed_rom_catalog import Catalogs
 import test_supervisor_session as supervisor_harness
 
 
+class InitialWindowLayoutTests(unittest.TestCase):
+    def test_preview_does_not_enumerate_monitors_or_attach_controller(self):
+        win = SimpleNamespace(client_size=Mock(return_value=(800, 600)))
+        monitor_rects = Mock(side_effect=AssertionError("unexpected monitor enumeration"))
+        monitor_slots = Mock(side_effect=AssertionError("unexpected multi-monitor layout"))
+        rects = [(0, 0, 400, 600), (400, 0, 400, 600)]
+        windowed_slots = Mock(return_value=rects)
+        result = tile_layout.initial_window_layout(
+            {"gap_pixels": 2},
+            SimpleNamespace(slots=2),
+            win,
+            False,
+            True,
+            None,
+            monitor_rects,
+            monitor_slots,
+            windowed_slots,
+        )
+        self.assertIs(result[0], rects)
+        self.assertEqual(result[1:], (None, None))
+        win.client_size.assert_called_once_with()
+        windowed_slots.assert_called_once_with(800, 600, 2, gap_pixels=2)
+        monitor_rects.assert_not_called()
+        monitor_slots.assert_not_called()
+        self.assertFalse(hasattr(win, "tile_layout"))
+
+    def test_oversized_group_uses_legacy_monitor_fallback(self):
+        win = SimpleNamespace(
+            virtual_left=-1920,
+            virtual_top=0,
+            client_size=Mock(side_effect=AssertionError("unexpected client rectangle")),
+        )
+        monitors = [(-1920, 0, 0, 1080), (0, 0, 1920, 1080), (1920, 0, 3840, 1080)]
+        monitor_rects = Mock(return_value=monitors)
+        rects = [(0, 0, 640, 480)]
+        monitor_slots = Mock(return_value=rects)
+        windowed_slots = Mock(side_effect=AssertionError("unexpected windowed layout"))
+        result = tile_layout.initial_window_layout(
+            {"tile_resize_keys_enabled": False, "gap_pixels": 1, "max_slots_per_monitor": 12},
+            SimpleNamespace(slots=None),
+            win,
+            True,
+            False,
+            [{"id": "gb"}],
+            monitor_rects,
+            monitor_slots,
+            windowed_slots,
+        )
+        self.assertIs(result[0], rects)
+        self.assertEqual(result[1:], (None, None))
+        monitor_rects.assert_called_once_with()
+        monitor_slots.assert_called_once_with(
+            monitors, -1920, 0, gap_pixels=1, max_slots_per_monitor=12
+        )
+        win.client_size.assert_not_called()
+        windowed_slots.assert_not_called()
+        self.assertFalse(hasattr(win, "tile_layout"))
+
+
 class PresentationRoutingTests(unittest.TestCase):
     def run_main(self, sid, *, argv=("/s", "--worker"), monitors=None, config=None):
         root = Path(__file__).parent

@@ -3686,7 +3686,6 @@ def main():
     from single_system_mode import (
         prepare_session,
         selected_systems,
-        monitor_slots,
         scheduler_inputs,
         scheduler_config,
     )
@@ -3755,80 +3754,19 @@ def main():
     if startup.measure("worker_window_create", win.create) is False:
         return 0
 
-    layout_group = single_system
-    if fullscreen and bool(cfg.get("multi_monitor", True)):
-        monitor_rects = get_monitor_rects()
-        slot_rects = (
-            monitor_slots(
-                monitor_rects,
-                win.virtual_left,
-                win.virtual_top,
-                int(cfg.get("gap_pixels", 0)),
-                systems=single_system,
-            )
-            if single_system is not None
-            else None
-        )
-        if slot_rects is None:
-            single_system = None
-            slot_rects = build_monitor_slots(
-                monitor_rects,
-                win.virtual_left,
-                win.virtual_top,
-                gap_pixels=int(cfg.get("gap_pixels", 0)),
-                max_slots_per_monitor=int(cfg.get("max_slots_per_monitor", 16)),
-            )
-    else:
-        dst_w, dst_h = win.client_size()
-        from system_config import requested_slot_count
+    from tile_layout import initial_window_layout
 
-        requested_slots = requested_slot_count(cfg, args, preview_mode)
-
-        slot_rects = (
-            monitor_slots(
-                [(0, 0, dst_w, dst_h)], 0, 0, int(cfg.get("gap_pixels", 0)), systems=single_system
-            )
-            if single_system is not None and fullscreen
-            else None
-        )
-        if slot_rects is None:
-            slot_rects = build_windowed_slots(
-                dst_w,
-                dst_h,
-                requested_slots,
-                gap_pixels=int(cfg.get("gap_pixels", 0)),
-            )
-        kind = "preview" if preview_mode else "windowed"
-        print(f"[display] {kind} slots={len(slot_rects)}")
-
-    layout_control = None
-    if fullscreen and not preview_mode and args.slots is None:
-        from tile_layout import configured_rows, plan, Controller, MAX_TILES, resize_keys_enabled
-        from single_system_mode import tile_limit
-
-        layout_monitors = (
-            monitor_rects if cfg.get("multi_monitor", True) else [(0, 0, *win.client_size())]
-        )
-        layout_origin = (
-            (win.virtual_left, win.virtual_top) if cfg.get("multi_monitor", True) else (0, 0)
-        )
-        if configured_rows(cfg):
-            single_system = layout_group  # Explicit grids need not fit the legacy dense layout.
-        layout_limit = tile_limit(single_system) if single_system is not None else MAX_TILES
-        if configured_rows(cfg):
-            _, slot_rects, grids = plan(
-                layout_monitors,
-                layout_origin,
-                configured_rows(cfg),
-                int(cfg.get("gap_pixels", 0)),
-                layout_limit,
-            )
-            print(f"[layout] configured grids={grids} tiles={len(slot_rects)}", flush=True)
-        if resize_keys_enabled(cfg) and len(slot_rects) <= MAX_TILES:
-            layout_control = Controller(
-                cfg, args.config, layout_monitors, layout_origin, slot_rects, layout_limit
-            )
-            win.tile_layout = layout_control
+    slot_rects, single_system, layout_control = initial_window_layout(
+        cfg,
+        args,
+        win,
+        fullscreen,
+        preview_mode,
+        single_system,
+        get_monitor_rects,
+        build_monitor_slots,
+        build_windowed_slots,
+    )
 
     slot_count = len(slot_rects)
     startup.point(
