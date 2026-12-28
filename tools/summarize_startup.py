@@ -11,9 +11,12 @@ def read_traces(folder):
         rows=[]
         try:
             for line in path.read_text(encoding='utf-8-sig',errors='replace').splitlines():
-                try: rows.append(json.loads(line))
-                except (ValueError,TypeError): continue
-        except OSError: continue
+                try:
+                    rows.append(json.loads(line))
+                except (ValueError,TypeError):
+                    continue
+        except OSError:
+            continue
         context=next((r for r in rows if r.get('event')=='process_context' and r.get('reason')=='startup'),{})
         process=context.get('process',{})
         traces.append(dict(file=path.name, rows=rows, pid=process.get('pid'),
@@ -27,14 +30,17 @@ def points(trace, name):
 
 def elapsed(root, event):
     """OS start to entry uses wall time; remaining interval uses monotonic time."""
-    if not root or not event or not root.get('created'): return None
+    if not root or not event or not root.get('created'):
+        return None
     entry=next((r for r in root['rows'] if r.get('event')=='process_entry'),None)
-    if not entry:return None
+    if not entry:
+        return None
     try:
         created=datetime(1601,1,1,tzinfo=timezone.utc)+timedelta(microseconds=root['created']//10)
         initial=(datetime.fromisoformat(entry['time'])-created).total_seconds()
         return round(initial+event['monotonic']-entry['monotonic'],6)
-    except (KeyError,TypeError,ValueError):return None
+    except (KeyError,TypeError,ValueError):
+        return None
 
 
 def summarize(traces):
@@ -42,24 +48,35 @@ def summarize(traces):
     result=[]
     for worker in traces:
         layouts=points(worker,'layout')
-        if not layouts:continue
-        layout=layouts[0]; parent=worker['parent']
+        if not layouts:
+            continue
+        layout=layouts[0]
+        parent=worker['parent']
         root=indexed.get((parent.get('pid'),parent.get('creation_filetime')))
-        if root is None and any(r.get('role')=='host' for r in worker['rows']):root=worker
-        expected=int(layout['slots']); first={}; child_rows=[]; missing=[]
+        if root is None and any(r.get('role')=='host' for r in worker['rows']):
+            root=worker
+        expected=int(layout['slots'])
+        first={}
+        child_rows=[]
+        missing=[]
         if layout['independent']:
             starts=points(worker,'tile_spawned')
-            for event in starts:first.setdefault(event['slot'],event)
+            for event in starts:
+                first.setdefault(event['slot'],event)
             for slot in range(1,expected+1):
                 event=first.get(slot)
-                if event is None: missing.append(slot); continue
+                if event is None:
+                    missing.append(slot)
+                    continue
                 begin=max((r['monotonic'] for r in points(worker,'tile_spawn_begin') if r['monotonic']<=event['monotonic']),default=event['monotonic'])
                 later=min((r['monotonic'] for r in starts if r['target_pid']==event['target_pid'] and r['monotonic']>event['monotonic']),default=float('inf'))
                 children=[t for t in traces if t['pid']==event['target_pid']
                           and t['parent'].get('pid')==worker['pid']
                           and t['parent'].get('creation_filetime')==worker['created']
                           and any(begin<=r['monotonic']<later for r in t['rows'] if r.get('event')=='process_entry')]
-                if len(children)!=1: missing.append(slot); continue
+                if len(children)!=1:
+                    missing.append(slot)
+                    continue
                 child_rows.append((slot,children[0]))
         else:
             child_rows=[(slot,worker) for slot in range(1,expected+1)]
