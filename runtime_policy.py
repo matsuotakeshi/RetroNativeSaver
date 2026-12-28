@@ -11,6 +11,16 @@ PREPARATION_PHASES = frozenset({"WORKER_STARTING", "CONFIG_LOAD", "TITLE_CATALOG
 NATIVE_CRASH_CODES = frozenset({0xC0000005, 0xC000001D, 0xC0000409, 0xC0000374})
 
 
+def is_native_access_violation(exc: BaseException) -> bool:
+    msg = str(exc).lower()
+    if "access violation" in msg:
+        return True
+    winerror = getattr(exc, "winerror", None)
+    if winerror is None:
+        return False
+    return (int(winerror) & 0xFFFFFFFF) == 0xC0000005
+
+
 def persistent_failure(snapshot, exit_code):
     """Only native faults during emulation are durable ROM evidence.
 

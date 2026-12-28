@@ -8,10 +8,30 @@ import unittest
 from unittest.mock import Mock, patch
 
 from independent_slots import run_slot, select_slot
-from runtime_policy import FramePacer, persistent_failure, watchdog_timeout
+from runtime_policy import (
+    FramePacer,
+    is_native_access_violation,
+    persistent_failure,
+    watchdog_timeout,
+)
 
 
 class RuntimePolicyTests(unittest.TestCase):
+    def test_native_access_violation_message_and_signed_windows_code(self):
+        for error in (OSError("ACCESS VIOLATION reading address"), OSError("native fault")):
+            if "ACCESS VIOLATION" not in str(error):
+                error.winerror = -1073741819  # Signed representation of 0xC0000005.
+            self.assertTrue(is_native_access_violation(error))
+        for code, expected in ((0xC0000005, True), (5, False), (0xC000001D, False)):
+            error = OSError("native fault")
+            error.winerror = code
+            self.assertEqual(is_native_access_violation(error), expected)
+        self.assertFalse(is_native_access_violation(OSError("ordinary I/O failure")))
+        invalid = OSError("native fault")
+        invalid.winerror = "invalid"
+        with self.assertRaises(ValueError):
+            is_native_access_violation(invalid)
+
     def test_only_runtime_native_faults_are_durable(self):
         for phase in ("START_ENTER", "START_FAILED", "START_NATIVE_FAULT", "SLOT_START", ""):
             self.assertFalse(persistent_failure({"phase": phase}, 0xC0000005))
