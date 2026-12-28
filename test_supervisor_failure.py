@@ -186,5 +186,41 @@ class SupervisorFailureTests(unittest.TestCase):
         self.assertEqual(r[0]["session_disabled_systems"], set())
 
 
+class SupervisorSessionEnvironmentTests(unittest.TestCase):
+    def test_worker_environment_preserves_order_unicode_and_state(self):
+        safety = SupervisorSafety.__new__(SupervisorSafety)
+        safety.session_quarantine = {"ゲーム機": {"Z.zip", "あ.zip", "A.zip"}, "Empty": set()}
+        safety.session_disabled_systems = {"Z", "A"}
+        original = copy.deepcopy((safety.session_quarantine, safety.session_disabled_systems))
+        env = {"OTHER": "unchanged", "QUARANTINE": "stale", "DISABLED": "stale"}
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            safety.apply_session_environment(env, "QUARANTINE", "DISABLED")
+        self.assertEqual(
+            env,
+            {
+                "OTHER": "unchanged",
+                "QUARANTINE": '{"ゲーム機": ["A.zip", "Z.zip", "あ.zip"]}',
+                "DISABLED": '["A", "Z"]',
+            },
+        )
+        self.assertEqual(
+            log.getvalue(),
+            "[session-safety] passing state to worker: quarantined_roms=3 suspended_systems=2\n",
+        )
+        self.assertEqual((safety.session_quarantine, safety.session_disabled_systems), original)
+
+    def test_empty_session_overwrites_stale_worker_values_without_logging(self):
+        safety = SupervisorSafety.__new__(SupervisorSafety)
+        safety.session_quarantine = {"Empty": set()}
+        safety.session_disabled_systems = set()
+        env = {"QUARANTINE": "stale", "DISABLED": "stale"}
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            safety.apply_session_environment(env, "QUARANTINE", "DISABLED")
+        self.assertEqual(env, {"QUARANTINE": "{}", "DISABLED": "[]"})
+        self.assertEqual(log.getvalue(), "")
+
+
 if __name__ == "__main__":
     unittest.main()

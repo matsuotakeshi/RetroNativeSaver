@@ -5,6 +5,7 @@ Persistent storage and name matching keep their existing policies.
 """
 
 import datetime
+import json
 import os
 
 from runtime_policy import watchdog_timeout
@@ -168,6 +169,33 @@ class SupervisorSafety:
             self.session_crash_counts,
             self.session_disabled_systems,
         )
+
+    def apply_session_environment(
+        self, env: dict[str, str], quarantine_key: str, disabled_key: str
+    ) -> None:
+        """Publish current session exclusions without changing their ownership."""
+        quarantine_payload = {
+            system_name: sorted(rom_names)
+            for system_name, rom_names in self.session_quarantine.items()
+            if rom_names
+        }
+        env[quarantine_key] = json.dumps(
+            quarantine_payload,
+            ensure_ascii=False,
+        )
+        env[disabled_key] = json.dumps(
+            sorted(self.session_disabled_systems),
+            ensure_ascii=False,
+        )
+
+        quarantine_total = sum(len(names) for names in self.session_quarantine.values())
+        if quarantine_total or self.session_disabled_systems:
+            print(
+                f"[session-safety] passing state to worker: "
+                f"quarantined_roms={quarantine_total} "
+                f"suspended_systems={len(self.session_disabled_systems)}",
+                flush=True,
+            )
 
     def record_runtime_failure(self, snapshot, watchdog_triggered):
         crash_system = str(snapshot.get("system", "")).strip()
