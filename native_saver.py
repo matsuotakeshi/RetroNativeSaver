@@ -3698,37 +3698,18 @@ def main():
         systems, args, launch_mode, worker_mode, _load_session_safety_from_env
     )
 
-    write_runtime_trace("TITLE_CATALOG")
-    print("[prepare] loading title catalogs", flush=True)
-    title_maps = startup.measure("title_catalog", build_title_maps, systems)
+    from runtime_catalogs import prepare_runtime_catalogs
 
-    from rom_catalog import build_catalogs
-
-    catalogs = startup.measure(
-        "rom_catalog_all",
-        build_catalogs,
+    title_maps, catalogs, favorite_catalogs = prepare_runtime_catalogs(
+        APP_DIR,
         systems,
-        title_maps,
+        cfg,
         worker_mode,
         session_quarantine,
+        build_title_maps,
         write_runtime_trace,
-        catalog_path=APP_DIR / "state/rom_catalog.json",
+        lambda: sys.modules[__name__],
     )
-    favorite_catalogs = catalogs
-    if worker_mode and not cfg.get("independent_slots_enabled", False):
-        # Persistent exclusions affect ordinary selection, while the input
-        # catalog still protects favorites from this session's failed ROMs.
-        from runtime_catalogs import load_state
-
-        _, _, _, catalogs = startup.measure(
-            "cycle_safety",
-            load_state,
-            sys.modules[__name__],
-            systems,
-            catalogs,
-            cfg,
-            whitelist_seed=True,
-        )
 
     from system_config import display_mode
 

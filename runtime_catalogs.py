@@ -4,6 +4,15 @@ Callers retain the input catalog for favorite matching. That catalog still
 excludes current-session failures, disabled systems and invalid boot content.
 """
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from fixed_rom_catalog import Catalogs
+
 
 def load_state(api, systems, catalogs, cfg, whitelist_seed=False):
     state_path = api.resolve_app_relative_path(
@@ -40,3 +49,49 @@ def load_state(api, systems, catalogs, cfg, whitelist_seed=False):
             },
         )
     return state_path, state, white, catalogs
+
+
+def prepare_runtime_catalogs(
+    app_dir: Path,
+    systems: list[dict],
+    cfg: dict,
+    worker_mode: bool,
+    session_quarantine: dict,
+    build_title_maps: Callable[[list[dict]], dict[str, dict[str, str]]],
+    write_runtime_trace: Callable[..., None],
+    resolve_api: Callable[[], Any],
+) -> tuple[dict[str, dict[str, str]], Catalogs, Catalogs]:
+    """Prepare titles and ROM catalogs, preserving the separate favorite view."""
+    import startup_timing as startup
+
+    write_runtime_trace("TITLE_CATALOG")
+    print("[prepare] loading title catalogs", flush=True)
+    title_maps = startup.measure("title_catalog", build_title_maps, systems)
+
+    from rom_catalog import build_catalogs
+
+    catalogs = startup.measure(
+        "rom_catalog_all",
+        build_catalogs,
+        systems,
+        title_maps,
+        worker_mode,
+        session_quarantine,
+        write_runtime_trace,
+        catalog_path=app_dir / "state/rom_catalog.json",
+    )
+    favorite_catalogs = catalogs
+    if worker_mode and not cfg.get("independent_slots_enabled", False):
+        # Persistent exclusions affect ordinary selection, while the input
+        # catalog still protects favorites from this session's failed ROMs.
+        _, _, _, catalogs = startup.measure(
+            "cycle_safety",
+            load_state,
+            resolve_api(),
+            systems,
+            catalogs,
+            cfg,
+            whitelist_seed=True,
+        )
+
+    return title_maps, catalogs, favorite_catalogs
