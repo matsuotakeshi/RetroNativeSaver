@@ -1,4 +1,5 @@
 """Command-line parsing, preserving Windows screensaver switch handling."""
+
 import argparse
 
 
@@ -71,7 +72,7 @@ def parse_main_args(cli_args, APP_DIR):
     ap.add_argument("--worker", action="store_true")
     ap.add_argument("--cycle-seconds", type=float, default=None)
     ap.add_argument("--slots", type=int, default=None)
-    ap.add_argument("--presentation", choices=('auto', 'normal', 'single-system'), default='auto')
+    ap.add_argument("--presentation", choices=("auto", "normal", "single-system"), default="auto")
     args = ap.parse_args(cli_args)
     return args
 
@@ -100,5 +101,8 @@ def load_supervisor_config(remaining, app_dir):
     try:
         return load_config(config_path)
     except Exception as exc:
-        print(f"[supervisor] configuration error; saver not started: {config_path}: {exc}", flush=True)
+        print(
+            f"[supervisor] configuration error; saver not started: {config_path}: {exc}",
+            flush=True
+        )
         raise
