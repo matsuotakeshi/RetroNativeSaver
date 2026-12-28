@@ -176,8 +176,8 @@ class RuntimePolicyTests(unittest.TestCase):
                 clock[0] += delay
 
             with (
-                patch("independent_slots.time.monotonic", side_effect=lambda: clock[0]),
-                patch("independent_slots.time.sleep", side_effect=sleep),
+                patch("tile_worker.time.monotonic", side_effect=lambda: clock[0]),
+                patch("tile_worker.time.sleep", side_effect=sleep),
             ):
                 with self.assertRaises(ExitTile):
                     run_slot(api, str(path))
