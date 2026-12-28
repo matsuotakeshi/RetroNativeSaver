@@ -1,6 +1,9 @@
 """Host-side ownership of a libretro DLL and its callbacks (not core internals)."""
 
+from collections.abc import Callable
 from ctypes import c_void_p
+from pathlib import Path
+from typing import Any
 
 # A failed unload must not leave native threads holding collected Python callbacks.
 # These objects live until a successful retry or process recycle.
@@ -110,3 +113,50 @@ def retain_uncertain(core, reason):
         f"[shutdown] incomplete native initialization; retaining until recycle: {reason}",
         flush=True,
     )
+
+
+def cleanup_failed_startup(
+    core: Any,
+    system: dict,
+    sid: str,
+    rom: Path,
+    *,
+    worker_mode: bool,
+    cycle_number: int,
+    slot_index: int,
+    write_runtime_trace: Callable[..., None],
+    recycle_worker: Callable[[], None],
+) -> None:
+    """Retain the existing failed-start cleanup and process-recycle rules."""
+    if core is not None:
+        if bool(system.get("process_recycle_required", False)):
+            print(
+                "[shutdown] process-isolated core failed during startup; "
+                "skipping unsafe in-process close",
+                flush=True,
+            )
+            if worker_mode:
+                print(
+                    "[worker] startup failure in process-isolated core; "
+                    "terminating worker cleanly",
+                    flush=True,
+                )
+                recycle_worker()
+        else:
+            try:
+                write_runtime_trace(
+                    "START_CLOSE_ENTER",
+                    cycle=cycle_number,
+                    slot=slot_index + 1,
+                    system=system.get("name", sid),
+                    rom=rom.name,
+                )
+                core.close()
+                if worker_mode and (
+                    getattr(core, "_cleanup_requires_recycle", False)
+                    or getattr(core, "_native_fault_during_close", False)
+                ):
+                    recycle_worker()
+            except Exception:
+                pass
+    ensure_no_retained_resources()
