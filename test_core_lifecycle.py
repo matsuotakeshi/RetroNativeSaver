@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import tempfile
 import unittest
+from unittest.mock import patch
 import core_lifecycle as lifecycle
 from launch_options import load_config, load_supervisor_config
 from runtime_policy import DEFAULT_CYCLE_SECONDS
@@ -199,6 +200,71 @@ class ConfigSafetyTests(unittest.TestCase):
             if isinstance(node.func, ast.Name) and node.func.id == "create_supervisor_backdrop"
         )
         self.assertLess(load.lineno, create.lineno)
+
+
+class FailedStartupCleanupTests(unittest.TestCase):
+    def test_isolated_core_recycles_without_in_process_close(self):
+        events = []
+        core = SimpleNamespace(close=lambda: events.append("close"))
+        for worker_mode in (False, True):
+            with self.subTest(worker=worker_mode):
+                events.clear()
+                with patch.object(
+                    lifecycle,
+                    "ensure_no_retained_resources",
+                    side_effect=lambda: events.append("check"),
+                ):
+                    lifecycle.cleanup_failed_startup(
+                        core,
+                        {"process_recycle_required": True},
+                        "a",
+                        Path("game.rom"),
+                        worker_mode=worker_mode,
+                        cycle_number=2,
+                        slot_index=0,
+                        write_runtime_trace=lambda *args, **kwargs: events.append("trace"),
+                        recycle_worker=lambda: events.append("recycle"),
+                    )
+                self.assertEqual(events, ["recycle", "check"] if worker_mode else ["check"])
+
+    def test_normal_cleanup_orders_trace_close_recycle_and_retained_check(self):
+        for close_fails in (False, True):
+            with self.subTest(close_fails=close_fails):
+                events = []
+
+                def close():
+                    events.append("close")
+                    if close_fails:
+                        raise OSError("close failure")
+
+                core = SimpleNamespace(close=close, _cleanup_requires_recycle=True)
+                with patch.object(
+                    lifecycle,
+                    "ensure_no_retained_resources",
+                    side_effect=lambda: events.append("check"),
+                ):
+                    lifecycle.cleanup_failed_startup(
+                        core,
+                        {"name": "A"},
+                        "a",
+                        Path("game.rom"),
+                        worker_mode=True,
+                        cycle_number=2,
+                        slot_index=1,
+                        write_runtime_trace=lambda phase, **kwargs: events.append((phase, kwargs)),
+                        recycle_worker=lambda: events.append("recycle"),
+                    )
+                expected = [
+                    (
+                        "START_CLOSE_ENTER",
+                        {"cycle": 2, "slot": 2, "system": "A", "rom": "game.rom"},
+                    ),
+                    "close",
+                ]
+                if not close_fails:
+                    expected.append("recycle")
+                expected.append("check")
+                self.assertEqual(events, expected)
 
 
 if __name__ == "__main__":

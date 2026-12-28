@@ -3508,40 +3508,19 @@ def start_slot_with_retry(
             print(f"[slot {slot_index + 1}] START FAILED [{system['name']}] {rom.name}: {exc}")
             failed_roms.add(rom_key)
 
-            if core is not None:
-                if bool(system.get("process_recycle_required", False)):
-                    print(
-                        "[shutdown] process-isolated core failed during startup; "
-                        "skipping unsafe in-process close",
-                        flush=True,
-                    )
-                    if worker_mode:
-                        print(
-                            "[worker] startup failure in process-isolated core; "
-                            "terminating worker cleanly",
-                            flush=True,
-                        )
-                        hard_exit_process(WORKER_RESTART_EXIT_CODE)
-                else:
-                    try:
-                        write_runtime_trace(
-                            "START_CLOSE_ENTER",
-                            cycle=cycle_number,
-                            slot=slot_index + 1,
-                            system=system.get("name", sid),
-                            rom=rom.name,
-                        )
-                        core.close()
-                        if worker_mode and (
-                            getattr(core, "_cleanup_requires_recycle", False)
-                            or getattr(core, "_native_fault_during_close", False)
-                        ):
-                            hard_exit_process(WORKER_RESTART_EXIT_CODE)
-                    except Exception:
-                        pass
-            from core_lifecycle import ensure_no_retained_resources
+            from core_lifecycle import cleanup_failed_startup
 
-            ensure_no_retained_resources()
+            cleanup_failed_startup(
+                core,
+                system,
+                sid,
+                rom,
+                worker_mode=worker_mode,
+                cycle_number=cycle_number,
+                slot_index=slot_index,
+                write_runtime_trace=write_runtime_trace,
+                recycle_worker=lambda: hard_exit_process(WORKER_RESTART_EXIT_CODE),
+            )
 
     raise RuntimeError(
         f"slot {slot_index + 1}: failed to start a game after {max_attempts} attempts"
