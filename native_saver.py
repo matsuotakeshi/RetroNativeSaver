@@ -3,7 +3,6 @@ from ui_text import tr as _tr
 
 import faulthandler
 import ctypes
-import json
 import mmap
 import os
 import subprocess
@@ -4460,28 +4459,9 @@ def supervisor_main():
         if runtime_trace_tag:
             child_env[RUNTIME_TRACE_ENV] = runtime_trace_tag
 
-        quarantine_payload = {
-            system_name: sorted(rom_names)
-            for system_name, rom_names in safety.session_quarantine.items()
-            if rom_names
-        }
-        child_env[SESSION_QUARANTINE_ENV] = json.dumps(
-            quarantine_payload,
-            ensure_ascii=False,
+        safety.apply_session_environment(
+            child_env, SESSION_QUARANTINE_ENV, SESSION_DISABLED_SYSTEMS_ENV
         )
-        child_env[SESSION_DISABLED_SYSTEMS_ENV] = json.dumps(
-            sorted(safety.session_disabled_systems),
-            ensure_ascii=False,
-        )
-
-        quarantine_total = sum(len(names) for names in safety.session_quarantine.values())
-        if quarantine_total or safety.session_disabled_systems:
-            print(
-                f"[session-safety] passing state to worker: "
-                f"quarantined_roms={quarantine_total} "
-                f"suspended_systems={len(safety.session_disabled_systems)}",
-                flush=True,
-            )
 
         return cmd, child_env
 

@@ -185,7 +185,10 @@ class SupervisorPreparationTests(unittest.TestCase):
                 session_quarantine=copy.deepcopy(quarantine),
                 session_disabled_systems=set(disabled),
             )
-            ns["safety"] = SimpleNamespace(**ns)
+            # Use the real policy object while keeping the legacy state aliases.
+            safety = SupervisorSafety.__new__(SupervisorSafety)
+            safety.__dict__.update(ns)
+            ns["safety"] = safety
             exec(
                 compile(
                     ast.Module(body=[node("prepare_worker_launch", old)], type_ignores=[]),
