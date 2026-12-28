@@ -3,7 +3,13 @@ from ui_text import tr as _tr
 import os
 from pathlib import Path
 
-from title_metadata import title_key, title_database, load_titles, display_title
+# Compatibility exports used by the favorites editor and existing callers.
+from title_metadata import (
+    title_key as title_key,
+    title_database as title_database,
+    load_titles as load_titles,
+    display_title,
+)
 
 
 def rom_rows(app_dir, system, titles):

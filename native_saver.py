@@ -4,11 +4,9 @@ from ui_text import tr as _tr
 import faulthandler
 import ctypes
 import json
-import datetime
 import mmap
 import os
 import subprocess
-import random
 import shutil
 import sys
 import tempfile
@@ -16,12 +14,22 @@ import time
 import uuid
 from ctypes import (
     CFUNCTYPE, POINTER, Structure, byref,
-    c_bool, c_char_p, c_double, c_float, c_int16, c_int64, c_size_t, c_uint, c_uint64, c_void_p,
+    c_bool, c_char_p, c_int64, c_size_t, c_uint, c_uint64, c_void_p,
     c_int, c_long, c_ushort, c_ulong, c_wchar_p
 )
 from pathlib import Path
-from favorites import load_favorites, favorite_candidates, show_favorites_editor
-from runtime_policy import PREPARATION_PHASES, watchdog_timeout, progress_key, NATIVE_CRASH_CODES
+# Preserve legacy module-level project exports after the runtime split.
+from favorites import (
+    load_favorites as load_favorites,
+    favorite_candidates as favorite_candidates,
+    show_favorites_editor,
+)
+from runtime_policy import (
+    PREPARATION_PHASES as PREPARATION_PHASES,
+    watchdog_timeout as watchdog_timeout,
+    progress_key as progress_key,
+    NATIVE_CRASH_CODES,
+)
 from app_version import APP_VERSION
 
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
@@ -265,6 +273,7 @@ except (RuntimeError, OSError, ValueError):
     pass
 
 # ---------------- libretro ABI ----------------
+# Retain legacy module-level ABI type exports for runtime consumers.
 from libretro_abi import (
     RETRO_API_VERSION,
     RETRO_ENVIRONMENT_GET_CAN_DUPE,
@@ -306,7 +315,7 @@ from libretro_abi import (
     RetroGameInfo,
     RetroSystemInfo,
     RetroGameGeometry,
-    RetroSystemTiming,
+    RetroSystemTiming as RetroSystemTiming,
     RetroSystemAVInfo,
     RetroVariable,
     EnvironmentCallback,
@@ -321,15 +330,15 @@ from libretro_abi import (
     RetroPerfGetCpuFeaturesCallback,
     RetroPerfGetCounterCallback,
     RetroLogCallback,
-    RetroPerfCounter,
+    RetroPerfCounter as RetroPerfCounter,
     RetroPerfRegisterCallback,
     RetroPerfStartCallback,
     RetroPerfStopCallback,
     RetroPerfLogCallback,
     RetroPerfCallback,
-    RetroKeyboardCallback,
-    RetroDiskControlCallback,
-    RetroDiskControlExtCallback,
+    RetroKeyboardCallback as RetroKeyboardCallback,
+    RetroDiskControlCallback as RetroDiskControlCallback,
+    RetroDiskControlExtCallback as RetroDiskControlExtCallback,
     RetroHWGetCurrentFramebufferCallback,
     RetroHWGetProcAddressCallback,
     RetroHWRenderCallback,
@@ -2810,7 +2819,7 @@ class LibretroCore:
             return self._receive_video(data, width, height, pitch)
 
         @AudioSampleCallback
-        def audio_sample(l, r):
+        def audio_sample(left, right):
             return
         @AudioSampleBatchCallback
         def audio_batch(data, frames):
