@@ -1,5 +1,7 @@
 from pathlib import Path
-import tempfile,unittest,zipfile
+import tempfile
+import unittest
+import zipfile
 import computer_disks as d
 
 class SplitDiskZipTests(unittest.TestCase):
