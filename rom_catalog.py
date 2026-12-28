@@ -4,6 +4,7 @@ Enumeration order, progress cadence, optional ZIP validation and each computer
 family's existing boot-candidate rules are preserved. ROM extraction stays in
 the launch path, including deferred ZIP validation for computer_two_drives.
 """
+
 from pathlib import Path
 import zipfile
 from startup_timing import span
@@ -103,7 +104,10 @@ def scan_roms(system: dict, progress=None):
     # Validate/extract only the selected archive in computer_disks.prepare().
     if system.get("disk_boot_mode") == "computer_two_drives":
         validate_archives = False
-        print(f"[catalog] [{system['name']}] scanning filenames; ZIP validation deferred until launch", flush=True)
+        print(
+            f"[catalog] [{system['name']}] scanning filenames; ZIP validation deferred until launch",
+            flush=True,
+        )
     archive_mode = str(system.get("archive_mode", "auto")).lower()
     content_exts = {
         str(e).lower()
@@ -167,7 +171,10 @@ def scan_roms(system: dict, progress=None):
         before = len(roms)
         with span("pc88_boot_candidates", input_count=before):
             roms = boot_candidates(roms)
-        print(f"[pc88] boot candidates={len(roms)}; secondary/user disks omitted={before - len(roms)}", flush=True)
+        print(
+            f"[pc88] boot candidates={len(roms)}; secondary/user disks omitted={before - len(roms)}",
+            flush=True,
+        )
 
     details = []
     if excluded:
@@ -193,7 +200,7 @@ def build_catalogs(systems, title_maps, worker_mode, session_quarantine, write_r
                    catalog_path=None):
     from fixed_rom_catalog import Catalogs, read_catalog, cached_roms
     catalogs = Catalogs()
-    with span('fixed_catalog_load'):
+    with span("fixed_catalog_load"):
         saved = read_catalog(catalog_path)
     for system in systems:
         if not bool(system.get("enabled", True)):
