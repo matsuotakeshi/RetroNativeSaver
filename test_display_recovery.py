@@ -27,11 +27,15 @@ class DisplayRecoveryTests(unittest.TestCase):
         runtime_tree = ast.parse(SOURCE.with_name("win32_runtime.py").read_text(encoding="utf-8"))
         surface_tree = ast.parse(SOURCE.with_name("gdi_surface.py").read_text(encoding="utf-8"))
         window_tree = ast.parse(SOURCE.with_name("gdi_window.py").read_text(encoding="utf-8"))
+        display_tree = ast.parse(
+            SOURCE.with_name("display_lifecycle.py").read_text(encoding="utf-8")
+        )
         for node in (
             *abi_tree.body,
             *runtime_tree.body,
             *surface_tree.body,
             *window_tree.body,
+            *display_tree.body,
             *tree.body,
         ):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name in names:

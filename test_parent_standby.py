@@ -8,7 +8,7 @@ from independent_slots import run_scheduler
 
 class ParentStandbyTests(unittest.TestCase):
     def helper(self):
-        source = Path(__file__).with_name("native_saver.py")
+        source = Path(__file__).with_name("display_lifecycle.py")
         tree = ast.parse(source.read_text(encoding="utf-8"))
         node = next(
             n

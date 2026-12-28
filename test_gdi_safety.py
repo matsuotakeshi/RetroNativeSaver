@@ -268,7 +268,9 @@ class GdiSafetyTests(unittest.TestCase):
         from pathlib import Path
         from unittest.mock import Mock
 
-        tree = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
+        tree = ast.parse(
+            Path(__file__).with_name("display_lifecycle.py").read_text(encoding="utf-8")
+        )
         node = next(n for n in tree.body if getattr(n, "name", "") == "create_supervisor_backdrop")
         for phase in ("create", "begin_composite", "present"):
             obj = Mock()
