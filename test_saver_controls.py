@@ -95,12 +95,13 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(user.PostMessageW.call_count, 1)
 
     def test_actual_wndproc_consumes_only_configured_keys(self):
-        source = Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8")
+        source = Path(__file__).with_name("gdi_window.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
+        abi_tree = ast.parse(Path(__file__).with_name("win32_abi.py").read_text(encoding="utf-8"))
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "GDIWindow")
         fn = next(n for n in cls.body if getattr(n, "name", "") == "_proc")
         ns = {}
-        for n in tree.body:
+        for n in abi_tree.body:
             if isinstance(n, ast.Assign) and any(
                 isinstance(t, ast.Name) and t.id.startswith("WM_") for t in n.targets
             ):

@@ -73,7 +73,9 @@ def code(source):
     return compile(
         ast.Module(
             body=support
-            + drawing_classes(source, KEEP | {"_init_backbuffer_state", "_init_overlay_state"}),
+            + drawing_classes(
+                source, KEEP | {"_init_backbuffer_state", "_init_overlay_state"}, legacy_title=True
+            ),
             type_ignores=[],
         ),
         "<GDI window>",

@@ -17,6 +17,10 @@ def exercise_preview():
     ):
         import native_saver as native
 
+    from gdi_window import GDIWindow
+
+    if native.GDIWindow is not GDIWindow:
+        raise AssertionError("Native window class must be the shared implementation")
     api = native.user32
     is_visible = api.IsWindowVisible
     is_visible.argtypes = [native.HWND]
