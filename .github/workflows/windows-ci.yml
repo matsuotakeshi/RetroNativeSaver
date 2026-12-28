@@ -54,6 +54,10 @@ jobs:
           python -m ruff format --check . | Tee-Object -FilePath (Join-Path $reports 'format.txt')
           $formatStatus = $LASTEXITCODE
           if ($formatStatus -notin 0, 1) { exit $formatStatus }
+          # Keep a read-only formatter patch beside the advisory reports for staged review.
+          python -m ruff format --diff . | Set-Content -Encoding utf8 (Join-Path $reports 'format.diff')
+          $diffStatus = $LASTEXITCODE
+          if ($diffStatus -notin 0, 1) { exit $diffStatus }
           if ($lintStatus -eq 1 -or $formatStatus -eq 1) {
             Write-Host "::warning::Existing Ruff findings are advisory during staged adoption."
           }
