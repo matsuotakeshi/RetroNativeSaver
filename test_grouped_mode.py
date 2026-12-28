@@ -17,8 +17,11 @@ from launch_options import parse_main_args
 
 class GroupedModeTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
-        self.root=Path(self.tmp.name);(self.root/'systems').mkdir();(self.root/'roms').mkdir()
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        (self.root/'systems').mkdir()
+        (self.root/'roms').mkdir()
         (self.root/'core.dll').touch()
         self.systems=[dict(id=sid,name=sid,enabled=True,core=str(self.root/'core.dll'),
             rom_dir=str(self.root/'roms'),render_backend='software',max_concurrent=1)
@@ -30,7 +33,8 @@ class GroupedModeTests(unittest.TestCase):
                 groups=[list(g) for g in mode.DEFAULT_GROUPS],max_fps=25,
                 resource_groups={'heavy_cd':{'max_weight':64}}))
         self.args=parse_main_args([],self.root)
-        self.rng=Mock();self.rng.random.return_value=.1
+        self.rng=Mock()
+        self.rng.random.return_value=.1
         self.rng.choice.side_effect=lambda groups:groups[0]
 
     def save_systems(self):
@@ -78,10 +82,12 @@ class GroupedModeTests(unittest.TestCase):
         cfg=mode.scheduler_config(self.cfg)
         self.assertEqual(cfg['resource_groups']['heavy_cd']['max_weight'],64)
         self.assertEqual(self.cfg['resource_groups']['heavy_cd']['max_weight'],7)
-        picked=[];rng=random.Random(23)
+        picked=[]
+        rng=random.Random(23)
         for index in range(64):
             pick=select_slot(index,systems,catalogs,cfg,picked,[],set(),set(),rng)
-            self.assertIsNotNone(pick);picked.append(pick)
+            self.assertIsNotNone(pick)
+            picked.append(pick)
         self.assertEqual({s['id'] for s,r in picked},set(group))
         replacement=select_slot(3,systems,catalogs,cfg,picked[:3]+picked[4:],[],set(),set(),rng)
         self.assertIn(replacement[0]['id'],group)
@@ -97,10 +103,12 @@ class GroupedModeTests(unittest.TestCase):
         self.assertAlmostEqual(mode.presentation_probability(self.cfg['single_system_mode']),.85)
         snapshot=ConfigSnapshot(cfg)
         try:
-            env={};snapshot.apply(env)
+            env={}
+            snapshot.apply(env)
             worker=load_worker_config(self.root/'absent',env)
             self.assertEqual(mode.prepare_session(worker,self.root,self.args,'screen',reuse=True)[mode.SESSION_KEY],group)
-        finally:snapshot.close()
+        finally:
+            snapshot.close()
         self.cfg['single_system_mode']['disabled_systems'].append('pc98')
         self.assertEqual(self.choose()[mode.SESSION_KEY],group[:-1])
         self.assertEqual(mode.configured_groups({'groups':[['msx']]}),[['msx']])
@@ -124,10 +132,13 @@ class GroupedModeTests(unittest.TestCase):
         favorites=favorite_candidates(systems,catalogs,{'items':[
             dict(system='pc88',rom='pc88_0.rom',startup_input=auto_input),
             dict(system='gb',rom='gb_0.rom')]},log=lambda s:None)
-        picked=[];rng=random.Random(19);cfg=mode.scheduler_config(self.cfg)
+        picked=[]
+        rng=random.Random(19)
+        cfg=mode.scheduler_config(self.cfg)
         for index in range(64):
             pick=select_slot(index,systems,catalogs,cfg,picked,favorites,set(),set(),rng)
-            self.assertIsNotNone(pick);picked.append(pick)
+            self.assertIsNotNone(pick)
+            picked.append(pick)
         self.assertEqual({s['id'] for s,r in picked},set(group))
         self.assertEqual(picked[0][0]['id'],'pc88')
         self.assertEqual(picked[0][0]['_favorite_startup_input'],auto_input)
@@ -143,7 +154,8 @@ class GroupedModeTests(unittest.TestCase):
         self.assertEqual(self.cfg,before)
         self.assertAlmostEqual(mode.presentation_probability(self.cfg['single_system_mode']),.6)
         self.cfg['single_system_mode']['disabled_systems']=[]
-        self.choose();self.assertIn(['fbneo'],self.rng.choice.call_args.args[0])
+        self.choose()
+        self.assertIn(['fbneo'],self.rng.choice.call_args.args[0])
 
     def test_pause_applies_to_legacy_lists_and_aliases_and_preserves_other_members(self):
         self.assertEqual(mode.configured_groups({'systems':['fbneo','gb'],'disabled_systems':['fbneo']}),[['gb']])
@@ -152,7 +164,8 @@ class GroupedModeTests(unittest.TestCase):
         self.assertEqual(mode.configured_groups({'groups':[['pcengine','cdrom2']],
             'disabled_systems':['pcenginecd']}),[['pcengine']])
         for value in (None,'fbneo',{},[{}],['unknown'],[True]):
-            cfg=copy.deepcopy(self.cfg);cfg['single_system_mode']['disabled_systems']=value
+            cfg=copy.deepcopy(self.cfg)
+            cfg['single_system_mode']['disabled_systems']=value
             self.assertIsNone(self.choose(cfg).get(mode.SESSION_KEY))
 
     def test_pause_does_not_disable_normal_mode_and_explicit_grouped_launch_cannot_bypass(self):
@@ -160,7 +173,8 @@ class GroupedModeTests(unittest.TestCase):
         args=parse_main_args(['--presentation','normal','--system','fbneo'],self.root)
         result=self.choose(args=args)
         self.assertNotIn(mode.SESSION_KEY,result)
-        self.rng.random.assert_not_called();self.rng.choice.assert_not_called()
+        self.rng.random.assert_not_called()
+        self.rng.choice.assert_not_called()
         self.assertTrue(next(s for s in self.systems if s['id']=='fbneo')['enabled'])
         args=parse_main_args(['--presentation','single-system','--system','fbneo'],self.root)
         self.assertIsNone(self.choose(args=args)[mode.SESSION_KEY])
@@ -176,7 +190,8 @@ class GroupedModeTests(unittest.TestCase):
                       {'normal_weight':True,'grouped_weight':1},{'normal_weight':-1,'grouped_weight':1},
                       {'normal_weight':1,'grouped_weight':float('inf')},
                       {'normal_weight':'50','grouped_weight':50}):
-            with self.assertRaises(ValueError):mode.presentation_probability(value)
+            with self.assertRaises(ValueError):
+                mode.presentation_probability(value)
         for draw,expected in ((.699,True),(.7,False),(.999,False)):
             self.rng.random.return_value=draw
             self.cfg['single_system_mode'].update(normal_weight=30,grouped_weight=70)
@@ -187,35 +202,47 @@ class GroupedModeTests(unittest.TestCase):
         self.assertEqual(mode.configured_groups({'systems':['gb','gbc']}),[['gb'],['gbc']])
         self.assertEqual(mode.configured_groups({'groups':[['gb','gb'],['gb']]}),[['gb']])
         for groups in (None,{},['gb'],[[]],[['ps2']],[[{}]],[[True]]):
-            cfg=copy.deepcopy(self.cfg);cfg['single_system_mode']['groups']=groups
+            cfg=copy.deepcopy(self.cfg)
+            cfg['single_system_mode']['groups']=groups
             self.assertIsNone(self.choose(cfg).get(mode.SESSION_KEY))
 
     def test_unavailable_members_filtered_without_disabling_entire_group(self):
         for s in self.systems:
-            if s['id'] in ('megacd','snes'):s['enabled']=False
-            if s['id']=='fbneo':s['core']=str(self.root/'missing.dll')
-        self.save_systems();self.choose()
+            if s['id'] in ('megacd','snes'):
+                s['enabled']=False
+            if s['id']=='fbneo':
+                s['core']=str(self.root/'missing.dll')
+        self.save_systems()
+        self.choose()
         groups=self.rng.choice.call_args.args[0]
         self.assertEqual(groups[0],['megadrive'])
-        self.assertNotIn(['snes'],groups);self.assertNotIn(['fbneo'],groups)
-        for s in self.systems:s['enabled']=False
-        self.save_systems();self.assertIsNone(self.choose()[mode.SESSION_KEY])
+        self.assertNotIn(['snes'],groups)
+        self.assertNotIn(['fbneo'],groups)
+        for s in self.systems:
+            s['enabled']=False
+        self.save_systems()
+        self.assertIsNone(self.choose()[mode.SESSION_KEY])
 
     def test_snapshot_freezes_members_and_remaining_members_survive_suspension(self):
-        cfg=self.choose();snapshot=ConfigSnapshot(cfg)
+        cfg=self.choose()
+        snapshot=ConfigSnapshot(cfg)
         try:
-            env={};snapshot.apply(env)
+            env={}
+            snapshot.apply(env)
             for _ in range(2):
                 loaded=load_worker_config(self.root/'absent',env)
                 self.assertIs(mode.prepare_session(loaded,self.root,self.args,'screen',reuse=True,rng=self.rng),loaded)
                 self.assertEqual(loaded[mode.SESSION_KEY],['megadrive','megacd'])
-        finally:snapshot.close()
+        finally:
+            snapshot.close()
         catalogs={sid:[Path(sid+'.rom')] for sid in mode.SUPPORTED}
         for s in self.systems:
-            if s['id']=='megacd':s['enabled']=False
+            if s['id']=='megacd':
+                s['enabled']=False
         self.assertEqual([s['id'] for s in mode.selected_systems(cfg,self.systems,catalogs)],['megadrive'])
         del catalogs['megadrive']
-        with self.assertRaises(RuntimeError):mode.selected_systems(cfg,self.systems,catalogs)
+        with self.assertRaises(RuntimeError):
+            mode.selected_systems(cfg,self.systems,catalogs)
 
     def test_group_covers_64_slots_favorites_and_replacement_without_other_hardware(self):
         selected=[dict(s,cycle_seconds=180,independent_jitter_seconds=0) for s in self.systems if s['id'] in ('megadrive','megacd')]
@@ -227,10 +254,12 @@ class GroupedModeTests(unittest.TestCase):
         self.assertEqual([signature(s) for s in systems],[signature(s) for s in selected])
         favorites=favorite_candidates(systems,catalogs,{'items':[
             {'system':'megacd','rom':'megacd_0.rom'},{'system':'gb','rom':'gb_0.rom'}]},log=lambda s:None)
-        rng=random.Random(16);picked=[]
+        rng=random.Random(16)
+        picked=[]
         for i in range(64):
             pick=select_slot(i,systems,catalogs,self.cfg,picked,favorites,set(),set(),rng)
-            self.assertIsNotNone(pick);picked.append(pick)
+            self.assertIsNotNone(pick)
+            picked.append(pick)
         self.assertEqual(picked[0][0]['id'],'megacd')
         self.assertEqual({s['id'] for s,r in picked},{'megadrive','megacd'})
         self.assertEqual(len({str(r) for s,r in picked}),64)
@@ -239,7 +268,8 @@ class GroupedModeTests(unittest.TestCase):
         self.assertIn(replacement[0]['id'],('megadrive','megacd'))
 
     def test_dense_resource_override_local_normal_seven_dense_sixty_four(self):
-        before=copy.deepcopy(self.cfg);cfg=mode.scheduler_config(self.cfg)
+        before=copy.deepcopy(self.cfg)
+        cfg=mode.scheduler_config(self.cfg)
         self.assertEqual(self.cfg,before)
         system=dict(self.systems[-1],resource_group='heavy_cd',resource_weight=1)
         systems,catalogs=mode.scheduler_inputs([system],{system['id']:[Path(str(i)) for i in range(65)]},64)
@@ -247,7 +277,8 @@ class GroupedModeTests(unittest.TestCase):
         self.assertIsNone(select_slot(7,systems,catalogs,self.cfg,occupied,[],set(),set()))
         for i in range(7,64):
             pick=select_slot(i,systems,catalogs,cfg,occupied,[],set(),set())
-            self.assertIsNotNone(pick);occupied.append(pick)
+            self.assertIsNotNone(pick)
+            occupied.append(pick)
         # Weight limits still apply to heavier members even with capacity left.
         systems[0]['resource_weight']=2
         self.assertIsNone(select_slot(32,systems,catalogs,cfg,occupied[:32],[],set(),set()))
@@ -257,8 +288,10 @@ class GroupedModeTests(unittest.TestCase):
     def test_bad_override_fails_explicitly_without_removing_normal_limits(self):
         for value in (None,[],{'heavy_cd':{}},{'heavy_cd':{'max_weight':0}},
                       {'heavy_cd':{'max_weight':True}},{'heavy_cd':{'max_weight':'64'}}):
-            cfg=copy.deepcopy(self.cfg);cfg['single_system_mode']['resource_groups']=value
-            with self.assertRaises(ValueError):mode.scheduler_config(cfg)
+            cfg=copy.deepcopy(self.cfg)
+            cfg['single_system_mode']['resource_groups']=value
+            with self.assertRaises(ValueError):
+                mode.scheduler_config(cfg)
             self.assertEqual(cfg['resource_groups']['heavy_cd']['max_weight'],7)
 
     def test_fbneo_uses_common_64_tile_layout_and_explicit_rows(self):
@@ -287,7 +320,8 @@ class GroupedModeTests(unittest.TestCase):
         selected,filtered=mode.scheduler_inputs([system],catalogs,64)
         self.assertEqual(selected[0]['max_concurrent'],64)
         self.assertEqual(system,before)
-        with self.assertRaises(ValueError):mode.scheduler_inputs([system],catalogs,65)
+        with self.assertRaises(ValueError):
+            mode.scheduler_inputs([system],catalogs,65)
         cfg=mode.scheduler_config(self.cfg)
         occupied=[]
         for i in range(64):
@@ -308,4 +342,5 @@ class GroupedModeTests(unittest.TestCase):
         self.assertEqual(system,before)
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

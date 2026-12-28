@@ -2598,7 +2598,8 @@ class LibretroCore:
         return True
 
     def _set_variables(self, data):
-        ptr = ctypes.cast(data, POINTER(RetroVariable)); i = 0
+        ptr = ctypes.cast(data, POINTER(RetroVariable))
+        i = 0
         if self.trace_core_vars:
             print("[corevar] SET_VARIABLES begin", flush=True)
         while ptr[i].key:
@@ -2651,13 +2652,17 @@ class LibretroCore:
                 flush=True,
             )
         if cmd == RETRO_ENVIRONMENT_GET_CAN_DUPE:
-            ctypes.cast(data, POINTER(c_bool))[0] = True; return True
+            ctypes.cast(data, POINTER(c_bool))[0] = True
+            return True
         if cmd == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
-            ctypes.cast(data, POINTER(c_char_p))[0] = self._system_dir_cstr; return True
+            ctypes.cast(data, POINTER(c_char_p))[0] = self._system_dir_cstr
+            return True
         if cmd == RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
-            ctypes.cast(data, POINTER(c_char_p))[0] = self._save_dir_cstr; return True
+            ctypes.cast(data, POINTER(c_char_p))[0] = self._save_dir_cstr
+            return True
         if cmd == RETRO_ENVIRONMENT_GET_CORE_ASSETS_DIRECTORY:
-            ctypes.cast(data, POINTER(c_char_p))[0] = self._assets_dir_cstr; return True
+            ctypes.cast(data, POINTER(c_char_p))[0] = self._assets_dir_cstr
+            return True
 
         if cmd == RETRO_ENVIRONMENT_SET_ROTATION:
             # Beetle WonderSwan rotates pixels and updates geometry itself
@@ -2759,9 +2764,11 @@ class LibretroCore:
         if cmd == RETRO_ENVIRONMENT_GET_VARIABLE:
             return self._get_variable(data)
         if cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-            ctypes.cast(data, POINTER(c_bool))[0] = False; return True
+            ctypes.cast(data, POINTER(c_bool))[0] = False
+            return True
         if cmd == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
-            ctypes.cast(data, POINTER(c_uint))[0] = 0; return True
+            ctypes.cast(data, POINTER(c_uint))[0] = 0
+            return True
         if cmd in (
             RETRO_ENVIRONMENT_SET_CORE_OPTIONS,
             RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL,
@@ -2818,8 +2825,12 @@ class LibretroCore:
                 return self._startup_input.state(port, device, index, ident)
             return 0
 
-        self._env = env; self._video = video; self._audio = audio_sample; self._audio_batch = audio_batch
-        self._poll = input_poll; self._state = input_state
+        self._env = env
+        self._video = video
+        self._audio = audio_sample
+        self._audio_batch = audio_batch
+        self._poll = input_poll
+        self._state = input_state
         self.dll.retro_set_environment(env)
         self.dll.retro_set_video_refresh(video)
         self.dll.retro_set_audio_sample(audio_sample)
