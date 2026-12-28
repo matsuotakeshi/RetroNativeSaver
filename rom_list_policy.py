@@ -5,6 +5,8 @@ within an exact system key, while whitelist membership casefolds both names.
 Entry lookup may create the systems dictionary even when create is false.
 """
 
+import json
+
 
 def _persistent_entry_for_rom(state, system_name, rom_name, create=False):
     """
@@ -118,9 +120,6 @@ def _apply_persistent_whitelist(blacklisted, whitelisted):
             effective[system_name] = kept
 
     return effective, rescued
-
-
-import json
 
 
 def load_session_safety(environ, quarantine_key, disabled_key):
