@@ -89,6 +89,7 @@ def load_config(path):
     """Parent and worker both reject missing, malformed and non-object configs."""
     import json
     from pathlib import Path
+
     value = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(value, dict):
         raise ValueError(f"Config must be a JSON object: {path}")
@@ -102,7 +103,6 @@ def load_supervisor_config(remaining, app_dir):
         return load_config(config_path)
     except Exception as exc:
         print(
-            f"[supervisor] configuration error; saver not started: {config_path}: {exc}",
-            flush=True
+            f"[supervisor] configuration error; saver not started: {config_path}: {exc}", flush=True
         )
         raise

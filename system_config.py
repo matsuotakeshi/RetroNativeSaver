@@ -35,8 +35,7 @@ def apply_cli_system_overrides(systems, args):
         systems = [
             s
             for s in systems
-            if str(s.get("id", "")).lower() == wanted
-            or str(s.get("name", "")).lower() == wanted
+            if str(s.get("id", "")).lower() == wanted or str(s.get("name", "")).lower() == wanted
         ]
         if not systems:
             raise RuntimeError(f"System not found: {args.system}")

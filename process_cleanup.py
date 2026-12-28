@@ -61,7 +61,7 @@ def cleanup_scheduler(api, job, slots, dispose, temp):
             dispose(index)
         except BaseException as exc:
             errors.append(exc)
-            _message(f'[independent] cleanup warning slot={index + 1}:', exc)
+            _message(f"[independent] cleanup warning slot={index + 1}:", exc)
     if temp is not None:
         if any(slot is not None for slot in slots):
             retain(slots)

@@ -17,11 +17,7 @@ def key_for(value: str) -> str:
 
 
 def normalized(value: str) -> str:
-    return os.path.normcase(
-        os.path.normpath(
-            os.path.expandvars(str(value).split("#", 1)[0])
-        )
-    )
+    return os.path.normcase(os.path.normpath(os.path.expandvars(str(value).split("#", 1)[0])))
 
 
 def from_lpl(pattern: str, filters, roots, verbose=False) -> dict[str, str]:
@@ -56,10 +52,7 @@ def from_lpl(pattern: str, filters, roots, verbose=False) -> dict[str, str]:
                 continue
 
             item_count += 1
-            core = (
-                str(item.get("core_name", "")) + " " +
-                str(item.get("core_path", ""))
-            ).lower()
+            core = (str(item.get("core_name", "")) + " " + str(item.get("core_path", ""))).lower()
 
             path = item.get("path")
             label = str(item.get("label", "")).strip()
@@ -70,10 +63,7 @@ def from_lpl(pattern: str, filters, roots, verbose=False) -> dict[str, str]:
             if path and roots_n:
                 try:
                     nr = normalized(path)
-                    path_match = any(
-                        nr == root or nr.startswith(root + os.sep)
-                        for root in roots_n
-                    )
+                    path_match = any(nr == root or nr.startswith(root + os.sep) for root in roots_n)
                 except Exception:
                     path_match = False
 
@@ -166,9 +156,7 @@ def run_mame_listxml(exe: Path, verbose=False) -> dict[str, str]:
 
         if proc.returncode != 0:
             err = proc.stderr.decode(errors="replace")
-            raise RuntimeError(
-                f"MAME -listxml failed with exit code {proc.returncode}\n{err}"
-            )
+            raise RuntimeError(f"MAME -listxml failed with exit code {proc.returncode}\n{err}")
 
         return from_mame_xml(tmp, verbose=verbose)
     finally:

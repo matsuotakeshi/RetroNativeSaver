@@ -14,7 +14,9 @@ def read_state(path, kind):
     raw = path.read_bytes() if path.exists() else None
     data = json.loads(raw.decode("utf-8-sig")) if raw is not None else {"version": 1, "systems": {}}
     if not isinstance(data, dict) or not isinstance(data.get("systems"), dict):
-        raise ValueError(_tr("{v0}: systems の形式が正しくありません。保存せず終了します。", v0=path.name))
+        raise ValueError(
+            _tr("{v0}: systems の形式が正しくありません。保存せず終了します。", v0=path.name)
+        )
     for name, roms in data["systems"].items():
         if not name.strip() or not isinstance(roms, list if kind == "white" else dict):
             raise ValueError(_tr("{v0}: 機種別一覧の形式が正しくありません。", v0=path.name))
@@ -38,7 +40,9 @@ def blacklist_rows(black, white):
             registered=(s.casefold(), r.casefold()) in registered,
             blocked=bool(e.get("blacklisted", False)),
             failures=e.get("failure_sessions", 0),
-            reason=_tr("手動登録") if e.get("manual_blacklisted") else e.get("last_failure_kind", ""),
+            reason=_tr("手動登録")
+            if e.get("manual_blacklisted")
+            else e.get("last_failure_kind", ""),
             when=(
                 e.get("manual_blacklisted_utc", "")
                 if e.get("manual_blacklisted")
@@ -52,6 +56,7 @@ def blacklist_rows(black, white):
 
 def add_to_whitelist(path, selected, seed=None):
     from file_transaction import file_locks
+
     with file_locks(path):
         """Reload immediately before adding; preserve unknown fields and other registrations."""
         path = Path(path)
@@ -82,8 +87,12 @@ def add_to_whitelist(path, selected, seed=None):
         backup = None
         try:
             with tempfile.NamedTemporaryFile(
-                "w", encoding="utf-8", dir=path.parent,
-                prefix=path.name + ".", suffix=".tmp", delete=False,
+                "w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=path.name + ".",
+                suffix=".tmp",
+                delete=False,
             ) as f:
                 temp = Path(f.name)
                 json.dump(data, f, ensure_ascii=False, indent=2)
@@ -92,13 +101,18 @@ def add_to_whitelist(path, selected, seed=None):
                 os.fsync(f.fileno())
             current = path.read_bytes() if path.exists() else None
             if current != original:
-                raise RuntimeError(_tr("保存中に別の変更を検出しました。「再読み込み」してやり直してください。"))
+                raise RuntimeError(
+                    _tr("保存中に別の変更を検出しました。「再読み込み」してやり直してください。")
+                )
             if original is not None:
                 stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-                backup = path.with_name(path.name + "." + stamp + "." + uuid.uuid4().hex[:8] + ".bak")
+                backup = path.with_name(
+                    path.name + "." + stamp + "." + uuid.uuid4().hex[:8] + ".bak"
+                )
                 with backup.open("xb") as f:
                     f.write(original)
             from file_transaction import replace_checked
+
             replace_checked(temp, path, original)
         finally:
             if temp is not None and temp.exists():
@@ -110,6 +124,7 @@ def show_rom_list_editor(app_dir, config_path):
     import tkinter as tk
     from tkinter import ttk, messagebox
     from ui_text import configure_from_path
+
     configure_from_path(config_path)
 
     cfg = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
@@ -131,17 +146,23 @@ def show_rom_list_editor(app_dir, config_path):
     frame.pack(fill="both", expand=True)
     ttk.Label(
         frame,
-        text=_tr("再表示したいROMを選択し、ホワイトリストへ登録してください。Ctrl / Shiftで複数選択できます。")
+        text=_tr(
+            "再表示したいROMを選択し、ホワイトリストへ登録してください。Ctrl / Shiftで複数選択できます。"
+        ),
     ).pack(anchor="w")
     ttk.Label(
         frame,
-        text=_tr("変更は次回のセーバー起動から反映します。登録後も、実行中に異常が出たROMはその回だけ除外されます。")
+        text=_tr(
+            "変更は次回のセーバー起動から反映します。登録後も、実行中に異常が出たROMはその回だけ除外されます。"
+        ),
     ).pack(anchor="w", pady=(4, 8))
     if not cfg.get("persistent_rom_whitelist_enabled", True):
         ttk.Label(
             frame,
-            text=_tr("注意：config.jsonでホワイトリストが無効です。有効にするまで登録内容は適用されません。"),
-            foreground="#b00020"
+            text=_tr(
+                "注意：config.jsonでホワイトリストが無効です。有効にするまで登録内容は適用されません。"
+            ),
+            foreground="#b00020",
         ).pack(anchor="w")
     search = tk.StringVar()
     include_history = tk.BooleanVar(value=False)
@@ -150,15 +171,24 @@ def show_rom_list_editor(app_dir, config_path):
     bar.pack(fill="x", pady=8)
     ttk.Label(bar, text=_tr("検索：")).pack(side="left")
     ttk.Entry(bar, textvariable=search, width=45).pack(side="left", padx=6)
-    ttk.Checkbutton(bar, text=_tr("除外前の失敗記録も表示"), variable=include_history).pack(side="left")
+    ttk.Checkbutton(bar, text=_tr("除外前の失敗記録も表示"), variable=include_history).pack(
+        side="left"
+    )
     area = ttk.Frame(frame)
     area.pack(fill="both", expand=True)
     columns = ("system", "rom", "status", "failures", "reason", "when")
     table = ttk.Treeview(area, columns=columns, show="headings", selectmode="extended")
     for col, title, width in zip(
         columns,
-        (_tr("機種"), _tr("ROMファイル"), _tr("状態"), _tr("失敗回数"), _tr("直近の理由"), _tr("最終失敗（UTC）")),
-        (150, 420, 130, 75, 130, 190)
+        (
+            _tr("機種"),
+            _tr("ROMファイル"),
+            _tr("状態"),
+            _tr("失敗回数"),
+            _tr("直近の理由"),
+            _tr("最終失敗（UTC）"),
+        ),
+        (150, 420, 130, 75, 130, 190),
     ):
         table.heading(col, text=title)
         table.column(col, width=width, minwidth=65, stretch=col == "rom")
@@ -180,9 +210,11 @@ def show_rom_list_editor(app_dir, config_path):
         for row in rows:
             if not row["blocked"] and not include_history.get():
                 continue
-            if query and query not in (
-                row["system"] + " " + row["rom"] + " " + str(row["reason"])
-            ).casefold():
+            if (
+                query
+                and query
+                not in (row["system"] + " " + row["rom"] + " " + str(row["reason"])).casefold()
+            ):
                 continue
             label = (
                 _tr("登録済み（許可）")
@@ -198,7 +230,7 @@ def show_rom_list_editor(app_dir, config_path):
                     label,
                     row["failures"],
                     row["reason"],
-                    row["when"]
+                    row["when"],
                 ),
             )
             visible[item] = row
@@ -239,23 +271,26 @@ def show_rom_list_editor(app_dir, config_path):
         status.set(_tr("{v0} 件を登録しました。次回起動から反映します。", v0=count))
         messagebox.showinfo(
             _tr("登録完了"),
-            _tr("{v0} 件をホワイトリストに登録しました。\nブラックリストの履歴は保持しています。", v0=count)
+            _tr(
+                "{v0} 件をホワイトリストに登録しました。\nブラックリストの履歴は保持しています。",
+                v0=count,
+            )
             + (_tr("\n\nバックアップ：\n{v0}", v0=backup) if backup else ""),
             parent=root,
         )
 
     buttons = ttk.Frame(frame)
     buttons.pack(fill="x", pady=(12, 6))
-    add_button = ttk.Button(buttons, text=_tr("選択したROMをホワイトリストへ登録"), command=register)
+    add_button = ttk.Button(
+        buttons, text=_tr("選択したROMをホワイトリストへ登録"), command=register
+    )
     add_button.pack(side="left")
     ttk.Button(buttons, text=_tr("再読み込み"), command=reload).pack(side="left", padx=8)
     ttk.Button(buttons, text=_tr("閉じる"), command=root.destroy).pack(side="right")
     ttk.Label(frame, textvariable=status).pack(anchor="w")
-    ttk.Label(
-        frame,
-        text=_tr("保存先：{v0}", v0=white_path),
-        wraplength=1050
-    ).pack(anchor="w", pady=(4, 0))
+    ttk.Label(frame, text=_tr("保存先：{v0}", v0=white_path), wraplength=1050).pack(
+        anchor="w", pady=(4, 0)
+    )
     search.trace_add("write", render)
     include_history.trace_add("write", render)
     table.bind("<<TreeviewSelect>>", update_button)

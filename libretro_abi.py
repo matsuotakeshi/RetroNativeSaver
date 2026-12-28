@@ -1,6 +1,22 @@
 """Existing libretro ABI definitions and DLL signatures; no runtime ownership."""
+
 import ctypes
-from ctypes import (CFUNCTYPE, POINTER, Structure, c_bool, c_char_p, c_double, c_float, c_int16, c_int64, c_size_t, c_uint, c_uint64, c_void_p, c_int)
+from ctypes import (
+    CFUNCTYPE,
+    POINTER,
+    Structure,
+    c_bool,
+    c_char_p,
+    c_double,
+    c_float,
+    c_int16,
+    c_int64,
+    c_size_t,
+    c_uint,
+    c_uint64,
+    c_void_p,
+    c_int,
+)
 
 RETRO_API_VERSION = 1
 RETRO_ENVIRONMENT_GET_CAN_DUPE = 3
@@ -42,26 +58,42 @@ RETRO_PIXEL_FORMAT_0RGB1555 = 0
 RETRO_PIXEL_FORMAT_XRGB8888 = 1
 RETRO_PIXEL_FORMAT_RGB565 = 2
 
+
 class RetroGameInfo(Structure):
     _fields_ = [("path", c_char_p), ("data", c_void_p), ("size", c_size_t), ("meta", c_char_p)]
 
+
 class RetroSystemInfo(Structure):
     _fields_ = [
-        ("library_name", c_char_p), ("library_version", c_char_p),
-        ("valid_extensions", c_char_p), ("need_fullpath", c_bool), ("block_extract", c_bool)
+        ("library_name", c_char_p),
+        ("library_version", c_char_p),
+        ("valid_extensions", c_char_p),
+        ("need_fullpath", c_bool),
+        ("block_extract", c_bool),
     ]
 
+
 class RetroGameGeometry(Structure):
-    _fields_ = [("base_width", c_uint), ("base_height", c_uint), ("max_width", c_uint), ("max_height", c_uint), ("aspect_ratio", c_float)]
+    _fields_ = [
+        ("base_width", c_uint),
+        ("base_height", c_uint),
+        ("max_width", c_uint),
+        ("max_height", c_uint),
+        ("aspect_ratio", c_float),
+    ]
+
 
 class RetroSystemTiming(Structure):
     _fields_ = [("fps", c_double), ("sample_rate", c_double)]
 
+
 class RetroSystemAVInfo(Structure):
     _fields_ = [("geometry", RetroGameGeometry), ("timing", RetroSystemTiming)]
 
+
 class RetroVariable(Structure):
     _fields_ = [("key", c_char_p), ("value", c_char_p)]
+
 
 EnvironmentCallback = CFUNCTYPE(c_bool, c_uint, c_void_p)
 VideoRefreshCallback = CFUNCTYPE(None, c_void_p, c_uint, c_uint, c_size_t)
@@ -77,8 +109,10 @@ RetroPerfGetTimeUsecCallback = CFUNCTYPE(c_int64)
 RetroPerfGetCpuFeaturesCallback = CFUNCTYPE(c_uint64)
 RetroPerfGetCounterCallback = CFUNCTYPE(c_uint64)
 
+
 class RetroLogCallback(Structure):
     _fields_ = [("log", c_void_p)]
+
 
 class RetroPerfCounter(Structure):
     _fields_ = [
@@ -89,10 +123,12 @@ class RetroPerfCounter(Structure):
         ("registered", c_bool),
     ]
 
+
 RetroPerfRegisterCallback = CFUNCTYPE(None, POINTER(RetroPerfCounter))
 RetroPerfStartCallback = CFUNCTYPE(None, POINTER(RetroPerfCounter))
 RetroPerfStopCallback = CFUNCTYPE(None, POINTER(RetroPerfCounter))
 RetroPerfLogCallback = CFUNCTYPE(None)
+
 
 class RetroPerfCallback(Structure):
     _fields_ = [
@@ -105,8 +141,10 @@ class RetroPerfCallback(Structure):
         ("perf_log", c_void_p),
     ]
 
+
 class RetroKeyboardCallback(Structure):
     _fields_ = [("callback", c_void_p)]
+
 
 class RetroDiskControlCallback(Structure):
     _fields_ = [
@@ -118,6 +156,7 @@ class RetroDiskControlCallback(Structure):
         ("replace_image_index", c_void_p),
         ("add_image_index", c_void_p),
     ]
+
 
 class RetroDiskControlExtCallback(Structure):
     _fields_ = [
@@ -133,8 +172,10 @@ class RetroDiskControlExtCallback(Structure):
         ("get_image_label", c_void_p),
     ]
 
+
 RetroHWGetCurrentFramebufferCallback = CFUNCTYPE(c_size_t)
 RetroHWGetProcAddressCallback = CFUNCTYPE(c_void_p, c_char_p)
+
 
 class RetroHWRenderCallback(Structure):
     _fields_ = [

@@ -11,7 +11,7 @@ def checked(name, function, *args, invalid=(None, 0)):
     result = function(*args)
     if result in invalid:
         # Many GDI APIs do not set last-error; do not report a stale error code.
-        raise GDIError(f'{name} failed (result={result!r})')
+        raise GDIError(f"{name} failed (result={result!r})")
     return result
 
 
@@ -26,7 +26,7 @@ def release(name, function, *args):
         checked(name, function, *args)
         return True
     except Exception as exc:
-        print(f'[gdi-cleanup] {name}: {exc}; retaining unresolved handles', flush=True)
+        print(f"[gdi-cleanup] {name}: {exc}; retaining unresolved handles", flush=True)
         return False
 
 
@@ -40,7 +40,7 @@ def dispose_bitmap(owner, api, dc_name, bitmap_name, old_name):
             setattr(owner, old_name, None)
             restored = True
         except Exception as exc:
-            print(f'[gdi-cleanup] bitmap deselection: {exc}', flush=True)
+            print(f"[gdi-cleanup] bitmap deselection: {exc}", flush=True)
     if bitmap and restored and release("DeleteObject", api.DeleteObject, bitmap):
         setattr(owner, bitmap_name, None)
         bitmap = None

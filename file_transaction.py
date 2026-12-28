@@ -61,9 +61,7 @@ def file_lock(path, timeout=5):
                     if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
                         raise
                     if time.monotonic() >= deadline:
-                        raise TimeoutError(
-                            f"{path}: another writer is busy; try again"
-                        ) from exc
+                        raise TimeoutError(f"{path}: another writer is busy; try again") from exc
                     time.sleep(0.025)
             held.add(key)
             try:

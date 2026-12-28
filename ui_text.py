@@ -17,7 +17,7 @@ def windows_language():
         api.argtypes, api.restype = [], ctypes.c_ushort
         language_id = api()
         if language_id:
-            return "ja" if language_id & 0x3ff == 0x11 else "en"
+            return "ja" if language_id & 0x3FF == 0x11 else "en"
     except (AttributeError, OSError):
         pass
     try:
@@ -453,5 +453,5 @@ ENGLISH = {
         "OK here updates the settings draft. Save with Apply / OK in the parent window; "
         "changes take effect on the next launch."
     ),
-    "Startを追加するROMを選択（複数選択可）": "Select ROMs for an extra Start press (multiple selection allowed)"
+    "Startを追加するROMを選択（複数選択可）": "Select ROMs for an extra Start press (multiple selection allowed)",
 }

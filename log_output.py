@@ -65,9 +65,7 @@ def install(app_dir, argv):
 
     active = enabled(argv, app_dir, os.environ)
     os.environ[ENV_KEY] = "1" if active else "0"
-    directory, path, handle = (
-        open_log(app_dir) if active else (Path(app_dir) / "logs", None, None)
-    )
+    directory, path, handle = open_log(app_dir) if active else (Path(app_dir) / "logs", None, None)
     if active:
         sys.stdout = _DiagnosticStream(sys.stdout, handle, "OUT")
         sys.stderr = _DiagnosticStream(sys.stderr, handle, "ERR")

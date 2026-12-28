@@ -27,8 +27,9 @@ def auto_grid_for_monitor(width: int, height: int):
     return 2, 2
 
 
-def build_monitor_slots(monitor_rects, virtual_left, virtual_top, gap_pixels=0,
-                        max_slots_per_monitor=16):
+def build_monitor_slots(
+    monitor_rects, virtual_left, virtual_top, gap_pixels=0, max_slots_per_monitor=16
+):
     slots = []
 
     for monitor_index, (left, top, right, bottom) in enumerate(monitor_rects):
@@ -88,8 +89,7 @@ def build_windowed_slots(width: int, height: int, count: int, gap_pixels=0):
     return rects
 
 
-def fit_inside( src_w: int, src_h: int, display_aspect: float,
-                x: int, y: int, w: int, h: int):
+def fit_inside(src_w: int, src_h: int, display_aspect: float, x: int, y: int, w: int, h: int):
     if src_w <= 0 or src_h <= 0:
         return x, y, w, h
 

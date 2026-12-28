@@ -15,7 +15,7 @@ def display_system_name(name: str) -> str:
     """Hide core annotations in overlays, retaining configured names elsewhere."""
     for suffix in (" (QUASI88)", " (Neko Project II Kai)", " (PX68k)", " (MAME Current)"):
         if name.endswith(suffix):
-            return name[:-len(suffix)]
+            return name[: -len(suffix)]
     return "MAME" if name == "MAME Current" else name
 
 
@@ -34,23 +34,16 @@ def _playlist_title(item, filters, roots):
     core_path = str(item.get("core_path", "")).lower()
     rom_path = item.get("path")
 
-    core_match = (
-        not filters
-        or any(f in core_name or f in core_path for f in filters)
-    )
+    core_match = not filters or any(f in core_name or f in core_path for f in filters)
 
     path_match = False
     if rom_path and roots:
         try:
             normalized_rom = os.path.normcase(
-                os.path.normpath(
-                    os.path.expandvars(str(rom_path).split("#", 1)[0])
-                )
+                os.path.normpath(os.path.expandvars(str(rom_path).split("#", 1)[0]))
             )
             path_match = any(
-                normalized_rom == root
-                or normalized_rom.startswith(root + os.sep)
-                for root in roots
+                normalized_rom == root or normalized_rom.startswith(root + os.sep) for root in roots
             )
         except Exception:
             path_match = False
@@ -137,11 +130,7 @@ def _load_retroarch_playlist_titles(
     the standalone emulator at screen-saver runtime.
     """
     result = {}
-    filters = [
-        str(x).lower()
-        for x in (core_name_filters or [])
-        if str(x).strip()
-    ]
+    filters = [str(x).lower() for x in (core_name_filters or []) if str(x).strip()]
     roots = [
         os.path.normcase(os.path.normpath(os.path.expandvars(str(x))))
         for x in (path_roots or [])
@@ -210,8 +199,7 @@ def build_title_maps(systems, app_dir: Path) -> dict[str, dict[str, str]]:
         if merged:
             maps[sid] = merged
             print(
-                f"[titles] [{system.get('name', sid)}] "
-                f"{len(merged)} title(s) loaded",
+                f"[titles] [{system.get('name', sid)}] {len(merged)} title(s) loaded",
                 flush=True,
             )
 
@@ -235,7 +223,8 @@ def title_database(system):
     defaults = {"arcade": "fbneo", "fbneo": "fbneo", "mame": "mame"}
     sid = str(system.get("id", "")).casefold()
     return system.get("title_db") or (
-        f'metadata/{defaults[sid]}_titles.json' if sid in defaults else None)
+        f"metadata/{defaults[sid]}_titles.json" if sid in defaults else None
+    )
 
 
 def load_titles(app_dir, system):
@@ -269,11 +258,15 @@ def append_slot_metadata(
         actual_rom,
         title_maps,
     )
-    slot_overlays.append((
-        actual_system.get("name", actual_system.get("id", "")),
-        display_title,
-    ))
-    slot_runtime_contexts.append((
-        actual_system.get("name", actual_system.get("id", "")),
-        actual_rom.name,
-    ))
+    slot_overlays.append(
+        (
+            actual_system.get("name", actual_system.get("id", "")),
+            display_title,
+        )
+    )
+    slot_runtime_contexts.append(
+        (
+            actual_system.get("name", actual_system.get("id", "")),
+            actual_rom.name,
+        )
+    )
