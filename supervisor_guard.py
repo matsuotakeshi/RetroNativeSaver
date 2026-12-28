@@ -1,4 +1,5 @@
 """Out-of-process watchdog for one explicitly identified supervisor instance."""
+
 import ctypes as C
 from ctypes import wintypes as W
 import mmap
@@ -14,8 +15,9 @@ import uuid
 def report(event, **data):
     # The saver already owns the daily log; no separate diagnostic file.
     try:
-        print('[supervisor-guard]', event, data, flush=True)
+        print("[supervisor-guard]", event, data, flush=True)
     except Exception:
+        # Logging is best-effort; the guard must continue monitoring the parent.
         pass
 
 
@@ -34,12 +36,12 @@ class StallTracker:
 
 
 def bind():
-    k = C.WinDLL('kernel32', use_last_error=True)
+    k = C.WinDLL("kernel32", use_last_error=True)
     k.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
     k.OpenProcess.restype = W.HANDLE
     k.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]
     k.WaitForSingleObject.restype = W.DWORD
-    k.GetProcessTimes.argtypes = [W.HANDLE] + [C.POINTER(W.FILETIME)]*4
+    k.GetProcessTimes.argtypes = [W.HANDLE] + [C.POINTER(W.FILETIME)] * 4
     k.GetProcessTimes.restype = W.BOOL
     k.TerminateProcess.argtypes = [W.HANDLE, W.UINT]
     k.TerminateProcess.restype = W.BOOL
@@ -57,7 +59,7 @@ def created_at(k, handle):
 
 class Guard:
     def __init__(self, app_dir, log_dir):
-        self.map = mmap.mmap(-1, 8, tagname=(tag := 'Local\\RNSGuard_' + uuid.uuid4().hex))
+        self.map = mmap.mmap(-1, 8, tagname=(tag := "Local\\RNSGuard_" + uuid.uuid4().hex))
         self.counter = 0
         self.beat()
         k = bind()
@@ -69,11 +71,20 @@ class Guard:
             creation = created_at(k, handle)
         finally:
             k.CloseHandle(handle)
-        command = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, '-u', str(Path(app_dir)/'native_saver.py')]
+        command = (
+            [sys.executable]
+            if getattr(sys, "frozen", False)
+            else [sys.executable, "-u", str(Path(app_dir) / "native_saver.py")]
+        )
         try:
-            self.process = subprocess.Popen(command + ['--supervisor-guard', str(os.getpid()), str(creation), tag, str(log_dir)],
-                                            close_fds=True, creationflags=0x08000000,
-                                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.process = subprocess.Popen(
+                command + ["--supervisor-guard", str(os.getpid()), str(creation), tag, str(log_dir)],
+                close_fds=True,
+                creationflags=0x08000000,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         except Exception:
             self.map.close()
             raise
@@ -82,7 +93,7 @@ class Guard:
     def beat(self):
         self.counter += 1
         self.map.seek(0)
-        self.map.write(struct.pack('<Q', self.counter))
+        self.map.write(struct.pack("<Q", self.counter))
 
     def close(self):
         self.map.seek(0)
@@ -94,32 +105,34 @@ def watch(pid, creation, tag, log_dir, timeout=30):
     k = bind()
     handle = k.OpenProcess(0x100000 | 0x1000 | 1, False, pid)
     if not handle:
-        report('guard_unavailable', parent_pid=pid, error=C.get_last_error())
+        report("guard_unavailable", parent_pid=pid, error=C.get_last_error())
         return
     try:
         if created_at(k, handle) != creation:
-            report('identity_mismatch', parent_pid=pid)
+            report("identity_mismatch", parent_pid=pid)
             return
-        report('guard_started', parent_pid=pid, creation=creation, timeout_seconds=timeout)
+        report("guard_started", parent_pid=pid, creation=creation, timeout_seconds=timeout)
         with mmap.mmap(-1, 8, tagname=tag, access=mmap.ACCESS_READ) as shared:
             tracker = StallTracker(time.monotonic(), timeout)
             while True:
                 status = k.WaitForSingleObject(handle, 0)
                 if status == 0:
-                    report('parent_exited')
+                    report("parent_exited")
                     return
                 if status != 0x102:
-                    report('wait_failed', status=status)
+                    report("wait_failed", status=status)
                     return
                 shared.seek(0)
-                value = struct.unpack('<Q', shared.read(8))[0]
+                value = struct.unpack("<Q", shared.read(8))[0]
                 if value == 0:
-                    report('normal_completion')
+                    report("normal_completion")
                     return
                 if tracker.stalled(value, time.monotonic()):
-                    report('supervisor_stalled', parent_pid=pid, timeout_seconds=timeout)
+                    report("supervisor_stalled", parent_pid=pid, timeout_seconds=timeout)
                     ok = k.TerminateProcess(handle, 77)
-                    report('terminate_result', success=bool(ok), error=0 if ok else C.get_last_error())
+                    report(
+                        "terminate_result", success=bool(ok), error=0 if ok else C.get_last_error()
+                    )
                     return
                 time.sleep(1)
     finally:

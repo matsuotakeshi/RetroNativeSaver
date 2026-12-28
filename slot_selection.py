@@ -1,6 +1,12 @@
 """Normal-cycle selection and initial retry candidates; no OS or core operations."""
+
 import random
-from resource_policy import (_resource_group_can_add, _resource_group_add_usage, _resource_group_limit)
+
+from resource_policy import (
+    _resource_group_can_add,
+    _resource_group_add_usage,
+    _resource_group_limit,
+)
 
 
 def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
@@ -12,12 +18,12 @@ def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
     Prefer spreading different systems first, then allow repeats.
     """
     available = [
-        s for s in systems
+        s
+        for s in systems
         if bool(s.get("enabled", True))
         and s.get("id") in catalogs
         and catalogs[s["id"]]
-        and str(s.get("render_backend", "software")).lower()
-            in ("software", "opengl", "glcore")
+        and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
     ]
     picks = []
     counts = {}
@@ -41,11 +47,11 @@ def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
         _resource_group_add_usage(system, group_usage)
 
     # Reserve a favorite before random picks consume concurrency/resource budgets.
-    available_ids = {s['id'] for s in systems if s.get('enabled', True)
-                     and str(s.get('render_backend', 'software')).lower()
-                     in ('software', 'opengl', 'glcore')}
+    available_ids = {s["id"] for s in systems if s.get("enabled", True)
+                     and str(s.get("render_backend", "software")).lower()
+                     in ("software", "opengl", "glcore")}
     favorite_pool = [pair for pair in (favorites or [])
-                     if pair[0]['id'] in available_ids and can_pick(pair[0])]
+                     if pair[0]["id"] in available_ids and can_pick(pair[0])]
     if not available and not favorite_pool:
         raise RuntimeError("No enabled supported systems with ROMs are available.")
     if favorite_pool and count > 0:
@@ -53,7 +59,10 @@ def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
         add_pick(system, rom)
         print(f"[favorites] reserved slot 1: [{system['id']}] {rom.name}", flush=True)
     elif favorites and count > 0:
-        print("[favorites] no favorite fits concurrency/resource limits; using normal selection", flush=True)
+        print(
+            "[favorites] no favorite fits concurrency/resource limits; using normal selection",
+            flush=True,
+        )
 
     # First pass: spread across systems.
     shuffled = available[:]
@@ -113,11 +122,13 @@ def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
     return picks
 
 
-def initial_retry_candidates(initial_system, initial_rom, systems, catalogs, failed_roms, favorite_retries):
+def initial_retry_candidates(
+    initial_system, initial_rom, systems, catalogs, failed_roms, favorite_retries
+):
     candidates = [(initial_system, initial_rom)]
     if favorite_retries:
         alternatives = [pair for pair in favorite_retries
-                        if (pair[0]['id'], str(pair[1])) != (initial_system['id'], str(initial_rom))
+                        if (pair[0]["id"], str(pair[1])) != (initial_system["id"], str(initial_rom))
                         and str(pair[1]) not in failed_roms]
         random.shuffle(alternatives)
         candidates.extend(alternatives)
@@ -132,7 +143,15 @@ def initial_retry_candidates(initial_system, initial_rom, systems, catalogs, fai
     return candidates, enabled_supported
 
 
-def normal_retry_candidate(preferred_system, enabled_supported, catalogs, failed_roms, cycle_group_usage, cfg, other_picks=None):
+def normal_retry_candidate(
+    preferred_system,
+    enabled_supported,
+    catalogs,
+    failed_roms,
+    cycle_group_usage,
+    cfg,
+    other_picks=None,
+):
     if not enabled_supported:
         raise RuntimeError("No supported systems available for retry.")
 
@@ -160,8 +179,8 @@ def normal_retry_candidate(preferred_system, enabled_supported, catalogs, failed
                 cfg,
                 replacing_system=preferred_system,
             )
-            and (other_picks is None or sum(other['id'] == s['id'] for other, _ in other_picks)
-                 < int(s.get('max_concurrent', len(other_picks) + 1)))
+            and (other_picks is None or sum(other["id"] == s["id"] for other, _ in other_picks)
+                 < int(s.get("max_concurrent", len(other_picks) + 1)))
         ]
         if not fallback_systems:
             return None
