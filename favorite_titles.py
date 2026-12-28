@@ -13,19 +13,19 @@ from title_metadata import (
 )
 
 
-def rom_rows(app_dir, system, titles):
+def rom_rows(app_dir, system, titles, *, scan=None):
     folder = Path(os.path.expandvars(str(system.get("rom_dir", app_dir))))
     if not folder.is_absolute():
         folder = Path(app_dir) / folder
     if not folder.is_dir():
         raise FileNotFoundError(_tr("ROMフォルダーが見つかりません: {v0}", v0=folder))
-    extensions = {str(e).casefold() for e in system.get("extensions", [".zip", ".7z"])}
-    paths = folder.rglob("*") if system.get("recursive", True) else folder.iterdir()
-    rows = [
-        (display_title(p, titles), str(p.relative_to(folder)), str(p))
-        for p in paths
-        if p.suffix.casefold() in extensions and p.is_file()
-    ]
+    if scan is None:
+        extensions = {str(e).casefold() for e in system.get("extensions", [".zip", ".7z"])}
+        entries = folder.rglob("*") if system.get("recursive", True) else folder.iterdir()
+        paths = (p for p in entries if p.suffix.casefold() in extensions and p.is_file())
+    else:
+        paths = scan(dict(system, rom_dir=str(folder)))
+    rows = [(display_title(p, titles), str(p.relative_to(folder)), str(p)) for p in paths]
     return sorted(rows, key=lambda r: (r[0].casefold(), r[1].casefold()))
 
 

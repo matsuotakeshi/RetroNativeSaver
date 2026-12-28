@@ -56,6 +56,37 @@ class FavoriteTitleTests(unittest.TestCase):
             save_favorites(path, {"items": [item, item]})
             self.assertEqual(load_favorites(path)["items"], [item])
 
+    def test_injected_scan_selects_and_sorts_without_changing_system(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "roms"
+            (folder / "sub").mkdir(parents=True)
+            alpha = folder / "sub/alpha.zip"
+            zulu = folder / "zulu.zip"
+            rejected = folder / "rejected.zip"
+            for path in (alpha, zulu, rejected):
+                path.touch()
+            system = {"id": "test", "rom_dir": "roms", "extensions": [".zip"]}
+            calls = []
+
+            def scan(cfg):
+                calls.append(cfg)
+                cfg["id"] = "scanner-local"
+                return [zulu, alpha]
+
+            rows = rom_rows(root, system, {}, scan=scan)
+            self.assertEqual(
+                rows,
+                [
+                    ("alpha.zip", str(Path("sub/alpha.zip")), str(alpha)),
+                    ("zulu.zip", "zulu.zip", str(zulu)),
+                ],
+            )
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0]["rom_dir"], str(folder))
+            self.assertEqual(system, {"id": "test", "rom_dir": "roms", "extensions": [".zip"]})
+            self.assertEqual(len(rom_rows(root, system, {})), 3)
+
 
 if __name__ == "__main__":
     unittest.main()
