@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 import unittest
 from tools.summarize_startup import summarize
 

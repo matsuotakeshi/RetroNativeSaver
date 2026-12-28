@@ -5,7 +5,6 @@ import copy
 import io
 from pathlib import Path
 import random
-import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest

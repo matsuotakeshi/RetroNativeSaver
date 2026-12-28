@@ -1,12 +1,10 @@
 import ast
-import copy
 import ctypes
 import contextlib
 import io
 import unittest
 from pathlib import Path
 import libretro_abi as abi
-import wgl_bindings
 ROOT = Path(__file__).parent
 OLD = (ROOT/"tests_fixtures/legacy_wgl_shared_v098.py").read_text(encoding="utf-8")
 NEW = (ROOT/"native_saver.py").read_text(encoding="utf-8")
