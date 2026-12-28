@@ -2,11 +2,9 @@
 
 import startup_timing as startup
 import json
-import math
 import mmap
 import os
 from pathlib import Path
-import random
 import shutil
 import subprocess
 import sys
@@ -17,134 +15,17 @@ from process_cleanup import close_job, close_trace, cleanup_scheduler, retain
 from favorites import load_favorites, favorite_candidates
 from runtime_policy import (
     DEFAULT_CYCLE_SECONDS,
+    duration_seconds,
+    fade_alpha,
     persistent_failure,
     FramePacer,
     tile_hung,
     tile_exit_status,
 )
-from resource_policy import independent_usage, independent_can_add, independent_fits
+from slot_selection import select_slot
 
 COMPLETE = 75
 FAILED = 76
-
-
-def _system_duration_value(system, key, default):
-    """Invalid optional machine values fall back without disabling the machine."""
-    if key not in system:
-        return default
-    raw = system[key]
-    try:
-        value = float(raw)
-        minimum_ok = value > 0 if key == "cycle_seconds" else value >= 0
-        if isinstance(raw, bool) or not math.isfinite(value) or not minimum_ok:
-            raise ValueError("invalid duration")
-    except (TypeError, ValueError, OverflowError):
-        print(
-            f"[config] WARNING [{system.get('id', '?')}] invalid {key}={raw!r}; using global value {default:g}",
-            flush=True,
-        )
-        return default
-    return value
-
-
-def duration_seconds(cfg, rng=random, *, system=None):
-    """One draw per tile; missing machine settings preserve the global policy."""
-    center = float(cfg.get("cycle_seconds", DEFAULT_CYCLE_SECONDS))
-    jitter = abs(float(cfg.get("independent_jitter_seconds", 60)))
-    if system is not None:
-        if "_cycle_seconds_override" not in cfg:
-            center = _system_duration_value(system, "cycle_seconds", center)
-        jitter = _system_duration_value(system, "independent_jitter_seconds", jitter)
-    if not math.isfinite(center) or not math.isfinite(jitter):
-        raise ValueError("Cycle duration and jitter must be finite")
-    return rng.uniform(max(5.0, center - jitter), max(5.0, center + jitter))
-
-
-def fade_alpha(elapsed, duration, fade):
-    if fade <= 0:
-        return 0
-    fade = min(fade, duration / 2)
-    return max(0, min(255, round(255 * max(1 - elapsed / fade, 1 - (duration - elapsed) / fade))))
-
-
-def select_slot(
-    index,
-    systems,
-    catalogs,
-    cfg,
-    occupied,
-    favorites,
-    banned,
-    suspended,
-    rng=random,
-    normal_occupied=None,
-    favorite_catalogs=None,
-    favorite_skip=None,
-):
-    """Reservations include loading slots. The replacing slot is already stopped."""
-    counts, usage = independent_usage(occupied)
-
-    def allowed(system):
-        if not system.get("enabled", True) or system.get("name", system["id"]) in suspended:
-            return False
-        if str(system.get("render_backend", "software")).lower() not in (
-            "software",
-            "opengl",
-            "glcore",
-        ):
-            return False
-        return independent_can_add(system, counts, usage, cfg)
-
-    def fits(system, picks):
-        return independent_fits(system, picks, cfg)
-
-    if favorite_catalogs is None:
-        favorite_catalogs = catalogs
-    viable_favorites = [
-        (s, r)
-        for s, r in favorites
-        if s.get("enabled", True)
-        and s.get("name", s["id"]) not in suspended
-        and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
-        and r in favorite_catalogs.get(s["id"], [])
-        and (s["id"], str(r)) not in banned
-        and fits(s, [])
-    ]
-    pools = {}
-    eligible = []
-    for system in systems:
-        if allowed(system) and (
-            index == 0
-            or normal_occupied is None
-            or all(
-                fits(favorite, list(normal_occupied) + [(system, None)])
-                for favorite, _ in viable_favorites
-            )
-        ):
-            pool = [
-                r for r in catalogs.get(system["id"], []) if (system["id"], str(r)) not in banned
-            ]
-            if pool:
-                eligible.append(system)
-                pools[system["id"]] = pool
-    if index == 0:
-        candidates = [(s, r) for s, r in viable_favorites if allowed(s)]
-        if candidates:
-            # Manual favorite replacement prefers another eligible title;
-            # this preference never bypasses resource limits or quarantine.
-            alternatives = [(s, r) for s, r in candidates if (s["id"], str(r)) != favorite_skip]
-            return rng.choice(alternatives or candidates)
-        if viable_favorites:
-            # Changed favorites may need existing ordinary tiles to drain first.
-            return None
-    if not eligible:
-        return None
-    # Spread systems when capacity permits; don't duplicate a running ROM unless unavoidable.
-    system = rng.choice([s for s in eligible if not counts.get(s["id"])] or eligible)
-    used = {(s["id"], str(r)) for s, r in occupied}
-    pool = pools[system["id"]]
-    unique = [r for r in pool if (system["id"], str(r)) not in used]
-    return system, rng.choice(unique or pool)
 
 
 def run_slot(api, spec_path):
