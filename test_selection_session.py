@@ -154,3 +154,49 @@ class SelectionSessionTests(unittest.TestCase):
             "load_session_safety", ({"Q": '{" A ":[" GAME.ZIP "]}', "D": '[" A "]'}, "Q", "D")
         )
         self.assertEqual(result[1], ({" A ": {" game.zip "}}, {" A "}))
+
+
+class RetryCandidateStateTests(unittest.TestCase):
+    def test_favorites_fall_back_once_and_observe_live_failures(self):
+        system = {"id": "a"}
+        initial = Path("initial.rom")
+        favorite = Path("favorite.rom")
+        normal = Path("normal.rom")
+        failed = set()
+        catalogs = {"a": [initial, favorite, normal]}
+        queue = slot_selection.RetryCandidates(
+            system, initial, [system], catalogs, failed, [(system, favorite)]
+        )
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            self.assertEqual(queue.next_candidate(None, {}), (system, initial))
+            failed.add(str(initial))
+            self.assertEqual(queue.next_candidate(None, {}), (system, favorite))
+            failed.add(str(favorite))
+            self.assertEqual(queue.next_candidate(None, {}), (system, normal))
+            failed.add(str(normal))
+            self.assertIsNone(queue.next_candidate(None, {}))
+            self.assertIsNone(queue.next_candidate(None, {}))
+        self.assertEqual(
+            log.getvalue(),
+            "[favorites] favorite startup candidates exhausted; trying normal ROMs\n",
+        )
+
+    def test_empty_favorite_list_and_no_favorite_have_distinct_logging(self):
+        system = {"id": "a"}
+        rom = Path("initial.rom")
+        for favorites in (None, []):
+            with self.subTest(favorites=favorites):
+                failed = {str(rom)}
+                queue = slot_selection.RetryCandidates(
+                    system, rom, [system], {"a": [rom]}, failed, favorites
+                )
+                log = io.StringIO()
+                with contextlib.redirect_stdout(log):
+                    self.assertEqual(queue.next_candidate(None, {}), (system, rom))
+                    self.assertIsNone(queue.next_candidate(None, {}))
+                    self.assertIsNone(queue.next_candidate(None, {}))
+                self.assertEqual(
+                    log.getvalue().count("favorite startup candidates exhausted"),
+                    0 if favorites is None else 1,
+                )

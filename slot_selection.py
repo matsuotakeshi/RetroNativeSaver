@@ -1,6 +1,7 @@
 """Normal-cycle selection and initial retry candidates; no OS or core operations."""
 
 import random
+from pathlib import Path
 
 from resource_policy import (
     _resource_group_can_add,
@@ -183,3 +184,48 @@ def normal_retry_candidate(
 
     rom = random.choice(pool)
     return system, rom
+
+
+class RetryCandidates:
+    """Keep the ordered startup candidates and one-time favorite fallback state."""
+
+    def __init__(
+        self,
+        initial_system: dict,
+        initial_rom: Path,
+        systems: list[dict],
+        catalogs: dict[str, list[Path]],
+        failed_roms: set[str],
+        favorite_retries: list[tuple[dict, Path]] | None,
+    ) -> None:
+        self._candidates, self._enabled_supported = initial_retry_candidates(
+            initial_system, initial_rom, systems, catalogs, failed_roms, favorite_retries
+        )
+        self._preferred_system = initial_system
+        self._catalogs = catalogs
+        self._failed_roms = failed_roms
+        self._favorite_fallback_pending = favorite_retries is not None
+
+    def next_candidate(
+        self,
+        cycle_group_usage: dict | None,
+        cfg: dict,
+        other_picks: list[tuple[dict, Path]] | None = None,
+    ) -> tuple[dict, Path] | None:
+        if self._candidates:
+            return self._candidates.pop(0)
+        if self._favorite_fallback_pending:
+            print(
+                "[favorites] favorite startup candidates exhausted; trying normal ROMs",
+                flush=True,
+            )
+            self._favorite_fallback_pending = False
+        return normal_retry_candidate(
+            self._preferred_system,
+            self._enabled_supported,
+            self._catalogs,
+            self._failed_roms,
+            cycle_group_usage,
+            cfg,
+            other_picks,
+        )

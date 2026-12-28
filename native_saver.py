@@ -3363,13 +3363,11 @@ def start_slot_with_retry(
     for this run and retry with another candidate. The whole saver continues.
     """
     import startup_timing as startup
-    from slot_selection import initial_retry_candidates
+    from slot_selection import RetryCandidates
 
-    candidates, enabled_supported = initial_retry_candidates(
+    retry_selection = RetryCandidates(
         initial_system, initial_rom, systems, catalogs, failed_roms, favorite_retries
     )
-    favorite_fallback_logged = False
-    preferred_system = initial_system
     other_picks = (
         None if cycle_picks is None else cycle_picks[:slot_index] + cycle_picks[slot_index + 1 :]
     )
@@ -3378,29 +3376,10 @@ def start_slot_with_retry(
     while attempt < max_attempts:
         attempt += 1
 
-        if candidates:
-            system, rom = candidates.pop(0)
-        else:
-            if favorite_retries is not None and not favorite_fallback_logged:
-                print(
-                    "[favorites] favorite startup candidates exhausted; trying normal ROMs",
-                    flush=True,
-                )
-                favorite_fallback_logged = True
-            from slot_selection import normal_retry_candidate
-
-            selected = normal_retry_candidate(
-                preferred_system,
-                enabled_supported,
-                catalogs,
-                failed_roms,
-                cycle_group_usage,
-                cfg,
-                other_picks,
-            )
-            if selected is None:
-                continue
-            system, rom = selected
+        selected = retry_selection.next_candidate(cycle_group_usage, cfg, other_picks)
+        if selected is None:
+            continue
+        system, rom = selected
 
         if other_picks is not None:
             from resource_policy import independent_fits
