@@ -24,6 +24,7 @@ from runtime_policy import (
 from slot_selection import select_slot
 from tile_worker import COMPLETE, FAILED as FAILED, run_slot as run_slot
 
+
 def _load_scheduler_state(api, systems, catalogs, cfg):
     from runtime_catalogs import load_state
 
