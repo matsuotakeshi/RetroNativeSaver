@@ -56,3 +56,27 @@ class StartupInputTests(unittest.TestCase):
             inputs.advance(now)
             self.assertEqual(inputs.down, down)
         self.assertEqual(inputs.count, 2)
+
+    def test_custom_gap_is_measured_from_actual_first_press(self):
+        inputs = StartTwice(interval_seconds=2.0)
+        for now, down in [
+            (0, False),
+            (6, True),
+            (6.2, False),
+            (7, False),
+            (7.99, False),
+            (8, True),
+            (8.2, False),
+            (20, False),
+        ]:
+            inputs.advance(now)
+            self.assertEqual(inputs.down, down)
+        self.assertEqual(inputs.count, 2)
+
+    def test_explicit_default_gap_matches_legacy_default(self):
+        default = StartTwice()
+        explicit = StartTwice(interval_seconds=1.0)
+        for now in (0, 4.99, 6.5, 6.7, 7.4, 7.5, 8, 30):
+            self.assertEqual(default.advance(now), explicit.advance(now))
+            self.assertEqual(default.down, explicit.down)
+            self.assertEqual(default.count, explicit.count)

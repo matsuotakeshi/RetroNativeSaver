@@ -2,8 +2,9 @@
 
 
 class StartTwice:
-    def __init__(self, delay_seconds=5.0):
+    def __init__(self, delay_seconds=5.0, *, interval_seconds=1.0):
         self.delay_seconds = delay_seconds
+        self.interval_seconds = interval_seconds
         self.started = None
         self.pressed_at = None
         self.count = 0
@@ -16,8 +17,12 @@ class StartTwice:
             if now - self.pressed_at >= 0.1:
                 self.down = False
             return False  # Always expose a release frame before another press.
-        # Keep the second press a full second after the first even after a stall.
-        due = self.started + self.delay_seconds if self.count == 0 else self.pressed_at + 1.0
+        # Measure the interval from the actual first press, including after a stall.
+        due = (
+            self.started + self.delay_seconds
+            if self.count == 0
+            else self.pressed_at + self.interval_seconds
+        )
         if self.count < 2 and now >= due:
             self.down = True
             self.pressed_at = now
