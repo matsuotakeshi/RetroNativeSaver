@@ -222,31 +222,24 @@ class CleanupTests(unittest.TestCase):
         restore.assert_called_once()
 
     def test_job_creation_failure_releases_or_retains_owned_handle(self):
-        source = ast.parse((Path(__file__).parent / "native_saver.py").read_text(encoding="utf-8"))
-        fn = next(n for n in source.body if getattr(n, "name", "") == "_create_worker_job_object")
+        from worker_job import create_worker_job, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+
         for set_ok, close_ok in ((True, True), (False, True), (False, False)):
             kernel = Mock()
             kernel.CreateJobObjectW.return_value = 7
             kernel.SetInformationJobObject.return_value = set_ok
             kernel.CloseHandle.return_value = close_ok
-            ns = dict(
-                kernel32=kernel,
-                JOBOBJECT_EXTENDED_LIMIT_INFORMATION=lambda: SimpleNamespace(
-                    BasicLimitInformation=SimpleNamespace()
-                ),
-                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=1,
-                JobObjectExtendedLimitInformation=9,
-                byref=lambda obj: obj,
-                ctypes=SimpleNamespace(sizeof=lambda obj: 1),
-            )
-            exec(compile(ast.Module(body=[fn], type_ignores=[]), "<job owner>", "exec"), ns)
             if not close_ok:
                 with self.assertRaises(OSError):
-                    ns["_create_worker_job_object"]()
+                    create_worker_job(kernel)
                 self.assertIn(7, cleanup._retained)
             else:
-                self.assertEqual(ns["_create_worker_job_object"](), 7 if set_ok else None)
+                self.assertEqual(create_worker_job(kernel), 7 if set_ok else None)
             self.assertEqual(kernel.CloseHandle.call_count, 0 if set_ok else 1)
+            info = kernel.SetInformationJobObject.call_args.args[2]._obj
+            self.assertEqual(
+                info.BasicLimitInformation.LimitFlags, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            )
 
 
 if __name__ == "__main__":

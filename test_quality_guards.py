@@ -355,25 +355,10 @@ class WorkspaceOwnership(unittest.TestCase):
             fn = getattr(kernel, name)
             fn.argtypes = args
             fn.restype = result
-        tree = ast.parse((ROOT / "native_saver.py").read_text(encoding="utf-8"))
-        names = {
-            "JOBOBJECT_BASIC_LIMIT_INFORMATION",
-            "IO_COUNTERS",
-            "JOBOBJECT_EXTENDED_LIMIT_INFORMATION",
-            "_create_worker_job_object",
-            "_assign_worker_to_job",
-        }
-        nodes = [n for n in tree.body if getattr(n, "name", "") in names]
-        ns = dict(
-            vars(ctypes),
-            ctypes=ctypes,
-            kernel32=kernel,
-            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=0x2000,
-            JobObjectExtendedLimitInformation=9,
-        )
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), "<Job helpers>", "exec"), ns)
+        from worker_job import create_worker_job, assign_worker_to_job
+
         workspace = WorkerWorkspace()
-        job = ns["_create_worker_job_object"]()
+        job = create_worker_job(kernel)
         self.assertTrue(job)
         proc = None
         script = (
@@ -390,7 +375,7 @@ class WorkspaceOwnership(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
-            self.assertTrue(ns["_assign_worker_to_job"](job, proc))
+            self.assertTrue(assign_worker_to_job(kernel, job, proc))
             _, error = proc.communicate(b"go\n", timeout=10)
             self.assertEqual(proc.returncode, 75, error.decode(errors="replace"))
             self.assertGreaterEqual(active_processes(kernel, job), 1)
