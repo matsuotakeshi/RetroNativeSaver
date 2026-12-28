@@ -45,7 +45,7 @@ class WorkerWorkspace:
     def apply(self, env):
         env[ENV] = str(self.path)
 
-    def cleanup(self, kernel, job, proc=None, assigned=True, pump=None):
+    def cleanup(self, kernel, job, proc=None, assigned=True, pump=None, *, keep_locked_files=False):
         if not assigned and proc is not None:
             if proc.poll() is None:
                 proc.kill()
@@ -66,8 +66,26 @@ class WorkerWorkspace:
         elif proc is not None and proc.poll() is None:
             raise RuntimeError("Cannot verify live worker without its Job")
         # No finalizer: even host shutdown must not delete unverified live data.
-        if self.path.exists():
-            shutil.rmtree(self.path)
+        if not keep_locked_files:
+            if self.path.exists():
+                shutil.rmtree(self.path)
+            return
+
+        deadline = time.monotonic() + 2
+        while self.path.exists():
+            try:
+                shutil.rmtree(self.path)
+                break
+            except OSError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32, 33):
+                    raise
+                if time.monotonic() >= deadline:
+                    print(
+                        f"[workspace] temporary files still locked; retained {self.path}",
+                        flush=True,
+                    )
+                    break
+                time.sleep(0.1)
 
 
 def worker_temp_parent():
