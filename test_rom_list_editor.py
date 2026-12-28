@@ -20,7 +20,7 @@ class EditorTests(unittest.TestCase):
         original = self.path.read_bytes()
         count, backup = add_to_whitelist(
             self.path,
-            [("nintendo 64", "A.ZIP"), ("NINTENDO 64", "b.zip"), ("Nintendo 64", "b.zip")]
+            [("nintendo 64", "A.ZIP"), ("NINTENDO 64", "b.zip"), ("Nintendo 64", "b.zip")],
         )
         self.assertEqual(count, 1)
         data, _ = read_state(self.path, "white")
@@ -50,10 +50,14 @@ class EditorTests(unittest.TestCase):
         self.assertFalse(list(self.path.parent.glob("*.tmp")))
 
     def test_listing_includes_history_and_registered_state(self):
-        black = {"systems": {"S": {
-            "a.zip": {"blacklisted": True, "failure_sessions": 3},
-            "b.zip": {"blacklisted": False}
-        }}}
+        black = {
+            "systems": {
+                "S": {
+                    "a.zip": {"blacklisted": True, "failure_sessions": 3},
+                    "b.zip": {"blacklisted": False},
+                }
+            }
+        }
         rows = blacklist_rows(black, {"systems": {"s": ["A.ZIP"]}})
         self.assertTrue(rows[0]["registered"])
         self.assertTrue(rows[0]["blocked"])

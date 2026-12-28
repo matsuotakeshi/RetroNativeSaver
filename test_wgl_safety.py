@@ -1,4 +1,5 @@
 """Resource model tests: no window, driver or emulator is started."""
+
 import ctypes as C
 import unittest
 import libretro_abi as abi
@@ -14,8 +15,9 @@ class Model:
         self.current = None
         self.next = 100
         self.error = 0
-        self.ns = dict(vars(C), ctypes=C, opengl32=self, user32=self,
-                       decode_cstr=lambda text: text.decode())
+        self.ns = dict(
+            vars(C), ctypes=C, opengl32=self, user32=self, decode_cstr=lambda text: text.decode()
+        )
         self.ns.update(vars(abi))
         exec(CODES[1], self.ns)
         self.owner = self.ns["WGLHardwareContext"]()
@@ -38,11 +40,21 @@ class Model:
         for suffix in ("Textures", "Renderbuffers", "Framebuffers"):
             setattr(self.owner, "glGen" + suffix, self.generator(suffix))
             setattr(self.owner, "glDelete" + suffix, self.deleter(suffix))
-        for name in ("glBindTexture", "glTexParameteri", "glTexImage2D", "glBindRenderbuffer",
-                     "glRenderbufferStorage", "glBindFramebuffer", "glFramebufferTexture2D",
-                     "glFramebufferRenderbuffer", "glBindBuffer"):
+        for name in (
+            "glBindTexture",
+            "glTexParameteri",
+            "glTexImage2D",
+            "glBindRenderbuffer",
+            "glRenderbufferStorage",
+            "glBindFramebuffer",
+            "glFramebufferTexture2D",
+            "glFramebufferRenderbuffer",
+            "glBindBuffer",
+        ):
             setattr(self.owner, name, lambda *args: None)
-        self.owner.glCheckFramebufferStatus = lambda target: 0 if self.event("fbo_status") else self.ns["GL_FRAMEBUFFER_COMPLETE"]
+        self.owner.glCheckFramebufferStatus = (
+            lambda target: 0 if self.event("fbo_status") else self.ns["GL_FRAMEBUFFER_COMPLETE"]
+        )
 
     def generator(self, name):
         def call(count, pointer):
@@ -51,6 +63,7 @@ class Model:
             self.next += 1
             pointer._obj.value = self.next
             self.objects.add((self.current, self.next))
+
         return call
 
     def deleter(self, name):
@@ -59,6 +72,7 @@ class Model:
                 self.error = 0x502
                 return
             self.objects.discard((self.current, pointer._obj.value))
+
         return call
 
     def wglCreateContext(self, dc):
@@ -119,8 +133,16 @@ class WglSafetyTests(unittest.TestCase):
         self.empty(model)
 
     def test_creation_failure_rolls_back_every_acquired_stage(self):
-        for failure in ("pixel_format", "context_create", "activate", "load_gl",
-                        "gen_Textures", "gen_Renderbuffers", "gen_Framebuffers", "fbo_status"):
+        for failure in (
+            "pixel_format",
+            "context_create",
+            "activate",
+            "load_gl",
+            "gen_Textures",
+            "gen_Renderbuffers",
+            "gen_Framebuffers",
+            "fbo_status",
+        ):
             with self.subTest(failure=failure):
                 model = Model(failure)
                 with self.assertRaises((RuntimeError, OSError)):
@@ -131,8 +153,10 @@ class WglSafetyTests(unittest.TestCase):
         model = Model()
         model.owner.context_type = abi.RETRO_HW_CONTEXT_OPENGL_CORE
         model.owner._load_wgl_create_context_attribs = lambda: True
+
         def fail():
             raise RuntimeError("attribute creation failed")
+
         model.owner._create_attrib_context = fail
         with self.assertRaisesRegex(RuntimeError, "attribute creation"):
             model.owner.create()
@@ -210,8 +234,10 @@ class WglSafetyTests(unittest.TestCase):
         model.glFinish = lambda: None
         model.glPixelStorei = lambda *args: None
         model.glReadBuffer = lambda *args: None
+
         def fail(*args):
             raise RuntimeError("read failed")
+
         model.owner._read_bgra_buffer = fail
         with self.assertRaisesRegex(RuntimeError, "read failed"):
             model.owner.capture_bgra(1, 1)
@@ -229,8 +255,10 @@ class WglSafetyTests(unittest.TestCase):
         model.glPixelStorei = lambda *args: None
         model.glReadBuffer = lambda value: restored.append(("buffer", value))
         model.owner.glBindFramebuffer = lambda target, value: restored.append(("fbo", value))
+
         def fail(*args):
             raise RuntimeError("read failed")
+
         model.owner._read_bgra_buffer = fail
         with self.assertRaisesRegex(RuntimeError, "read failed"):
             model.owner.capture_bgra(1, 1)
@@ -241,9 +269,11 @@ class WglSafetyTests(unittest.TestCase):
     def test_allocation_gl_error_rolls_back(self):
         model = Model()
         old = model.functions
+
         def functions():
             old()
             model.owner.glTexImage2D = lambda *args: setattr(model, "error", 0x505)
+
         model.owner._init_gl_functions = functions
         with self.assertRaisesRegex(RuntimeError, "OpenGL error"):
             model.owner.create()

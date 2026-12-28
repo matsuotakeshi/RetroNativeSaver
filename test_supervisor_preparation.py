@@ -14,17 +14,22 @@ import launch_options
 import rom_list_policy as policy
 
 ROOT = Path(__file__).parent
-OLD = (ROOT/"tests_fixtures/legacy_supervisor_v092.py").read_text(encoding="utf-8")
-NEW = (ROOT/"native_saver.py").read_text(encoding="utf-8")
+OLD = (ROOT / "tests_fixtures/legacy_supervisor_v092.py").read_text(encoding="utf-8")
+NEW = (ROOT / "native_saver.py").read_text(encoding="utf-8")
+
+
 def sup(source):
     return next(n for n in ast.parse(source).body if getattr(n, "name", "") == "supervisor_main")
+
+
 SAFETY_NAMES = (
     "persistent_rom_state",
     "persistent_whitelisted",
     "session_quarantine",
     "session_crash_counts",
-    "session_disabled_systems"
+    "session_disabled_systems",
 )
+
 
 def node(name, old):
     body = ast.parse(OLD).body if old else sup(NEW).body
@@ -42,19 +47,24 @@ def call(fn):
             error = (type(exc).__name__, str(exc))
     return value, error, log.getvalue()
 
-class SupervisorPreparationTests(unittest.TestCase):
 
+class SupervisorPreparationTests(unittest.TestCase):
     def test_config_path_precedence_and_read_failures(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            a = root/"a.json"
-            b = root/"b.json"
-            (root/"config.json").write_text('{"value":0}', encoding="utf-8")
+            a = root / "a.json"
+            b = root / "b.json"
+            (root / "config.json").write_text('{"value":0}', encoding="utf-8")
             a.write_text('{"value":1}', encoding="utf-8")
             b.write_text('{"value":2}', encoding="utf-8")
-            for args in ([], ["--config", str(a)], ["--config="+str(a)],
-                         ["--config", str(a), "--config="+str(b)],
-                         ["--config="+str(a), "--config", str(b)], ["--conf", str(b)]):
+            for args in (
+                [],
+                ["--config", str(a)],
+                ["--config=" + str(a)],
+                ["--config", str(a), "--config=" + str(b)],
+                ["--config=" + str(a), "--config", str(b)],
+                ["--conf", str(b)],
+            ):
                 worker = launch_options.parse_main_args(args, root)
                 expected = json.loads(Path(worker.config).read_text(encoding="utf-8"))
                 self.assertEqual(launch_options.load_supervisor_config(args, root), expected)
@@ -62,7 +72,7 @@ class SupervisorPreparationTests(unittest.TestCase):
             with self.assertRaises(json.JSONDecodeError):
                 launch_options.load_supervisor_config(["--config", str(b)], root)
             with self.assertRaises(FileNotFoundError):
-                launch_options.load_supervisor_config(["--config", str(root/"missing")], root)
+                launch_options.load_supervisor_config(["--config", str(root / "missing")], root)
             with contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
                     launch_options.load_supervisor_config(["--config"], root)
@@ -71,35 +81,52 @@ class SupervisorPreparationTests(unittest.TestCase):
         results = []
         for old in (True, False):
             events = []
+
             def loadblack(path):
                 events.append(("black", path))
                 if fail == "black":
                     raise OSError("black read")
-                return {"systems": {"A": {
-                    "a.zip": {"blacklisted": True},
-                    "b.zip": {"blacklisted": True}
-                }}}
+                return {
+                    "systems": {
+                        "A": {"a.zip": {"blacklisted": True}, "b.zip": {"blacklisted": True}}
+                    }
+                }
+
             def loadwhite(path, seed):
                 events.append(("white", path, seed))
                 if fail == "white":
                     raise OSError("white read")
                 return {"systems": {"A": ["a.zip"]}}
-            ns = dict(_empty_persistent_rom_state=lambda:{"systems": {}}, _empty_persistent_rom_whitelist=lambda:{"systems": {}},
-                    _load_persistent_rom_state=loadblack, _load_persistent_rom_whitelist=loadwhite,
-                    _persistent_blacklisted_roms=policy._persistent_blacklisted_roms, _persistent_whitelisted_roms=policy._persistent_whitelisted_roms,
-                    _apply_persistent_whitelist=policy._apply_persistent_whitelist,
-                    persistent_rom_blacklist_enabled=black, persistent_rom_whitelist_enabled=white,
-                    persistent_rom_blacklist_path="black.json", persistent_rom_whitelist_path="white.json", persistent_rom_whitelist_seed_path="seed.json",
-                    persistent_rom_blacklist_threshold_sessions=2, persistent_session_id="test", session_rom_quarantine_enabled=True, session_system_crash_limit=3,
-                    worker_run_hang_timeout_seconds=15., worker_start_hang_timeout_seconds=45., worker_watchdog_poll_seconds=.25)
+
+            ns = dict(
+                _empty_persistent_rom_state=lambda: {"systems": {}},
+                _empty_persistent_rom_whitelist=lambda: {"systems": {}},
+                _load_persistent_rom_state=loadblack,
+                _load_persistent_rom_whitelist=loadwhite,
+                _persistent_blacklisted_roms=policy._persistent_blacklisted_roms,
+                _persistent_whitelisted_roms=policy._persistent_whitelisted_roms,
+                _apply_persistent_whitelist=policy._apply_persistent_whitelist,
+                persistent_rom_blacklist_enabled=black,
+                persistent_rom_whitelist_enabled=white,
+                persistent_rom_blacklist_path="black.json",
+                persistent_rom_whitelist_path="white.json",
+                persistent_rom_whitelist_seed_path="seed.json",
+                persistent_rom_blacklist_threshold_sessions=2,
+                persistent_session_id="test",
+                session_rom_quarantine_enabled=True,
+                session_system_crash_limit=3,
+                worker_run_hang_timeout_seconds=15.0,
+                worker_start_hang_timeout_seconds=45.0,
+                worker_watchdog_poll_seconds=0.25,
+            )
             if old:
                 exec(
                     compile(
                         ast.Module(body=[node("load_safety_state", True)], type_ignores=[]),
                         "<safety>",
-                        "exec"
+                        "exec",
                     ),
-                    ns
+                    ns,
                 )
                 value, error, log = call(ns["load_safety_state"])
             else:
@@ -126,7 +153,7 @@ class SupervisorPreparationTests(unittest.TestCase):
                 self.assertEqual(value[2], {})
                 self.assertEqual(value[3], {})
                 self.assertEqual(value[4], set())
-                self.assertEqual(len(events), int(black)+int(white))
+                self.assertEqual(len(events), int(black) + int(white))
 
     def test_safety_read_error_order(self):
         for fail in ("black", "white"):
@@ -139,21 +166,33 @@ class SupervisorPreparationTests(unittest.TestCase):
         results = []
         for old in (True, False):
             environ = {"UNCHANGED": "value", "TRACE": "inherited"}
-            ns = dict(presentation_state=None, workspace=SimpleNamespace(apply=lambda env:None), launch_channel=None, config_snapshot=SimpleNamespace(apply=lambda env:None), sys=SimpleNamespace(executable="python.exe", frozen=frozen), raw_args=["/s", "--config", "日本語.json"],
-                    os=SimpleNamespace(
-                        environ=environ,
-                        getpid=lambda:456
-                    ), Path=Path, __file__=str(ROOT/"native_saver.py"), json=json,
-                    persistent_session_id="session", runtime_trace_tag=trace, RUNTIME_TRACE_ENV="TRACE", SESSION_QUARANTINE_ENV="QUARANTINE",
-                    SESSION_DISABLED_SYSTEMS_ENV="DISABLED", session_quarantine=copy.deepcopy(quarantine), session_disabled_systems=set(disabled))
+            ns = dict(
+                presentation_state=None,
+                workspace=SimpleNamespace(apply=lambda env: None),
+                launch_channel=None,
+                config_snapshot=SimpleNamespace(apply=lambda env: None),
+                sys=SimpleNamespace(executable="python.exe", frozen=frozen),
+                raw_args=["/s", "--config", "日本語.json"],
+                os=SimpleNamespace(environ=environ, getpid=lambda: 456),
+                Path=Path,
+                __file__=str(ROOT / "native_saver.py"),
+                json=json,
+                persistent_session_id="session",
+                runtime_trace_tag=trace,
+                RUNTIME_TRACE_ENV="TRACE",
+                SESSION_QUARANTINE_ENV="QUARANTINE",
+                SESSION_DISABLED_SYSTEMS_ENV="DISABLED",
+                session_quarantine=copy.deepcopy(quarantine),
+                session_disabled_systems=set(disabled),
+            )
             ns["safety"] = SimpleNamespace(**ns)
             exec(
                 compile(
                     ast.Module(body=[node("prepare_worker_launch", old)], type_ignores=[]),
                     "<launch>",
-                    "exec"
+                    "exec",
                 ),
-                ns
+                ns,
             )
             first = call(ns["prepare_worker_launch"])
             ns["session_quarantine"]["next"] = {"new.rom"}
@@ -168,15 +207,11 @@ class SupervisorPreparationTests(unittest.TestCase):
         for frozen in (False, True):
             for trace in (None, "tag"):
                 first, second = self.launch(
-                    frozen,
-                    trace,
-                    {"日本語": {"b.zip", "a.zip"}, "empty": set()},
-                    {"Z", "A"}
+                    frozen, trace, {"日本語": {"b.zip", "a.zip"}, "empty": set()}, {"Z", "A"}
                 )
                 cmd, env = first[0]
                 self.assertEqual(
-                    cmd[:2],
-                    ["python.exe", "--worker"] if frozen else ["python.exe", "-u"]
+                    cmd[:2], ["python.exe", "--worker"] if frozen else ["python.exe", "-u"]
                 )
                 self.assertEqual(json.loads(env["QUARANTINE"]), {"日本語": ["a.zip", "b.zip"]})
                 self.assertEqual(json.loads(env["DISABLED"]), ["A", "Z"])
@@ -189,6 +224,7 @@ class SupervisorPreparationTests(unittest.TestCase):
         self.assertEqual(json.loads(first[0][1]["QUARANTINE"]), {})
         first, _ = self.launch(False, None, {"A": {"x", 1}}, set())
         self.assertEqual(first[1][0], "TypeError")
+
 
 if __name__ == "__main__":
     unittest.main()

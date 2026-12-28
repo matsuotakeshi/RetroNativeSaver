@@ -13,8 +13,7 @@ class OrientationTests(unittest.TestCase):
                     data = bytes(65532) + bytes([flag, 0, 0, 0])
                     path.write_bytes(data)
                     self.assertEqual(
-                        orientation_from_rom(path),
-                        "portrait" if flag & 1 else "landscape"
+                        orientation_from_rom(path), "portrait" if flag & 1 else "landscape"
                     )
                     self.assertEqual(path.read_bytes(), data)
 
