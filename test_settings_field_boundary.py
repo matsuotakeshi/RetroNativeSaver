@@ -29,3 +29,16 @@ class SettingsFieldBoundaryTests(unittest.TestCase):
             self.assertEqual(field.parse("2"), 2.0)
             with self.assertRaises(ValueError):
                 field.parse("a.exe")
+
+    def test_product_schema_is_appended_to_common_fields(self):
+        from product_settings import PRODUCT_FIELDS
+
+        fields = (
+            *settings_store.GENERAL,
+            *settings_store.TITLE,
+            *settings_store.GROUP,
+            *PRODUCT_FIELDS,
+        )
+        self.assertEqual(list(settings_store.FIELDS), [field.path for field in fields])
+        for field in PRODUCT_FIELDS:
+            self.assertIs(settings_store.FIELDS[field.path], field)
