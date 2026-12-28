@@ -13,10 +13,14 @@ class FavoriteTitleTests(unittest.TestCase):
             root = Path(tmp)
             (root / "metadata").mkdir()
             for sid, db in [("arcade", "fbneo"), ("fbneo", "fbneo"), ("mame", "mame")]:
-                (root / f'metadata/{db}_titles.json').write_text(
-                    json.dumps({"titles": {"SF2.zip": "ストリートファイターII"}}), encoding="utf-8-sig")
+                (root / f"metadata/{db}_titles.json").write_text(
+                    json.dumps({"titles": {"SF2.zip": "ストリートファイターII"}}),
+                    encoding="utf-8-sig",
+                )
                 titles = load_titles(root, {"id": sid})
-                self.assertEqual(display_title(r"C:\ROMs\SF2.ZIP", titles), "ストリートファイターII")
+                self.assertEqual(
+                    display_title(r"C:\ROMs\SF2.ZIP", titles), "ストリートファイターII"
+                )
                 self.assertEqual(display_title(r"C:\ROMs\unknown.zip", titles), "unknown.zip")
 
     def test_custom_plain_database_and_invalid_fallback(self):
@@ -36,7 +40,12 @@ class FavoriteTitleTests(unittest.TestCase):
             (root / "roms/sub").mkdir(parents=True)
             for name in ["sf2.zip", "unknown.7z", "ignored.txt", "sub/sf2.zip"]:
                 (root / "roms" / name).touch()
-            system = {"id": "mame", "rom_dir": "roms", "extensions": [".zip", ".7z"], "recursive": False}
+            system = {
+                "id": "mame",
+                "rom_dir": "roms",
+                "extensions": [".zip", ".7z"],
+                "recursive": False,
+            }
             rows = rom_rows(root, system, {"sf2": "Street Fighter II"})
             self.assertEqual(len(rows), 2)
             self.assertEqual(rows[0][0], "Street Fighter II")

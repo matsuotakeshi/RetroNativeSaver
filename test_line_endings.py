@@ -10,12 +10,23 @@ from tools.check_line_endings import check, expected_eol, valid_worktree_bytes
 
 class LineEndingTests(unittest.TestCase):
     def test_managed_and_protected_paths(self):
-        for path in ("native_saver.py", "tools/tool.py", "systems.example/nes.json", ".editorconfig"):
+        for path in (
+            "native_saver.py",
+            "tools/tool.py",
+            "systems.example/nes.json",
+            ".editorconfig",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(expected_eol(path), "lf")
         self.assertEqual(expected_eol("build.bat"), "crlf")
         self.assertEqual(expected_eol("tools/run.cmd"), "crlf")
-        for path in ("tests_fixtures/old.py", "third_party/a.md", "cores/core.txt", "LICENSE", "a.zip"):
+        for path in (
+            "tests_fixtures/old.py",
+            "third_party/a.md",
+            "cores/core.txt",
+            "LICENSE",
+            "a.zip",
+        ):
             with self.subTest(path=path):
                 self.assertIsNone(expected_eol(path))
 

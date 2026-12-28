@@ -7,54 +7,53 @@ from independent_slots import duration_seconds, fade_alpha, select_slot
 class IndependentTests(unittest.TestCase):
     def setUp(self):
         self.a = dict(
-            id="a",
-            name="A",
-            max_concurrent=1,
-            resource_group="heavy_cd",
-            resource_weight=2
+            id="a", name="A", max_concurrent=1, resource_group="heavy_cd", resource_weight=2
         )
         self.b = dict(
-            id="b",
-            name="B",
-            max_concurrent=2,
-            resource_group="heavy_cd",
-            resource_weight=1
+            id="b", name="B", max_concurrent=2, resource_group="heavy_cd", resource_weight=1
         )
         self.c = dict(id="c", name="C", max_concurrent=8)
         self.systems = [self.a, self.b, self.c]
-        self.catalogs = {s["id"]: [
-            Path(s["id"] + "1.zip"),
-            Path(s["id"] + "2.zip")
-        ] for s in self.systems}
+        self.catalogs = {
+            s["id"]: [Path(s["id"] + "1.zip"), Path(s["id"] + "2.zip")] for s in self.systems
+        }
         self.cfg = {"resource_groups": {"heavy_cd": {"max_weight": 3}}}
 
     def choose(self, index, occupied=(), banned=frozenset(), suspended=frozenset()):
-        return select_slot(index, self.systems, self.catalogs, self.cfg, occupied,
-                           [(self.a, Path("a1.zip"))], banned, suspended, random.Random(2))
+        return select_slot(
+            index,
+            self.systems,
+            self.catalogs,
+            self.cfg,
+            occupied,
+            [(self.a, Path("a1.zip"))],
+            banned,
+            suspended,
+            random.Random(2),
+        )
 
     def test_per_tile_duration_is_bounded_and_varied(self):
         rng = random.Random(12)
-        values = [duration_seconds(
-            dict(cycle_seconds=180, independent_jitter_seconds=60),
-            rng
-        ) for _ in range(100)]
+        values = [
+            duration_seconds(dict(cycle_seconds=180, independent_jitter_seconds=60), rng)
+            for _ in range(100)
+        ]
         self.assertTrue(all(120 <= x <= 240 for x in values))
         self.assertGreater(len(set(values)), 90)
         self.assertEqual(
-            duration_seconds(dict(cycle_seconds=180, independent_jitter_seconds=0)),
-            180
+            duration_seconds(dict(cycle_seconds=180, independent_jitter_seconds=0)), 180
         )
         self.assertEqual(duration_seconds(dict(cycle_seconds=-10, independent_jitter_seconds=1)), 5)
         with self.assertRaises(ValueError):
             duration_seconds(dict(cycle_seconds=float("nan")))
 
     def test_fade_at_start_middle_end(self):
-        self.assertEqual(fade_alpha(0, 180, .8), 255)
-        self.assertEqual(fade_alpha(90, 180, .8), 0)
-        self.assertEqual(fade_alpha(180, 180, .8), 255)
-        self.assertEqual(fade_alpha(200, 180, .8), 255)
+        self.assertEqual(fade_alpha(0, 180, 0.8), 255)
+        self.assertEqual(fade_alpha(90, 180, 0.8), 0)
+        self.assertEqual(fade_alpha(180, 180, 0.8), 255)
+        self.assertEqual(fade_alpha(200, 180, 0.8), 255)
         self.assertEqual(fade_alpha(180, 180, 0), 0)
-        self.assertAlmostEqual(fade_alpha(179.6, 180, .8), 128, delta=1)
+        self.assertAlmostEqual(fade_alpha(179.6, 180, 0.8), 128, delta=1)
 
     def test_top_left_prefers_favorite_and_reserves_weight(self):
         first = self.choose(0)
@@ -85,8 +84,17 @@ class IndependentTests(unittest.TestCase):
         for _ in range(200):
             index = rng.randrange(len(slots))
             slots[index] = None
-            slots[index] = select_slot(index, self.systems, self.catalogs, self.cfg,
-                [s for s in slots if s], [(self.a, Path("a1.zip"))], set(), set(), rng)
+            slots[index] = select_slot(
+                index,
+                self.systems,
+                self.catalogs,
+                self.cfg,
+                [s for s in slots if s],
+                [(self.a, Path("a1.zip"))],
+                set(),
+                set(),
+                rng,
+            )
             occupied = [s for s in slots if s]
             self.assertLessEqual(sum(s.get("resource_weight", 0) for s, _ in occupied), 3)
             self.assertLessEqual(sum(s["id"] == "a" for s, _ in occupied), 1)

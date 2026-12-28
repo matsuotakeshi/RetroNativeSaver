@@ -1,4 +1,5 @@
 """Freeze monitor decisions without invoking Windows process termination."""
+
 import copy
 import random
 import unittest
@@ -22,7 +23,7 @@ class MonitorCompatibilityTests(unittest.TestCase):
                 original = copy.deepcopy(snapshot)
                 self.assertEqual(
                     outcome(progress_key, snapshot, "RUN_ENTER"),
-                    outcome(old.progress_key, snapshot, "RUN_ENTER")
+                    outcome(old.progress_key, snapshot, "RUN_ENTER"),
                 )
                 self.assertEqual(snapshot, original)
         self.assertEqual(progress_key({}, "START_ENTER"), ("START_ENTER", 0, 0, "", "", 0, 0))
@@ -31,18 +32,19 @@ class MonitorCompatibilityTests(unittest.TestCase):
         snapshot = dict(cycle=1, slot=2, system="PS2", rom="Game", loop_count=3, call_count=4)
         initial = progress_key(snapshot, "RUN_ENTER")
         self.assertEqual(
-            initial,
-            progress_key(dict(snapshot, raw="new", timestamp=999), "RUN_ENTER")
+            initial, progress_key(dict(snapshot, raw="new", timestamp=999), "RUN_ENTER")
         )
         for field in snapshot:
             value = snapshot[field]
-            changed = dict(snapshot, **{field: value+1 if isinstance(value, int) else value+"x"})
+            changed = dict(
+                snapshot, **{field: value + 1 if isinstance(value, int) else value + "x"}
+            )
             self.assertNotEqual(initial, progress_key(changed, "RUN_ENTER"))
         self.assertNotEqual(initial, progress_key(snapshot, "START_ENTER"))
 
     def test_tile_and_parent_share_default_timeout(self):
         for ready in (True, False):
-            record = dict(ready=ready, spawned=0., progress=30.)
+            record = dict(ready=ready, spawned=0.0, progress=30.0)
             for now in (0, 14.99, 15, 30, 44.99, 45, 45.01, 60):
                 self.assertEqual(tile_hung(record, {}, now), old.tile_hung(record, {}, now))
         self.assertFalse(tile_hung(dict(ready=True, spawned=0, progress=0), {}, 14.99))
@@ -53,12 +55,15 @@ class MonitorCompatibilityTests(unittest.TestCase):
         self.assertIsNone(watchdog_timeout("SLOT_POWER_IDLE", {}))
 
     def test_parent_and_tile_explicit_timeout_boundaries_match(self):
-        for cfg in ({}, {"worker_run_hang_timeout_seconds": 2, "worker_start_hang_timeout_seconds": 1},
-                    {"worker_run_hang_timeout_seconds": 30, "worker_start_hang_timeout_seconds": 80}):
+        for cfg in (
+            {},
+            {"worker_run_hang_timeout_seconds": 2, "worker_start_hang_timeout_seconds": 1},
+            {"worker_run_hang_timeout_seconds": 30, "worker_start_hang_timeout_seconds": 80},
+        ):
             for ready, phase in ((True, "RUN_ENTER"), (False, "START_ENTER")):
                 limit = watchdog_timeout(phase, cfg)
                 record = dict(ready=ready, progress=0, spawned=0)
-                self.assertFalse(tile_hung(record, cfg, limit-.001))
+                self.assertFalse(tile_hung(record, cfg, limit - 0.001))
                 self.assertTrue(tile_hung(record, cfg, limit))
 
     def test_tile_invalid_config_evaluation_order(self):
@@ -67,19 +72,17 @@ class MonitorCompatibilityTests(unittest.TestCase):
             for start in values:
                 for record in ({}, dict(ready=True, progress=0), dict(ready=False, spawned=0)):
                     cfg = dict(
-                        worker_run_hang_timeout_seconds=run,
-                        worker_start_hang_timeout_seconds=start
+                        worker_run_hang_timeout_seconds=run, worker_start_hang_timeout_seconds=start
                     )
                     self.assertEqual(
-                        outcome(tile_hung, record, cfg, 50),
-                        outcome(old.tile_hung, record, cfg, 50)
+                        outcome(tile_hung, record, cfg, 50), outcome(old.tile_hung, record, cfg, 50)
                     )
         # Both timeouts are parsed before readiness is inspected, even if unused.
         result = outcome(
             tile_hung,
             dict(ready=True, progress=0),
             dict(worker_start_hang_timeout_seconds="bad"),
-            50
+            50,
         )
         self.assertEqual(result[1], "ValueError")
 
@@ -91,11 +94,10 @@ class MonitorCompatibilityTests(unittest.TestCase):
                 "SLOT_RUNNING",
                 "",
                 None,
-                " SLOT_COMPLETE "
+                " SLOT_COMPLETE ",
             ):
                 self.assertEqual(
-                    tile_exit_status(code, phase, 75),
-                    old.tile_exit_status(code, phase, 75)
+                    tile_exit_status(code, phase, 75), old.tile_exit_status(code, phase, 75)
                 )
         self.assertEqual(tile_exit_status(0, "SLOT_USER_EXIT", 75), "user_exit")
         self.assertEqual(tile_exit_status(75, "SLOT_COMPLETE", 75), "complete")
@@ -108,11 +110,11 @@ class MonitorCompatibilityTests(unittest.TestCase):
             record = dict(
                 ready=rng.choice([True, False, 0, 1]),
                 spawned=rng.uniform(-10, 100),
-                progress=rng.uniform(-10, 100)
+                progress=rng.uniform(-10, 100),
             )
             cfg = dict(
                 worker_run_hang_timeout_seconds=rng.uniform(-5, 100),
-                worker_start_hang_timeout_seconds=rng.uniform(-5, 100)
+                worker_start_hang_timeout_seconds=rng.uniform(-5, 100),
             )
             now = rng.uniform(-10, 200)
             before = copy.deepcopy((record, cfg))

@@ -1,4 +1,5 @@
 """Regression: keyboard closes HWND before scheduler cleanup starts."""
+
 import ast
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,19 +10,30 @@ import process_cleanup
 
 class ClosedWindowCleanupTests(unittest.TestCase):
     def dispose(self, win, slots):
-        tree = ast.parse(Path(__file__).with_name("independent_slots.py").read_text(encoding="utf-8"))
+        tree = ast.parse(
+            Path(__file__).with_name("independent_slots.py").read_text(encoding="utf-8")
+        )
         run = next(n for n in tree.body if getattr(n, "name", "") == "run_scheduler")
         fn = next(n for n in run.body if getattr(n, "name", "") == "dispose")
         remove = Mock()
-        ns = dict(win=win, slots=slots, exit_record=Mock(), retain=process_cleanup.retain,
-                close_trace=process_cleanup.close_trace, shutil=SimpleNamespace(rmtree=remove))
+        ns = dict(
+            win=win,
+            slots=slots,
+            exit_record=Mock(),
+            retain=process_cleanup.retain,
+            close_trace=process_cleanup.close_trace,
+            shutil=SimpleNamespace(rmtree=remove),
+        )
         exec(compile(ast.Module(body=[fn], type_ignores=[]), "<actual dispose>", "exec"), ns)
         return ns["dispose"], remove
 
     def test_closed_window_cleanup_finishes_and_reaps_every_child(self):
         for reason in ("key-down", "system-key-down", "mouse-move", "tile-user-exit", "WM_CLOSE"):
-            win = SimpleNamespace(should_close=True, exit_reason=reason,
-                present=Mock(side_effect=RuntimeError("GetClientRect failed (destroyed HWND)")))
+            win = SimpleNamespace(
+                should_close=True,
+                exit_reason=reason,
+                present=Mock(side_effect=RuntimeError("GetClientRect failed (destroyed HWND)")),
+            )
             records = [dict(proc=Mock(), trace=Mock(), content_dir=str(i)) for i in range(3)]
             for r in records:
                 r["proc"].poll.return_value = None
@@ -31,13 +43,9 @@ class ClosedWindowCleanupTests(unittest.TestCase):
             kernel.CloseHandle.return_value = True
             temp = Mock()
             process_cleanup.cleanup_scheduler(
-                SimpleNamespace(kernel32=kernel),
-                1,
-                slots,
-                dispose,
-                temp
+                SimpleNamespace(kernel32=kernel), 1, slots, dispose, temp
             )
-            self.assertEqual(slots, [None]*3)
+            self.assertEqual(slots, [None] * 3)
             self.assertEqual(remove.call_count, 3)
             win.present.assert_not_called()
             temp.cleanup.assert_called_once()
