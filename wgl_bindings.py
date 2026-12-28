@@ -1,4 +1,5 @@
 """OpenGL function signatures; the context retains function ownership."""
+
 from ctypes import POINTER, c_int, c_uint, c_void_p
 
 
@@ -11,7 +12,12 @@ def bind_gl_functions(self):
     )
     self.glFramebufferTexture2D = self._load_gl(
         b"glFramebufferTexture2D",
-        None, c_uint, c_uint, c_uint, c_uint, c_int
+        None,
+        c_uint,
+        c_uint,
+        c_uint,
+        c_uint,
+        c_int,
     )
     self.glCheckFramebufferStatus = self._load_gl(
         b"glCheckFramebufferStatus", c_uint, c_uint
@@ -29,8 +35,15 @@ def bind_gl_functions(self):
     self.glTexImage2D = self._load_gl(
         b"glTexImage2D",
         None,
-        c_uint, c_int, c_int, c_int, c_int, c_int,
-        c_uint, c_uint, c_void_p,
+        c_uint,
+        c_int,
+        c_int,
+        c_int,
+        c_int,
+        c_int,
+        c_uint,
+        c_uint,
+        c_void_p,
     )
     self.glTexParameteri = self._load_gl(
         b"glTexParameteri", None, c_uint, c_uint, c_int
@@ -50,10 +63,13 @@ def bind_gl_functions(self):
     )
     self.glFramebufferRenderbuffer = self._load_gl(
         b"glFramebufferRenderbuffer",
-        None, c_uint, c_uint, c_uint, c_uint
+        None,
+        c_uint,
+        c_uint,
+        c_uint,
+        c_uint,
     )
     self.glDeleteRenderbuffers = self._load_gl(
         b"glDeleteRenderbuffers", None, c_int, POINTER(c_uint)
     )
     self.glBindBuffer = self._load_gl(b"glBindBuffer", None, c_uint, c_uint)
-

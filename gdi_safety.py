@@ -1,5 +1,7 @@
 """Checked GDI calls and best-effort cleanup with retained failed handles."""
+
 import ctypes
+
 
 class GDIError(OSError):
     pass
@@ -14,8 +16,9 @@ def checked(name, function, *args, invalid=(None, 0)):
 
 
 def selected(function, dc, obj):
-    return checked('SelectObject', function, dc, obj,
-                   invalid=(None, 0, -1, ctypes.c_void_p(-1).value))
+    return checked(
+        "SelectObject", function, dc, obj, invalid=(None, 0, -1, ctypes.c_void_p(-1).value)
+    )
 
 
 def release(name, function, *args):
@@ -38,15 +41,15 @@ def dispose_bitmap(owner, api, dc_name, bitmap_name, old_name):
             restored = True
         except Exception as exc:
             print(f'[gdi-cleanup] bitmap deselection: {exc}', flush=True)
-    if bitmap and restored and release('DeleteObject', api.DeleteObject, bitmap):
+    if bitmap and restored and release("DeleteObject", api.DeleteObject, bitmap):
         setattr(owner, bitmap_name, None)
         bitmap = None
-    if dc and release('DeleteDC', api.DeleteDC, dc):
+    if dc and release("DeleteDC", api.DeleteDC, dc):
         setattr(owner, dc_name, None)
         setattr(owner, old_name, None)
         dc = None
     # A failed deselection no longer blocks deletion after its DC is gone.
-    if bitmap and not dc and release('DeleteObject', api.DeleteObject, bitmap):
+    if bitmap and not dc and release("DeleteObject", api.DeleteObject, bitmap):
         setattr(owner, bitmap_name, None)
     if not dc:
         setattr(owner, old_name, None)
@@ -54,17 +57,17 @@ def dispose_bitmap(owner, api, dc_name, bitmap_name, old_name):
 
 
 def dispose_fonts(owner, api):
-    for name in ('overlay_system_font', 'overlay_game_font'):
+    for name in ("overlay_system_font", "overlay_game_font"):
         font = getattr(owner, name)
-        if font and release('DeleteObject', api.DeleteObject, font):
+        if font and release("DeleteObject", api.DeleteObject, font):
             setattr(owner, name, None)
 
 
 def release_dc(api, hwnd, dc, owner=None):
-    if dc and not release('ReleaseDC', api.ReleaseDC, hwnd, dc):
-        if not release('ReleaseDC', api.ReleaseDC, hwnd, dc):
+    if dc and not release("ReleaseDC", api.ReleaseDC, hwnd, dc):
+        if not release("ReleaseDC", api.ReleaseDC, hwnd, dc):
             if owner is not None:
-                pending = getattr(owner, '_pending_window_dcs', [])
+                pending = getattr(owner, "_pending_window_dcs", [])
                 if (hwnd, dc) not in pending:
                     pending.append((hwnd, dc))
                 owner._pending_window_dcs = pending
@@ -73,7 +76,7 @@ def release_dc(api, hwnd, dc, owner=None):
 
 
 def release_pending_dcs(owner, api):
-    pending = getattr(owner, '_pending_window_dcs', [])
+    pending = getattr(owner, "_pending_window_dcs", [])
     owner._pending_window_dcs = []
     for hwnd, dc in pending:
         release_dc(api, hwnd, dc, owner)
@@ -81,5 +84,5 @@ def release_pending_dcs(owner, api):
 
 def require_released_window_dcs(owner, api):
     release_pending_dcs(owner, api)
-    if getattr(owner, '_pending_window_dcs', []):
-        raise GDIError('Previous window DC could not be released; refusing another allocation')
+    if getattr(owner, "_pending_window_dcs", []):
+        raise GDIError("Previous window DC could not be released; refusing another allocation")

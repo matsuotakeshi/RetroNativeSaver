@@ -1,4 +1,5 @@
 """Small checks for frontend-owned WGL/GL resources."""
+
 from ctypes import byref, c_uint
 
 
@@ -25,13 +26,14 @@ def attempt(operation, call, *args):
 
 def close_resources(owner, gl, user):
     """Retain failed handles and their DC/window dependencies for a later close."""
+
     def delete_objects(fields):
         # Only inspect GL errors while disposing resources in our own context.
         for _ in range(32):
             if not gl.glGetError():
                 break
         else:
-            print('[wgl-cleanup] persistent GL errors; deferring object deletion', flush=True)
+            print("[wgl-cleanup] persistent GL errors; deferring object deletion", flush=True)
             return
         for field, function in fields:
             value = getattr(owner, field, 0)
@@ -48,35 +50,46 @@ def close_resources(owner, gl, user):
         handle = getattr(owner, field, None)
         if not handle:
             return
-        if objects and attempt('wglMakeCurrent', gl.wglMakeCurrent, owner.hdc, handle):
+        if objects and attempt("wglMakeCurrent", gl.wglMakeCurrent, owner.hdc, handle):
             try:
                 delete_objects(objects)
             except Exception as exc:
                 print(f'[wgl-cleanup] GL cleanup: {exc}', flush=True)
         # DeleteContext also detaches a context current on this thread. Even if
         # explicit detach fails, try deletion; never clear a failed handle.
-        attempt('wglMakeCurrent(detach)', gl.wglMakeCurrent, None, None)
-        if attempt('wglDeleteContext', gl.wglDeleteContext, handle):
+        attempt("wglMakeCurrent(detach)", gl.wglMakeCurrent, None, None)
+        if attempt("wglDeleteContext", gl.wglDeleteContext, handle):
             setattr(owner, field, None)
             for name, _ in objects:
                 setattr(owner, name, 0)
 
-    context('frontend_hglrc', [('frontend_read_fbo', 'glDeleteFramebuffers')])
+    context("frontend_hglrc", [("frontend_read_fbo", "glDeleteFramebuffers")])
     # Keep the core context while a shared frontend survives: shared textures
     # otherwise have no tracked context through which to retry deletion.
-    if not getattr(owner, 'frontend_hglrc', None):
-        context('core_hglrc', [('fbo', 'glDeleteFramebuffers'),
-                             ('depth_stencil_rb', 'glDeleteRenderbuffers'),
-                             ('color_tex', 'glDeleteTextures')])
-    context('_bootstrap_hglrc', [])
-    live = any(getattr(owner, name, None) for name in
-               ('frontend_hglrc', 'core_hglrc', '_bootstrap_hglrc'))
-    if not getattr(owner, 'frontend_hglrc', None):
+    if not getattr(owner, "frontend_hglrc", None):
+        context(
+            "core_hglrc",
+            [
+                ("fbo", "glDeleteFramebuffers"),
+                ("depth_stencil_rb", "glDeleteRenderbuffers"),
+                ("color_tex", "glDeleteTextures"),
+            ],
+        )
+    context("_bootstrap_hglrc", [])
+    live = any(
+        getattr(owner, name, None)
+        for name in ("frontend_hglrc", "core_hglrc", "_bootstrap_hglrc")
+    )
+    if not getattr(owner, "frontend_hglrc", None):
         owner.shared_context_enabled = False
     if not live:
-        if owner.hdc and attempt('ReleaseDC', user.ReleaseDC, owner.hwnd, owner.hdc):
+        if owner.hdc and attempt("ReleaseDC", user.ReleaseDC, owner.hwnd, owner.hdc):
             owner.hdc = None
-        if not owner.hdc and owner.hwnd and attempt('DestroyWindow', user.DestroyWindow, owner.hwnd):
+        if (
+            not owner.hdc
+            and owner.hwnd
+            and attempt("DestroyWindow", user.DestroyWindow, owner.hwnd)
+        ):
             owner.hwnd = None
     owner._ready = False
     return not live and not owner.hdc and not owner.hwnd
