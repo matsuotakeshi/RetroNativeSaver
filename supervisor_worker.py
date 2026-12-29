@@ -163,3 +163,39 @@ def observe_worker_exit(
             )
 
     return code, unsigned_code, snapshot, native_crash_codes
+
+
+def worker_exit_code(
+    code: int,
+    unsigned_code: int,
+    snapshot,
+    watchdog,
+    native_crash_codes,
+    restart_budget,
+    *,
+    restart_exit_code: int,
+) -> int | None:
+    """Return None to recycle the worker, or the supervisor's terminal exit code."""
+    if code == restart_exit_code or unsigned_code in native_crash_codes:
+        if not restart_budget.allow(code, snapshot, watchdog.watchdog_triggered):
+            print(
+                "[supervisor] repeated abnormal worker exits; closing session",
+                flush=True,
+            )
+            return 1
+
+    if code == restart_exit_code:
+        print("[supervisor] worker recycle -> next cycle", flush=True)
+        return None
+
+    # Native libretro cores can terminate the worker with a Windows
+    # structured-exception status instead of returning a Python exception.
+    if unsigned_code in native_crash_codes:
+        print(
+            f"[supervisor] native worker crash 0x{unsigned_code:08X}; restarting worker",
+            flush=True,
+        )
+        return None
+
+    print(f"[supervisor] worker exit code={code}", flush=True)
+    return code
