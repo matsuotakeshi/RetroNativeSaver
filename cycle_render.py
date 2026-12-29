@@ -141,3 +141,45 @@ def present_cycle(
         )
     win.present()
     return now_mono, elapsed
+
+
+def cycle_heartbeat(
+    now,
+    next_heartbeat,
+    interval,
+    cycle_number,
+    elapsed,
+    render_loop_count,
+    run_frame_call_count,
+    active_slots,
+    slot_runtime_contexts,
+):
+    """Report a heartbeat only when due; schedule from the actual sample."""
+    if now >= next_heartbeat:
+        if slot_runtime_contexts:
+            hb_system, hb_rom = slot_runtime_contexts[-1]
+        else:
+            hb_system, hb_rom = ("?", "?")
+        print(
+            f"[heartbeat] cycle={cycle_number} "
+            f"elapsed={elapsed:.1f}s "
+            f"render_loops={render_loop_count} "
+            f"run_frame_calls={run_frame_call_count} "
+            f"active_slots={active_slots} "
+            f"last_slot={active_slots} "
+            f"[{hb_system}] {hb_rom}",
+            flush=True,
+        )
+        return now + interval
+    return next_heartbeat
+
+
+def pace_cycle(next_t, step):
+    """Advance the ordinary cycle deadline, retaining its 250 ms catch-up limit."""
+    next_t += step
+    delay = next_t - time.perf_counter()
+    if delay > 0:
+        time.sleep(delay)
+    elif delay < -0.25:
+        next_t = time.perf_counter()
+    return next_t

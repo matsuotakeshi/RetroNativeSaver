@@ -4,7 +4,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from cycle_render import run_core_frames, present_cycle
+from cycle_render import cycle_heartbeat, pace_cycle, run_core_frames, present_cycle
 
 
 def run_cycles(
@@ -153,7 +153,7 @@ def run_cycles(
                 # slots, the remaining slots simply stay black.
                 from runtime_policy import cycle_frame_timing, cycle_fade_alpha
 
-                fps, step = cycle_frame_timing(av_infos)
+                _, step = cycle_frame_timing(av_infos)
                 next_t = time.perf_counter()
                 cycle_started = time.monotonic()
                 next_heartbeat = cycle_started + runtime_heartbeat_seconds
@@ -212,23 +212,17 @@ def run_cycles(
                         cycle_fade_alpha=cycle_fade_alpha,
                     )
 
-                    if now_mono >= next_heartbeat:
-                        if slot_runtime_contexts:
-                            hb_system, hb_rom = slot_runtime_contexts[-1]
-                        else:
-                            hb_system, hb_rom = ("?", "?")
-
-                        print(
-                            f"[heartbeat] cycle={cycle_number} "
-                            f"elapsed={elapsed:.1f}s "
-                            f"render_loops={render_loop_count} "
-                            f"run_frame_calls={run_frame_call_count} "
-                            f"active_slots={len(cores)} "
-                            f"last_slot={len(cores)} "
-                            f"[{hb_system}] {hb_rom}",
-                            flush=True,
-                        )
-                        next_heartbeat = now_mono + runtime_heartbeat_seconds
+                    next_heartbeat = cycle_heartbeat(
+                        now_mono,
+                        next_heartbeat,
+                        runtime_heartbeat_seconds,
+                        cycle_number,
+                        elapsed,
+                        render_loop_count,
+                        run_frame_call_count,
+                        len(cores),
+                        slot_runtime_contexts,
+                    )
 
                     if cycle_enabled and elapsed >= cycle_seconds:
                         print(f"[cycle] switching after {elapsed:.1f}s")
@@ -246,12 +240,7 @@ def run_cycles(
                             hard_exit_process(WORKER_RESTART_EXIT_CODE)
                         break
 
-                    next_t += step
-                    delay = next_t - time.perf_counter()
-                    if delay > 0:
-                        time.sleep(delay)
-                    elif delay < -0.25:
-                        next_t = time.perf_counter()
+                    next_t = pace_cycle(next_t, step)
 
             finally:
                 from cycle_cleanup import close_cycle

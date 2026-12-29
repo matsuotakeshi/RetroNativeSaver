@@ -8,6 +8,32 @@ import cycle_render
 
 
 class CycleRenderTests(unittest.TestCase):
+    def test_heartbeat_uses_actual_sample_and_last_slot(self):
+        with patch("builtins.print") as output:
+            args = (3.0, 4, 9.0, 20, 40, 2, [("A", "a"), ("B", "b")])
+            self.assertEqual(cycle_render.cycle_heartbeat(9.0, 10.0, *args), 10.0)
+            output.assert_not_called()
+            self.assertEqual(cycle_render.cycle_heartbeat(12.0, 10.0, *args), 15.0)
+            output.assert_called_once_with(
+                "[heartbeat] cycle=4 elapsed=9.0s render_loops=20 run_frame_calls=40 "
+                "active_slots=2 last_slot=2 [B] b",
+                flush=True,
+            )
+
+    def test_cycle_pacing_keeps_deadline_until_strictly_over_quarter_second_behind(self):
+        with (
+            patch.object(
+                cycle_render.time, "perf_counter", side_effect=[1.0, 1.5, 1.51, 1.52]
+            ) as clock,
+            patch.object(cycle_render.time, "sleep") as sleep,
+        ):
+            self.assertEqual(cycle_render.pace_cycle(1.0, 0.25), 1.25)
+            sleep.assert_called_once_with(0.25)
+            self.assertEqual(cycle_render.pace_cycle(1.0, 0.25), 1.25)
+            self.assertEqual(cycle_render.pace_cycle(1.0, 0.25), 1.52)
+            self.assertEqual(clock.call_count, 4)
+            sleep.assert_called_once()
+
     def test_trace_counter_and_native_failure(self):
         events = []
         error = OSError("native")
