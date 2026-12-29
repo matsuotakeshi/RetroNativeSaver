@@ -127,6 +127,8 @@ def bind_window(kernel32, user32, gdi32):
     user32.InvalidateRect.restype = c_bool
     user32.RedrawWindow.argtypes = [HWND, POINTER(RECT), c_void_p, c_uint]
     user32.RedrawWindow.restype = c_bool
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = HWND
     user32.SetForegroundWindow.argtypes = [HWND]
     user32.SetForegroundWindow.restype = c_bool
 

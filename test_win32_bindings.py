@@ -19,6 +19,8 @@ class Win32BindingTests(unittest.TestCase):
         self.assertIs(kernel.GetModuleHandleW.restype, abi.HINSTANCE)
         self.assertIs(user.CreateWindowExW.restype, abi.HWND)
         self.assertIs(user.GetDC.restype, abi.HDC)
+        self.assertEqual(user.GetForegroundWindow.argtypes, [])
+        self.assertIs(user.GetForegroundWindow.restype, abi.HWND)
         self.assertEqual(
             user.DefWindowProcW.argtypes, [abi.HWND, ctypes.c_uint, abi.WPARAM, abi.LPARAM]
         )

@@ -882,6 +882,10 @@ def main():
         win.saver_controls = ForwardKeys(user32)  # consume reserved keys until scheduler is ready
     if startup.measure("worker_window_create", win.create) is False:
         return 0
+    if launch_mode == "screen" and fullscreen and not preview_mode:
+        from saver_controls import request_saver_input_focus
+
+        request_saver_input_focus(user32, win.hwnd, "worker")
 
     from tile_layout import initial_window_layout
 
@@ -1156,6 +1160,11 @@ def supervisor_main():
                     user32, proc.pid if proc is not None and proc.poll() is None else None
                 ),
             )
+
+        if backdrop is not None and launch_mode == "screen":
+            from saver_controls import request_saver_input_focus
+
+            request_saver_input_focus(user32, backdrop.hwnd, "backdrop")
 
         if backdrop is not None and supervisor_cfg.get("supervisor_watchdog_enabled", True):
             try:

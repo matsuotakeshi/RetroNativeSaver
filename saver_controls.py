@@ -52,6 +52,24 @@ class ForwardKeys:
         return False if key == ENTER else None
 
 
+def request_saver_input_focus(user32, hwnd, role):
+    """Request activation of our own fullscreen window once, respecting Windows policy."""
+    if not hwnd or not user32.IsWindow(hwnd):
+        return False
+    try:
+        before = user32.GetForegroundWindow()
+        requested = before == hwnd or bool(user32.SetForegroundWindow(hwnd))
+        after = user32.GetForegroundWindow()
+    except OSError as exc:
+        input_diagnostic(f"[input-diag] focus role={role} error={exc}")
+        return False
+    input_diagnostic(
+        f"[input-diag] focus role={role} hwnd={hwnd} before={before} "
+        f"requested={requested} after={after}",
+    )
+    return after == hwnd
+
+
 def window_for_process(user32, pid):
     """Only route to the currently owned worker PID and our window class."""
     if not pid:
