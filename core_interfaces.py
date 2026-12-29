@@ -1,9 +1,44 @@
 """Libretro environment interface registration; callback references stay on the core owner."""
 
 import ctypes
-from ctypes import POINTER, c_void_p
+from ctypes import POINTER, c_bool, c_char_p, c_uint, c_void_p
 
 from libretro_abi import (
+    RETRO_ENVIRONMENT_GET_CAN_DUPE,
+    RETRO_ENVIRONMENT_SET_ROTATION,
+    RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE,
+    RETRO_ENVIRONMENT_SET_CONTROLLER_INFO,
+    RETRO_ENVIRONMENT_GET_FASTFORWARDING,
+    RETRO_ENVIRONMENT_GET_INPUT_BITMASKS,
+    RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY,
+    RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,
+    RETRO_ENVIRONMENT_GET_VARIABLE,
+    RETRO_ENVIRONMENT_SET_VARIABLES,
+    RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,
+    RETRO_ENVIRONMENT_GET_CORE_ASSETS_DIRECTORY,
+    RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY,
+    RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO,
+    RETRO_ENVIRONMENT_SET_GEOMETRY,
+    RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION,
+    RETRO_ENVIRONMENT_SET_HW_RENDER,
+    RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER,
+    RETRO_HW_CONTEXT_NONE,
+    RETRO_ENVIRONMENT_SET_CORE_OPTIONS,
+    RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL,
+    RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY,
+    RETRO_ENVIRONMENT_GET_LOG_INTERFACE,
+    RETRO_ENVIRONMENT_GET_PERF_INTERFACE,
+    RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK,
+    RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE,
+    RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION,
+    RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE,
+    RETRO_ENVIRONMENT_SET_SAVE_STATE_IN_BACKGROUND,
+    RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT,
+    RETRO_PIXEL_FORMAT_0RGB1555,
+    RETRO_PIXEL_FORMAT_XRGB8888,
+    RETRO_PIXEL_FORMAT_RGB565,
+    RetroGameGeometry,
+    RetroSystemAVInfo,
     RETRO_HW_CONTEXT_OPENGL,
     RETRO_HW_CONTEXT_OPENGL_CORE,
     RetroLogPrintfCallback,
@@ -219,3 +254,171 @@ def get_variable(self, data):
         var_ptr[0].value = None
 
     return True
+
+
+def handle_environment(self, cmd, data, env_names):
+    if self.env_trace_frames > 0 and 0 < self._run_frame_index <= self.env_trace_frames:
+        print(
+            f"[env-frame {self._run_frame_index}] "
+            f"cmd={int(cmd)} {env_names.get(int(cmd), '?')} "
+            f"data=0x{int(data or 0):X}",
+            flush=True,
+        )
+    if cmd == RETRO_ENVIRONMENT_GET_CAN_DUPE:
+        ctypes.cast(data, POINTER(c_bool))[0] = True
+        return True
+    if cmd == RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+        ctypes.cast(data, POINTER(c_char_p))[0] = self._system_dir_cstr
+        return True
+    if cmd == RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+        ctypes.cast(data, POINTER(c_char_p))[0] = self._save_dir_cstr
+        return True
+    if cmd == RETRO_ENVIRONMENT_GET_CORE_ASSETS_DIRECTORY:
+        ctypes.cast(data, POINTER(c_char_p))[0] = self._assets_dir_cstr
+        return True
+
+    if cmd == RETRO_ENVIRONMENT_SET_ROTATION:
+        # Beetle WonderSwan rotates pixels and updates geometry itself
+        # when frontend rotation is unavailable. Do not claim support.
+        if self.system_info is not None and "WonderSwan" in decode_cstr(
+            self.system_info.library_name
+        ):
+            return False
+        if (
+            self.system_info is not None
+            and decode_cstr(self.system_info.library_name) == "FinalBurn Neo"
+        ):
+            if not data:
+                return False
+            rotation = ctypes.cast(data, POINTER(ctypes.c_uint))[0]
+            if rotation > 3:
+                return False
+            if rotation != getattr(self, "_software_rotation", 0):
+                print(
+                    f"[video-rotation] FBNeo software rotation={rotation * 90} degrees counter-clockwise",
+                    flush=True,
+                )
+            self._software_rotation = rotation
+            # FBNeo already reports its intended display aspect ratio.
+            # Only its software pixels/dimensions/pitch need rotation.
+            return True
+        # Dreamcast content used here is horizontal; accept the request.
+        return True
+
+    if cmd == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
+        # No gameplay input UI is exposed by the screen saver.
+        return True
+
+    if cmd == RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:
+        # Rumble is irrelevant for a non-interactive screen saver.
+        return False
+
+    if cmd == RETRO_ENVIRONMENT_GET_FASTFORWARDING:
+        if data:
+            ctypes.cast(data, POINTER(c_bool))[0] = False
+            return True
+        return False
+
+    if cmd == RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+        # We do not expose libretro joypad bitmask input.
+        return False
+
+    if cmd == RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+        return self._register_log_interface(data)
+
+    if cmd == RETRO_ENVIRONMENT_GET_PERF_INTERFACE:
+        return self._register_perf_interface(data)
+
+    if cmd == RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
+        from favorite_input import register_keyboard_callback
+
+        return register_keyboard_callback(self, data)
+
+    if cmd == RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
+        if data:
+            ctypes.cast(data, POINTER(c_uint))[0] = 1
+            return True
+        return False
+
+    if cmd in (
+        RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE,
+        RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE,
+    ):
+        # Single-disc playback does not need frontend-driven disc swaps.
+        # Accept registration so Flycast can continue its normal init path.
+        return True
+
+    if cmd == RETRO_ENVIRONMENT_SET_SAVE_STATE_IN_BACKGROUND:
+        return True
+
+    if cmd == RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
+        # This request is normally made during retro_load_game(),
+        # before the frontend creates the actual HW context.
+        # Record it now and honor it after retro_load_game returns.
+        self._hw_shared_requested = True
+        print("[hw] shared HW context requested (deferred)", flush=True)
+        return True
+
+    if cmd == RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+        if self.render_backend == "glcore":
+            ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_OPENGL_CORE
+            print("[hw] preferred libretro HW context=OpenGL Core", flush=True)
+            return True
+        if self.render_backend == "opengl":
+            ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_OPENGL
+            print("[hw] preferred libretro HW context=OpenGL", flush=True)
+            return True
+        ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_NONE
+        return False
+
+    if cmd == RETRO_ENVIRONMENT_SET_HW_RENDER:
+        return self._register_hw_render(data)
+
+    if cmd == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+        fmt = int(ctypes.cast(data, POINTER(c_uint))[0])
+        if fmt in (
+            RETRO_PIXEL_FORMAT_0RGB1555,
+            RETRO_PIXEL_FORMAT_XRGB8888,
+            RETRO_PIXEL_FORMAT_RGB565,
+        ):
+            self.pixel_format = fmt
+            print(f"[libretro] pixel format={fmt}")
+            return True
+        return False
+    if cmd == RETRO_ENVIRONMENT_SET_VARIABLES:
+        return self._set_variables(data)
+    if cmd == RETRO_ENVIRONMENT_GET_VARIABLE:
+        return self._get_variable(data)
+    if cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+        ctypes.cast(data, POINTER(c_bool))[0] = False
+        return True
+    if cmd == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+        ctypes.cast(data, POINTER(c_uint))[0] = 0
+        return True
+    if cmd in (
+        RETRO_ENVIRONMENT_SET_CORE_OPTIONS,
+        RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL,
+    ):
+        return False
+    if cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
+        # UI-only hint. Native Saver has no options UI, so accept as no-op.
+        return True
+    if cmd == RETRO_ENVIRONMENT_SET_GEOMETRY:
+        try:
+            geo = ctypes.cast(data, POINTER(RetroGameGeometry))[0]
+            if float(geo.aspect_ratio) > 0:
+                self.display_aspect = float(geo.aspect_ratio)
+        except Exception:
+            pass
+        return True
+
+    if cmd == RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+        try:
+            av = ctypes.cast(data, POINTER(RetroSystemAVInfo))[0]
+            if float(av.geometry.aspect_ratio) > 0:
+                self.display_aspect = float(av.geometry.aspect_ratio)
+        except Exception:
+            pass
+        return True
+
+    return False

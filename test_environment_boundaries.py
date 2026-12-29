@@ -12,7 +12,6 @@ import libretro_abi as abi
 ROOT = Path(__file__).parent
 OLD = (ROOT / "tests_fixtures/legacy_environment_v094.py").read_text(encoding="utf-8")
 NEW = (ROOT / "libretro_core.py").read_text(encoding="utf-8")
-NAMES = {"_handle_environment", "_register_log_interface", "_set_variables", "_get_variable"}
 
 
 def core(source):
@@ -135,6 +134,22 @@ class EnvironmentBoundaryTests(unittest.TestCase):
                 {"system_info": SimpleNamespace(library_name=name)},
             )
             self.assertEqual(r[0], name != b"Beetle WonderSwan")
+
+    def test_environment_trace_window_and_unknown_command(self):
+        for frame in (0, 1, 2, 3):
+            result = self.compare(
+                lambda c: [
+                    c._handle_environment(abi.RETRO_ENVIRONMENT_GET_VARIABLE, None),
+                    c._handle_environment(9999, None),
+                ],
+                {"env_trace_frames": 2, "_run_frame_index": frame},
+            )
+            self.assertEqual(result[0], [True, False])
+            if frame in (1, 2):
+                self.assertIn("GET_VARIABLE data=0x0", result[3])
+                self.assertIn("cmd=9999 ? data=0x0", result[3])
+            else:
+                self.assertEqual(result[3], "")
 
     def test_pointer_outputs_formats_and_geometry(self):
         def operation(c):
