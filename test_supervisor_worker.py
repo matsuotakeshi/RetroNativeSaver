@@ -10,6 +10,7 @@ from supervisor_worker import (
     prepare_worker_launch,
     watch_worker,
     WorkerMonitorResult,
+    worker_exit_code,
 )
 
 
@@ -116,6 +117,37 @@ class SupervisorWorkerTests(unittest.TestCase):
                     clock.sleep.assert_called_once_with(0.025)
                 log.assert_not_called()
                 proc.kill.assert_not_called()
+
+    def test_exit_code_preserves_restart_budget_and_terminal_status(self):
+        from runtime_policy import RestartBudget
+
+        budget = RestartBudget()
+        watchdog = SimpleNamespace(watchdog_triggered=False)
+        crash = -1073741819
+
+        def decision(code, phase=None):
+            return worker_exit_code(
+                code,
+                code & 0xFFFFFFFF,
+                {"phase": phase},
+                watchdog,
+                {0xC0000005},
+                budget,
+                restart_exit_code=75,
+            )
+
+        self.assertIsNone(decision(crash))
+        self.assertEqual(budget.failures, 1)
+        self.assertIsNone(decision(75, "CYCLE_SWITCH"))
+        self.assertEqual(budget.failures, 0)
+        watchdog.watchdog_triggered = True
+        self.assertIsNone(decision(75, "CYCLE_SWITCH"))
+        self.assertIsNone(decision(crash))
+        self.assertEqual(decision(crash), 1)
+        self.assertEqual(budget.failures, 3)
+        self.assertEqual(decision(76), 76)
+        self.assertEqual(decision(0), 0)
+        self.assertEqual(budget.failures, 3)
 
     def test_exit_observation_falls_back_and_records_before_repaint(self):
         events = []

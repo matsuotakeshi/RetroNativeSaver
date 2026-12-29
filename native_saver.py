@@ -1302,30 +1302,22 @@ def supervisor_main():
                 print("[presentation] Up key -> redraw mode and group", flush=True)
                 continue
 
-            if code == WORKER_RESTART_EXIT_CODE or unsigned_code in native_crash_codes:
-                if not restart_budget.allow(code, snapshot, watchdog.watchdog_triggered):
-                    print(
-                        "[supervisor] repeated abnormal worker exits; closing session", flush=True
-                    )
-                    return 1
+            from supervisor_worker import worker_exit_code
 
-            if code == WORKER_RESTART_EXIT_CODE:
-                print("[supervisor] worker recycle -> next cycle", flush=True)
+            exit_code = worker_exit_code(
+                code,
+                unsigned_code,
+                snapshot,
+                watchdog,
+                native_crash_codes,
+                restart_budget,
+                restart_exit_code=WORKER_RESTART_EXIT_CODE,
+            )
+            if exit_code is None:
                 continue
-
-            # Native libretro cores can terminate the worker with a Windows
-            # structured-exception status instead of returning a Python exception.
-            if unsigned_code in native_crash_codes:
-                print(
-                    f"[supervisor] native worker crash 0x{unsigned_code:08X}; restarting worker",
-                    flush=True,
-                )
-                continue
-
-            print(f"[supervisor] worker exit code={code}", flush=True)
-            if code == 0 and not watchdog.watchdog_triggered and launch_channel is not None:
+            if exit_code == 0 and not watchdog.watchdog_triggered and launch_channel is not None:
                 launch_pick = launch_channel.read(proc.pid)
-            return code
+            return exit_code
     finally:
         from process_cleanup import cleanup_supervisor
 
