@@ -132,78 +132,42 @@ def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title
             win.present()  # WS_CLIPCHILDREN protects all the remaining tiles.
 
     def fail(record, snapshot, reason, exit_code=None):
-        system, rom = record["pick"]
-        name = system.get("name", system["id"])
-        print(
-            f"[independent] slot={record['index'] + 1} {reason}; quarantined [{name}] {rom.name}",
-            flush=True,
+        from scheduler_observation import record_slot_failure
+
+        return record_slot_failure(
+            record,
+            snapshot,
+            reason,
+            exit_code,
+            api=api,
+            cfg=cfg,
+            banned=banned,
+            failures=failures,
+            suspended=suspended,
+            persistent_failure=persistent_failure,
+            white=white,
+            state=state,
+            state_path=state_path,
+            session=session,
         )
-        # Always exclude this failing ROM from the experimental run to avoid a restart storm.
-        banned.add((system["id"], str(rom)))
-        failures[name] = failures.get(name, 0) + 1
-        if failures[name] >= max(1, int(cfg.get("session_system_crash_limit", 3))):
-            suspended.add(name)
-        durable = persistent_failure(snapshot, exit_code)
-        print(
-            f"[failure-policy] persistent={durable} phase={(snapshot or {}).get('phase')} reason={reason}",
-            flush=True,
-        )
-        if (
-            durable
-            and cfg.get("persistent_rom_blacklist_enabled", True)
-            and not (
-                cfg.get("persistent_rom_whitelist_enabled", True)
-                and api._rom_in_name_map(white, name, rom.name)
-            )
-        ):
-            api._record_persistent_rom_failure(
-                state,
-                state_path,
-                session,
-                max(1, int(cfg.get("persistent_rom_blacklist_threshold_sessions", 2))),
-                name,
-                rom.name,
-                (snapshot or {}).get("phase", "SLOT_START"),
-                reason,
-            )
 
     def monitor_slots(now):
-        starting = False
-        for index, record in enumerate(slots):
-            if record is None:
-                continue
-            snapshot, phase = _read_slot_progress(api, record, now)
-            code = record["proc"].poll()
-            if code is not None:
-                exit_status = tile_exit_status(code, phase, COMPLETE)
-                if exit_status == "user_exit":
-                    win._note_exit(
-                        win.hwnd,
-                        "tile-user-exit",
-                        f"slot={index + 1} pid={record['proc'].pid} phase={phase}",
-                    )
-                    win.should_close = True
-                    break
-                if exit_status == "failure":
-                    fail(record, snapshot, f"exit={code}", code)
-                else:
-                    print(
-                        f"[independent] slot={index + 1} completed; replacing only this tile",
-                        flush=True,
-                    )
-                dispose(index)
-                next_try[index] = now
-                continue
-            hung = tile_hung(record, cfg, now)
-            if hung:
-                record["proc"].kill()
-                record["proc"].wait(timeout=5)
-                fail(record, snapshot, "hang")
-                dispose(index)
-                next_try[index] = now + 1
-            elif not record["ready"]:
-                starting = True
-        return starting
+        from scheduler_observation import monitor_slots as monitor
+
+        return monitor(
+            now,
+            api=api,
+            slots=slots,
+            next_try=next_try,
+            win=win,
+            cfg=cfg,
+            _read_slot_progress=_read_slot_progress,
+            tile_exit_status=tile_exit_status,
+            tile_hung=tile_hung,
+            COMPLETE=COMPLETE,
+            dispose=dispose,
+            fail=fail,
+        )
 
     def start_available_slot(now):
         for index, record in enumerate(slots):

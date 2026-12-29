@@ -53,6 +53,7 @@ SHARED = frozenset(
         "runtime_policy.py",
         "saver_actions.py",
         "saver_controls.py",
+        "scheduler_observation.py",
         "screen_layout.py",
         "settings_field.py",
         "single_system_mode.py",
