@@ -1167,17 +1167,9 @@ def supervisor_main():
                 print(f"[supervisor-guard] unavailable: {exc}", flush=True)
 
         # Drain the initial power-status notification before launching GPU work.
-        if backdrop is not None:
-            startup.point("initial_power_wait_begin")
-            deadline = time.monotonic() + 0.5
-            while (
-                time.monotonic() < deadline
-                and not backdrop.should_close
-                and not backdrop.power_idle
-            ):
-                backdrop.pump()
-                time.sleep(0.01)
-            startup.point("initial_power_wait_end")
+        from supervisor_worker import drain_initial_power
+
+        drain_initial_power(backdrop, clock=time, point=startup.point)
 
         job = _create_worker_job_object()
         if not job:
