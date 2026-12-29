@@ -74,6 +74,7 @@ SHARED = frozenset(
         "ui_text.py",
         "wgl_bindings.py",
         "wgl_context.py",
+        "wgl_framebuffer.py",
         "wgl_readback.py",
         "wgl_safety.py",
         "win32_abi.py",

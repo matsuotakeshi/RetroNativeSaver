@@ -17,6 +17,7 @@ def compile_context(source):
         n
         for n in t.body
         if (isinstance(n, ast.ClassDef) and n.name == "WGLHardwareContext")
+        or (isinstance(n, ast.ImportFrom) and n.module == "wgl_framebuffer")
         or (
             isinstance(n, ast.Assign)
             and any(
