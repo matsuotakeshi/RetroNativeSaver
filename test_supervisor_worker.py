@@ -1,0 +1,98 @@
+"""Focused worker launch and exit observation integration tests."""
+
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock
+
+from supervisor_worker import observe_worker_exit, prepare_worker_launch
+
+
+class SupervisorWorkerTests(unittest.TestCase):
+    def test_launch_generation_preserves_environment_and_order(self):
+        events = []
+        original = {"KEEP": "value", "TRACE": "inherited"}
+        workspace = SimpleNamespace(
+            path=Path("generation"),
+            apply=lambda env: events.append("workspace") or env.update(WORKSPACE="yes"),
+        )
+        config = SimpleNamespace(
+            apply=lambda env: events.append(("config", env["RNS_SLOT_SESSION_ID"]))
+        )
+        channel = SimpleNamespace(apply=lambda env: events.append("channel"))
+
+        def apply_safety(env, quarantine, disabled):
+            events.append(("safety", quarantine, disabled, env["TRACE"]))
+
+        safety = SimpleNamespace(
+            persistent_session_id="session", apply_session_environment=apply_safety
+        )
+        cmd, env = prepare_worker_launch(
+            ["/s"],
+            workspace,
+            ({"rom"}, {"system"}, {}),
+            safety,
+            config,
+            channel,
+            "new-trace",
+            entry_file="native_saver.py",
+            sys=SimpleNamespace(executable="python.exe", frozen=False),
+            os=SimpleNamespace(environ=original, getpid=lambda: 17),
+            write_presentation_state=lambda path, *state, **kw: events.append(
+                ("presentation", path, state, kw)
+            ),
+            RUNTIME_TRACE_ENV="TRACE",
+            SESSION_QUARANTINE_ENV="QUARANTINE",
+            SESSION_DISABLED_SYSTEMS_ENV="DISABLED",
+        )
+        self.assertEqual(
+            cmd, ["python.exe", "-u", str(Path("native_saver.py").resolve()), "--worker", "/s"]
+        )
+        self.assertEqual(original, {"KEEP": "value", "TRACE": "inherited"})
+        self.assertEqual(env["WORKSPACE"], "yes")
+        self.assertEqual(
+            events,
+            [
+                "workspace",
+                ("presentation", workspace.path, ({"rom"}, {"system"}, {}), {"pid": 0}),
+                ("config", "session"),
+                "channel",
+                ("safety", "QUARANTINE", "DISABLED", "new-trace"),
+            ],
+        )
+
+    def test_exit_observation_falls_back_and_records_before_repaint(self):
+        events = []
+        snapshot = {"phase": "RUN_ENTER", "system": "A", "rom": "game"}
+        safety = SimpleNamespace(
+            record_runtime_failure=lambda value, triggered: events.append(
+                ("failure", value, triggered)
+            )
+        )
+        backdrop = SimpleNamespace(
+            should_close=False,
+            begin_composite=lambda: events.append("begin"),
+            present=lambda: events.append("present"),
+            pump=lambda: events.append("pump"),
+        )
+        crash_codes = {0xC0000005}
+        log_trace = Mock(return_value=None)
+        result = observe_worker_exit(
+            SimpleNamespace(returncode=-1073741819, pid=11),
+            SimpleNamespace(watchdog_triggered=True, watchdog_snapshot=snapshot),
+            "mapping",
+            {},
+            safety,
+            backdrop,
+            log_runtime_trace_snapshot=log_trace,
+            NATIVE_CRASH_CODES=crash_codes,
+            controls_enabled=lambda cfg: False,
+        )
+        self.assertEqual(result, (-1073741819, 0xC0000005, snapshot, crash_codes))
+        self.assertIs(result[2], snapshot)
+        log_trace.assert_called_once_with("mapping", 11, "exit=0xC0000005")
+        self.assertEqual(events, [("failure", snapshot, True), "begin", "present", "pump"])
+
+
+if __name__ == "__main__":
+    unittest.main()
