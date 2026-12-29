@@ -13,7 +13,7 @@ import worker_workspace
 
 
 class NormalCycleTests(unittest.TestCase):
-    def exercise(self, fail_second=False):
+    def exercise(self, fail_second=False, *, close_at=4, layout_change=False):
         events = []
         systems = [dict(id="one", name="One"), dict(id="two", name="Two")]
         picks = [(system, Path(system["id"] + ".rom")) for system in systems]
@@ -30,7 +30,7 @@ class NormalCycleTests(unittest.TestCase):
         def pump():
             nonlocal pumps
             pumps += 1
-            if pumps == 4:
+            if pumps == close_at:
                 window.should_close = True
 
         window.pump = pump
@@ -59,10 +59,19 @@ class NormalCycleTests(unittest.TestCase):
         def trace(phase, **kwargs):
             events.append(("trace", phase, kwargs.get("slot")))
 
+        layout_control = (
+            SimpleNamespace(take=Mock(side_effect=[[(0, 0, 2, 1)], None]))
+            if layout_change
+            else None
+        )
+
+        def plan(*args):
+            return [], picks[: args[6]], {}
+
         with tempfile.TemporaryDirectory() as root:
             with (
                 patch.object(worker_workspace, "worker_temp_parent", return_value=root),
-                patch.object(slot_selection, "plan_cycle_picks", return_value=([], picks, {})),
+                patch.object(slot_selection, "plan_cycle_picks", side_effect=plan),
                 patch.object(favorites, "cycle_favorite_retries", return_value=[]),
             ):
                 args = (
@@ -73,7 +82,7 @@ class NormalCycleTests(unittest.TestCase):
                     window,
                     [(0, 0, 1, 1), (1, 0, 1, 1)],
                     2,
-                    None,
+                    layout_control,
                     Path(root) / "favorites.json",
                     systems,
                     {},
@@ -139,6 +148,60 @@ class NormalCycleTests(unittest.TestCase):
             ],
         )
         window.draw_frame_to_rect.assert_not_called()
+
+
+    def test_exit_during_start_releases_only_started_core(self):
+        events, window = self.exercise(close_at=2)
+        self.assertEqual(
+            events,
+            [
+                ("trace", "CYCLE_START", None),
+                ("start", 0),
+                ("trace", "CLOSE_EXIT_ENTER", 1),
+                ("close", 0),
+                ("trace", "CLOSE_RETURN", 1),
+                ("window_close",),
+            ],
+        )
+        window.draw_frame_to_rect.assert_not_called()
+
+    def test_exit_before_first_frame_releases_all_started_cores(self):
+        events, window = self.exercise(close_at=3)
+        self.assertEqual(
+            events,
+            [
+                ("trace", "CYCLE_START", None),
+                ("start", 0),
+                ("start", 1),
+                ("trace", "CLOSE_EXIT_ENTER", 2),
+                ("close", 1),
+                ("trace", "CLOSE_RETURN", 2),
+                ("trace", "CLOSE_EXIT_ENTER", 1),
+                ("close", 0),
+                ("trace", "CLOSE_RETURN", 1),
+                ("window_close",),
+            ],
+        )
+        window.draw_frame_to_rect.assert_not_called()
+
+    def test_layout_change_refills_even_without_timed_cycles(self):
+        events, window = self.exercise(close_at=6, layout_change=True)
+        self.assertEqual(
+            [event for event in events if event[0] != "trace"],
+            [
+                ("start", 0),
+                ("start", 1),
+                ("close", 1),
+                ("close", 0),
+                ("start", 0),
+                ("run", 0),
+                ("close", 0),
+                ("window_close",),
+            ],
+        )
+        self.assertEqual(events.count(("trace", "CYCLE_START", None)), 2)
+        window.draw_frame_to_rect.assert_called_once()
+        self.assertEqual(window.draw_frame_to_rect.call_args.args[-4:], (0, 0, 2, 1))
 
 
 if __name__ == "__main__":
