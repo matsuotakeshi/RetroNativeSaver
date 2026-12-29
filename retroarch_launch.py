@@ -98,20 +98,9 @@ def request_launch(system, rom, cfg, app_dir):
         shared[: HEADER.size] = HEADER.pack(b"RNSL", len(payload))
 
 
-def prepare_content(pick, app_dir):
-    """Keep playable disk copies across sessions, separate from saver temp data.
-
-    Existing prepared disks are never overwritten: they can contain game saves.
-    Only a newly created directory is removed if initial preparation fails.
-    """
+def _content_cache_key(pick: dict) -> str:
+    """Preserve the cache identity for all previously prepared games."""
     system, source = pick["system"], pick["rom"]
-    multi = system.get("disk_boot_mode") in ("pc88_two_drives", "computer_two_drives")
-    extract = (
-        source.suffix.lower() == ".zip"
-        and system.get("archive_mode", "auto").lower() != "passthrough"
-    )
-    if not multi and not extract:
-        return source, pick["system_dir"], None
     identity = json.dumps(
         [
             system["id"],
@@ -128,51 +117,82 @@ def prepare_content(pick, app_dir):
         ],
         ensure_ascii=False,
     )
-    key = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
+
+
+def _read_prepared_content(pick: dict, folder: Path, marker: Path) -> tuple[Path, Path, Path]:
+    """Validate an existing manifest without modifying the cached game data."""
+    source = pick["rom"]
+    saved = json.loads(marker.read_text(encoding="utf-8"))
+    content = Path(saved["content"]).resolve()
+    directory = Path(saved["system_dir"]).resolve()
+    if content != source and not content.is_relative_to(folder):
+        raise ValueError("Invalid prepared RetroArch content path")
+    if directory != pick["system_dir"] and not directory.is_relative_to(folder):
+        raise ValueError("Invalid prepared RetroArch BIOS path")
+    if not content.is_file():
+        raise FileNotFoundError(f"Prepared RetroArch content is missing: {content}")
+    return content, directory, folder
+
+
+def _prepare_new_content(
+    pick: dict, app_dir: Path, folder: Path, marker: Path, key: str, multi: bool
+) -> tuple[Path, Path, Path]:
+    """Populate a new cache directory; the caller owns cleanup on failure."""
+    system, source = pick["system"], pick["rom"]
+    from startup_preparation import prepare_rom
+
+    prepared_system = dict(system)
+    # Resolve the same paths even when the launcher working directory differs.
+    for name in ("rom_dir", "mame_bios_dir"):
+        if prepared_system.get(name):
+            prepared_system[name] = str(resolved(prepared_system[name], app_dir))
+    content = prepare_rom(prepared_system, source, folder)
+    directory = pick["system_dir"]
+    if system.get("disk_boot_mode") == "computer_two_drives":
+        from computer_disks import isolated_system_dir
+
+        directory = isolated_system_dir(system, directory, folder)
+    if multi:
+        # Generic boot.cmd/drive1 names would collide in RetroArch's saves.
+        stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", source.stem)[:100]
+        named = folder / f"{stem}_{key[:8]}{content.suffix}"
+        content.rename(named)
+        content = named
+    marker.write_text(
+        json.dumps(
+            dict(content=str(content.resolve()), system_dir=str(directory.resolve())),
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return content, directory, folder
+
+
+def prepare_content(pick, app_dir):
+    """Keep playable disk copies across sessions, separate from saver temp data.
+
+    Existing prepared disks are never overwritten: they can contain game saves.
+    Only a newly created directory is removed if initial preparation fails.
+    """
+    system, source = pick["system"], pick["rom"]
+    multi = system.get("disk_boot_mode") in ("pc88_two_drives", "computer_two_drives")
+    extract = (
+        source.suffix.lower() == ".zip"
+        and system.get("archive_mode", "auto").lower() != "passthrough"
+    )
+    if not multi and not extract:
+        return source, pick["system_dir"], None
+    key = _content_cache_key(pick)
     cache = (Path(app_dir) / "state" / "retroarch_content").resolve()
     folder = cache / key
     marker = folder / "content.json"
     if marker.is_file():
-        saved = json.loads(marker.read_text(encoding="utf-8"))
-        content = Path(saved["content"]).resolve()
-        directory = Path(saved["system_dir"]).resolve()
-        if content != source and not content.is_relative_to(folder):
-            raise ValueError("Invalid prepared RetroArch content path")
-        if directory != pick["system_dir"] and not directory.is_relative_to(folder):
-            raise ValueError("Invalid prepared RetroArch BIOS path")
-        if not content.is_file():
-            raise FileNotFoundError(f"Prepared RetroArch content is missing: {content}")
-        return content, directory, folder
+        return _read_prepared_content(pick, folder, marker)
     folder.mkdir(parents=True, exist_ok=False)
     try:
-        from startup_preparation import prepare_rom
-
-        prepared_system = dict(system)
-        # Resolve the same paths even when the launcher working directory differs.
-        for name in ("rom_dir", "mame_bios_dir"):
-            if prepared_system.get(name):
-                prepared_system[name] = str(resolved(prepared_system[name], app_dir))
-        content = prepare_rom(prepared_system, source, folder)
-        directory = pick["system_dir"]
-        if system.get("disk_boot_mode") == "computer_two_drives":
-            from computer_disks import isolated_system_dir
-
-            directory = isolated_system_dir(system, directory, folder)
-        if multi:
-            # Generic boot.cmd/drive1 names would collide in RetroArch's saves.
-            stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", source.stem)[:100]
-            named = folder / f"{stem}_{key[:8]}{content.suffix}"
-            content.rename(named)
-            content = named
-        marker.write_text(
-            json.dumps(
-                dict(content=str(content.resolve()), system_dir=str(directory.resolve())),
-                ensure_ascii=False,
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
-        return content, directory, folder
+        return _prepare_new_content(pick, app_dir, folder, marker, key, multi)
     except BaseException:
         if folder.resolve().parent == cache and folder.name == key:
             shutil.rmtree(folder, ignore_errors=True)
