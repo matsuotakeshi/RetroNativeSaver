@@ -67,12 +67,8 @@ def prepare_neocd_system(system_dir: Path, slot_dir: Path) -> Path:
     return isolated
 
 
-def prepare_environment(system, cfg, slot_dir, slot_index, sid, resolve_path):
-    """Return BIOS, save, assets and options; preserve the existing preparation order.
-
-    sid is the caller's already-selected ID. resolve_path supplies the existing
-    application-relative save-path policy without importing native_saver.
-    """
+def _prepare_system_directory(system: dict, cfg: dict, slot_dir: Path, sid: str) -> Path:
+    """Resolve firmware and isolate per-slot BIOS files where required."""
     system_dir = Path(
         system.get(
             "system_dir",
@@ -85,7 +81,11 @@ def prepare_environment(system, cfg, slot_dir, slot_index, sid, resolve_path):
         system_dir = isolated_system_dir(system, system_dir, slot_dir)
     if sid == "neocd":
         system_dir = prepare_neocd_system(system_dir, slot_dir)
+    return system_dir
 
+
+def _prepare_save_directory(system, cfg, slot_dir, slot_index, sid, resolve_path) -> Path:
+    """Resolve and create the save directory, then write isolated Dolphin settings."""
     save_root = resolve_path(
         cfg.get("save_dir"),
         "save",
@@ -108,6 +108,17 @@ def prepare_environment(system, cfg, slot_dir, slot_index, sid, resolve_path):
             save_dir,
             dolphin_ini_core,
         )
+    return save_dir
+
+
+def prepare_environment(system, cfg, slot_dir, slot_index, sid, resolve_path):
+    """Return BIOS, save, assets and options; preserve the existing preparation order.
+
+    sid is the caller's already-selected ID. resolve_path supplies the existing
+    application-relative save-path policy without importing native_saver.
+    """
+    system_dir = _prepare_system_directory(system, cfg, slot_dir, sid)
+    save_dir = _prepare_save_directory(system, cfg, slot_dir, slot_index, sid, resolve_path)
 
     assets_dir = Path(
         system.get(
@@ -122,6 +133,41 @@ def prepare_environment(system, cfg, slot_dir, slot_index, sid, resolve_path):
 
         system_dir, save_dir, core_options = prepare_memory_cards(system, system_dir, slot_dir)
     return system_dir, save_dir, assets_dir, core_options
+
+
+def _extract_zip_content(
+    system: dict,
+    zf: zipfile.ZipFile,
+    rom_path: Path,
+    temp_root: Path,
+    mode: str,
+    content_exts: set[str],
+) -> Path:
+    """Choose an eligible boot member and copy it to the slot directory."""
+    candidates = [
+        n
+        for n in zf.namelist()
+        if not n.endswith("/") and (not content_exts or Path(n).suffix.lower() in content_exts)
+    ]
+
+    from rom_catalog import is_msx_boot_candidate
+
+    boot_candidates = [n for n in candidates if is_msx_boot_candidate(system, Path(n))]
+    if candidates and not boot_candidates:
+        # Do not let auto mode pass a data-disk-only archive to the core.
+        raise RuntimeError(f"No MSX boot disk (Disk 1/A) found in ZIP: {rom_path}")
+    candidates = boot_candidates
+
+    if not candidates:
+        if mode == "auto":
+            return rom_path
+        raise RuntimeError(f"No supported content found in ZIP: {rom_path}")
+
+    info = max((zf.getinfo(n) for n in candidates), key=lambda x: x.file_size)
+    out = temp_root / Path(info.filename).name
+    with zf.open(info, "r") as src, out.open("wb") as dst:
+        shutil.copyfileobj(src, dst)
+    return out
 
 
 def prepare_rom(system: dict, rom_path: Path, temp_root: Path) -> Path:
@@ -158,31 +204,7 @@ def prepare_rom(system: dict, rom_path: Path, temp_root: Path) -> Path:
 
     try:
         with zipfile.ZipFile(rom_path, "r") as zf:
-            candidates = [
-                n
-                for n in zf.namelist()
-                if not n.endswith("/")
-                and (not content_exts or Path(n).suffix.lower() in content_exts)
-            ]
-
-            from rom_catalog import is_msx_boot_candidate
-
-            boot_candidates = [n for n in candidates if is_msx_boot_candidate(system, Path(n))]
-            if candidates and not boot_candidates:
-                # Do not let auto mode pass a data-disk-only archive to the core.
-                raise RuntimeError(f"No MSX boot disk (Disk 1/A) found in ZIP: {rom_path}")
-            candidates = boot_candidates
-
-            if not candidates:
-                if mode == "auto":
-                    return rom_path
-                raise RuntimeError(f"No supported content found in ZIP: {rom_path}")
-
-            info = max((zf.getinfo(n) for n in candidates), key=lambda x: x.file_size)
-            out = temp_root / Path(info.filename).name
-            with zf.open(info, "r") as src, out.open("wb") as dst:
-                shutil.copyfileobj(src, dst)
-            return out
+            return _extract_zip_content(system, zf, rom_path, temp_root, mode, content_exts)
 
     except zipfile.BadZipFile:
         if mode == "auto":
