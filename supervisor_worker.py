@@ -61,9 +61,7 @@ def drain_initial_power(backdrop, *, clock, point) -> None:
         point("initial_power_wait_begin")
         deadline = clock.monotonic() + 0.5
         while (
-            clock.monotonic() < deadline
-            and not backdrop.should_close
-            and not backdrop.power_idle
+            clock.monotonic() < deadline and not backdrop.should_close and not backdrop.power_idle
         ):
             backdrop.pump()
             clock.sleep(0.01)
