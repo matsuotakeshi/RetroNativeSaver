@@ -78,6 +78,31 @@ class SelectionSessionTests(unittest.TestCase):
             for count in (0, 1, None, "bad"):
                 self.compare("choose_slots", (systems, catalogs, {}, count, None))
 
+    def test_favorite_only_cycle_preserves_draw_order_and_identity(self):
+        system = {"id": "favorite", "name": "Favorite", "max_concurrent": 1}
+        rom = Path("favorite.zip")
+        pair = (system, rom)
+        saved = random.getstate()
+        try:
+            random.seed(123)
+            expected = random.Random(123)
+            expected.choice([pair])
+            expected.shuffle([])
+            log = io.StringIO()
+            with contextlib.redirect_stdout(log):
+                picks = slot_selection.choose_slots([system], {}, {}, 3, [pair])
+            self.assertEqual(picks, [pair])
+            self.assertIs(picks[0][0], system)
+            self.assertIs(picks[0][1], rom)
+            self.assertEqual(random.getstate(), expected.getstate())
+            self.assertEqual(
+                log.getvalue(),
+                "[favorites] reserved slot 1: [favorite] favorite.zip\n"
+                "[selector] only 1 slot(s) could be filled (requested 3)\n",
+            )
+        finally:
+            random.setstate(saved)
+
     def test_retry_order_failed_filter_and_random_state(self):
         a = {"id": "a"}
         b = {"id": "b", "enabled": False}
