@@ -223,6 +223,82 @@ class TileControls(ForwardKeys):
         self.shared.close()
 
 
+def persist_selection_action(
+    key,
+    index,
+    system,
+    rom,
+    name,
+    cfg,
+    catalogs,
+    favorites_path,
+    state_path,
+    state,
+    white,
+    resolve_path,
+    favorite_catalogs,
+):
+    """Save a selected ROM action and return its UI status, without disposing a tile."""
+    from saver_actions import blacklist_rom, add_favorite, remove_favorite
+
+    if key == INSERT:
+        added = add_favorite(
+            favorites_path,
+            system,
+            rom,
+            catalogs if favorite_catalogs is None else favorite_catalogs,
+        )
+        status = ADDED if added else EXISTS
+        print(
+            f"[saver-control] favorite {'added' if added else 'already present'} slot={index + 1} [{name}] {rom.name}",
+            flush=True,
+        )
+    elif key == DELETE and index == 0:
+        removed = remove_favorite(
+            favorites_path,
+            system,
+            rom,
+            catalogs if favorite_catalogs is None else favorite_catalogs,
+        )
+        status = REMOVED
+        print(
+            f"[saver-control] favorite {'removed' if removed else 'already absent'} slot=1 [{name}] {rom.name}; replacing tile",
+            flush=True,
+        )
+    else:
+        if not cfg.get("persistent_rom_blacklist_enabled", True):
+            raise ValueError("persistent_rom_blacklist_enabled is false")
+        updated, updated_white = blacklist_rom(
+            state_path,
+            resolve_path(
+                cfg.get("persistent_rom_whitelist_file"),
+                "state/persistent_rom_whitelist.json",
+            ),
+            resolve_path(
+                cfg.get("persistent_rom_whitelist_seed_file"),
+                "persistent_rom_whitelist.default.json",
+            ),
+            name,
+            rom.name,
+        )
+        state.clear()
+        state.update(updated)
+        white.clear()
+        white.update(updated_white)
+        # Exclude basename aliases from ordinary picks only. Favorites
+        # retain their own catalog; banned is reserved for real failures.
+        sid = system["id"]
+        catalogs[sid] = [
+            p for p in catalogs.get(sid, []) if p.name.casefold() != rom.name.casefold()
+        ]
+        status = BLOCKED
+        print(
+            f"[saver-control] blacklisted slot={index + 1} [{name}] {rom.name}; replacing tile",
+            flush=True,
+        )
+    return status
+
+
 def process_actions(
     control,
     slots,
@@ -241,8 +317,6 @@ def process_actions(
     launch_request=None,
     reselect=None,
 ):
-    from saver_actions import blacklist_rom, add_favorite, remove_favorite
-
     while control.actions:
         key, index, target = control.actions.popleft()
         if key == UP:
@@ -298,61 +372,21 @@ def process_actions(
             control.publish()
             return
         try:
-            if key == INSERT:
-                added = add_favorite(
-                    favorites_path,
-                    system,
-                    rom,
-                    catalogs if favorite_catalogs is None else favorite_catalogs,
-                )
-                status = ADDED if added else EXISTS
-                print(
-                    f"[saver-control] favorite {'added' if added else 'already present'} slot={index + 1} [{name}] {rom.name}",
-                    flush=True,
-                )
-            elif key == DELETE and index == 0:
-                removed = remove_favorite(
-                    favorites_path,
-                    system,
-                    rom,
-                    catalogs if favorite_catalogs is None else favorite_catalogs,
-                )
-                status = REMOVED
-                print(
-                    f"[saver-control] favorite {'removed' if removed else 'already absent'} slot=1 [{name}] {rom.name}; replacing tile",
-                    flush=True,
-                )
-            else:
-                if not cfg.get("persistent_rom_blacklist_enabled", True):
-                    raise ValueError("persistent_rom_blacklist_enabled is false")
-                updated, updated_white = blacklist_rom(
-                    state_path,
-                    resolve_path(
-                        cfg.get("persistent_rom_whitelist_file"),
-                        "state/persistent_rom_whitelist.json",
-                    ),
-                    resolve_path(
-                        cfg.get("persistent_rom_whitelist_seed_file"),
-                        "persistent_rom_whitelist.default.json",
-                    ),
-                    name,
-                    rom.name,
-                )
-                state.clear()
-                state.update(updated)
-                white.clear()
-                white.update(updated_white)
-                # Exclude basename aliases from ordinary picks only. Favorites
-                # retain their own catalog; banned is reserved for real failures.
-                sid = system["id"]
-                catalogs[sid] = [
-                    p for p in catalogs.get(sid, []) if p.name.casefold() != rom.name.casefold()
-                ]
-                status = BLOCKED
-                print(
-                    f"[saver-control] blacklisted slot={index + 1} [{name}] {rom.name}; replacing tile",
-                    flush=True,
-                )
+            status = persist_selection_action(
+                key,
+                index,
+                system,
+                rom,
+                name,
+                cfg,
+                catalogs,
+                favorites_path,
+                state_path,
+                state,
+                white,
+                resolve_path,
+                favorite_catalogs,
+            )
         except (OSError, ValueError, RuntimeError) as exc:
             if control.index == index:
                 control.status = ERROR
