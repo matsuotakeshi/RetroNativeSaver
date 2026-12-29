@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock
 
 from supervisor_worker import (
+    drain_initial_power,
     observe_worker_exit,
     prepare_worker_launch,
     watch_worker,
@@ -66,6 +67,29 @@ class SupervisorWorkerTests(unittest.TestCase):
                 ("safety", "QUARANTINE", "DISABLED", "new-trace"),
             ],
         )
+
+    def test_initial_power_wait_stops_on_notification_or_deadline(self):
+        for reason in ("power_idle", "should_close", "deadline", "absent"):
+            with self.subTest(reason=reason):
+                backdrop = Mock(power_idle=False, should_close=False)
+                clock, point = Mock(), Mock()
+                clock.monotonic.side_effect = [0.0, 0.1, 0.6 if reason == "deadline" else 0.2]
+                if reason in ("power_idle", "should_close"):
+                    backdrop.pump.side_effect = lambda: setattr(backdrop, reason, True)
+                drain_initial_power(
+                    None if reason == "absent" else backdrop, clock=clock, point=point
+                )
+                if reason == "absent":
+                    backdrop.pump.assert_not_called()
+                    point.assert_not_called()
+                    clock.monotonic.assert_not_called()
+                else:
+                    backdrop.pump.assert_called_once_with()
+                    clock.sleep.assert_called_once_with(0.01)
+                    self.assertEqual(
+                        [call.args for call in point.call_args_list],
+                        [("initial_power_wait_begin",), ("initial_power_wait_end",)],
+                    )
 
     def test_monitor_power_precedes_close_and_watchdog(self):
         proc = Mock(pid=12)
