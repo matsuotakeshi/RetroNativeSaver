@@ -12,10 +12,11 @@ from settings_store import (
     TITLE,
     GROUP,
     WEIGHTS,
-    DISABLED,
     display_values,
     group_options,
     group_rows,
+    group_membership_changes,
+    preflight_documents,
 )
 
 SYSTEM_NAMES = {
@@ -332,17 +333,9 @@ class SettingsDialog:
             changes[("ui_language",)] = language_value(changes[("ui_language",)])
         if any(path in changes for path in WEIGHTS):
             changes.update({path: self.variables[path].get() for path in WEIGHTS})
-        disabled = list(group_options(self.document.data).get("disabled_systems", []))
-        edited = False
-        for sid, var, initial in self.member_variables:
-            if var.get() == initial:
-                continue
-            edited = True
-            disabled = [s for s in disabled if self.canonical(s) != self.canonical(sid)]
-            if not var.get():
-                disabled.append(sid)
-        if edited:
-            changes[DISABLED] = disabled
+        changes.update(
+            group_membership_changes(self.document.data, self.member_variables, self.canonical)
+        )
         return changes
 
     def apply(self):
@@ -362,12 +355,7 @@ class SettingsDialog:
             documents = [(self.document, changes)] + [
                 (draft.document, edits) for draft, edits in plans
             ]
-            # Validate every edit and detect external changes before writing any file.
-            for document, edits in documents:
-                try:
-                    document.check_changes(edits)
-                except Exception as exc:
-                    raise ValueError(f"{document.path.name}\n{exc}") from exc
+            preflight_documents(documents)
             backup = self.document.save(changes)
             if backup:
                 saved.append(str(self.document.path))

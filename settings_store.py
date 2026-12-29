@@ -140,6 +140,29 @@ def updated_config(config, changes):
     return result
 
 
+def group_membership_changes(config, member_variables, canonical):
+    """Retain unlisted disabled systems and change only edited group members."""
+    disabled = list(group_options(config).get("disabled_systems", []))
+    edited = False
+    for sid, var, initial in member_variables:
+        if var.get() == initial:
+            continue
+        edited = True
+        disabled = [s for s in disabled if canonical(s) != canonical(sid)]
+        if not var.get():
+            disabled.append(sid)
+    return {DISABLED: disabled} if edited else {}
+
+
+def preflight_documents(documents):
+    """Validate all pending edits before any document is written."""
+    for document, edits in documents:
+        try:
+            document.check_changes(edits)
+        except Exception as exc:
+            raise ValueError(f"{document.path.name}\n{exc}") from exc
+
+
 class SettingsDocument:
     def __init__(self, path, update=updated_config):
         self.path = Path(path).resolve()
