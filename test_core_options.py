@@ -17,7 +17,7 @@ class CoreOptionCompatibilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).parent
-        source = (root / "native_saver.py").read_text(encoding="utf-8")
+        source = (root / "libretro_core.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         abi = ast.parse((root / "libretro_abi.py").read_text(encoding="utf-8"))
         decode = next(

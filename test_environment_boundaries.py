@@ -11,7 +11,7 @@ import libretro_abi as abi
 
 ROOT = Path(__file__).parent
 OLD = (ROOT / "tests_fixtures/legacy_environment_v094.py").read_text(encoding="utf-8")
-NEW = (ROOT / "native_saver.py").read_text(encoding="utf-8")
+NEW = (ROOT / "libretro_core.py").read_text(encoding="utf-8")
 NAMES = {"_handle_environment", "_register_log_interface", "_set_variables", "_get_variable"}
 
 

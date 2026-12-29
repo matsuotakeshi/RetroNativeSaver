@@ -79,7 +79,7 @@ class FrameRotationTests(unittest.TestCase):
 class CoreRotationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        tree = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
+        tree = ast.parse(Path(__file__).with_name("libretro_core.py").read_text(encoding="utf-8"))
         core = next(
             n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "LibretroCore"
         )

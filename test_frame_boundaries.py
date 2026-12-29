@@ -15,7 +15,7 @@ import libretro_abi as abi
 
 ROOT = Path(__file__).parent
 OLD = (ROOT / "tests_fixtures/legacy_frames_v088.py").read_text(encoding="utf-8")
-NEW = (ROOT / "native_saver.py").read_text(encoding="utf-8")
+NEW = (ROOT / "libretro_core.py").read_text(encoding="utf-8")
 
 
 def core_node(source):

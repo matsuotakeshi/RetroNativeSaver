@@ -29,6 +29,7 @@ SHARED = frozenset(
         "initialize_config.py",
         "launch_options.py",
         "libretro_abi.py",
+        "libretro_core.py",
         "log_output.py",
         "memory_cards.py",
         "native_saver.py",
