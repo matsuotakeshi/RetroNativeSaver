@@ -166,7 +166,7 @@ class SequenceTests(unittest.TestCase):
     def test_actual_core_callbacks_send_sequence_before_run_and_never_leave_key_down(self):
         import libretro_abi as abi
 
-        tree = ast.parse(Path(__file__).with_name("native_saver.py").read_text(encoding="utf-8"))
+        tree = ast.parse(Path(__file__).with_name("libretro_core.py").read_text(encoding="utf-8"))
         node = next(n for n in tree.body if getattr(n, "name", "") == "LibretroCore")
         node.body = [
             n

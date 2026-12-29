@@ -173,7 +173,7 @@ class FavoriteInputTests(unittest.TestCase):
     def test_actual_native_environment_poll_and_run_frame_callbacks(self):
         import libretro_abi as abi
 
-        tree = ast.parse((ROOT / "native_saver.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "libretro_core.py").read_text(encoding="utf-8"))
         node = next(n for n in tree.body if getattr(n, "name", "") == "LibretroCore")
         node.body = [
             n
