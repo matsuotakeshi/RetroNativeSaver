@@ -266,6 +266,30 @@ class WglSafetyTests(unittest.TestCase):
         model.owner.close()
         self.empty(model)
 
+    def test_partial_framebuffer_allocation_retains_ids_until_context_cleanup(self):
+        for method, field in (
+            ("glBindTexture", "color_tex"),
+            ("glBindRenderbuffer", "depth_stencil_rb"),
+            ("glBindFramebuffer", "fbo"),
+        ):
+            with self.subTest(method=method):
+                model = Model()
+                old = model.functions
+
+                def functions():
+                    old()
+
+                    def fail(*args):
+                        self.assertGreater(getattr(model.owner, field), 0)
+                        raise OSError("bind failed")
+
+                    setattr(model.owner, method, fail)
+
+                model.owner._init_gl_functions = functions
+                with self.assertRaisesRegex(OSError, "bind failed"):
+                    model.owner.create()
+                self.empty(model)
+
     def test_allocation_gl_error_rolls_back(self):
         model = Model()
         old = model.functions

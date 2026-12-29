@@ -1,9 +1,24 @@
 """Win32 OpenGL context and framebuffer resource ownership."""
 
 import ctypes
-from ctypes import CFUNCTYPE, POINTER, byref, c_int, c_uint, c_void_p
+from ctypes import CFUNCTYPE, POINTER, byref, c_int, c_void_p
 
 from libretro_abi import RETRO_HW_CONTEXT_OPENGL, RETRO_HW_CONTEXT_OPENGL_CORE, decode_cstr
+from wgl_framebuffer import (
+    GL_UNSIGNED_BYTE as GL_UNSIGNED_BYTE,
+    GL_TEXTURE_2D as GL_TEXTURE_2D,
+    GL_RGBA as GL_RGBA,
+    GL_RGBA8 as GL_RGBA8,
+    GL_TEXTURE_MIN_FILTER as GL_TEXTURE_MIN_FILTER,
+    GL_TEXTURE_MAG_FILTER as GL_TEXTURE_MAG_FILTER,
+    GL_LINEAR as GL_LINEAR,
+    GL_FRAMEBUFFER as GL_FRAMEBUFFER,
+    GL_COLOR_ATTACHMENT0 as GL_COLOR_ATTACHMENT0,
+    GL_RENDERBUFFER as GL_RENDERBUFFER,
+    GL_DEPTH24_STENCIL8 as GL_DEPTH24_STENCIL8,
+    GL_DEPTH_STENCIL_ATTACHMENT as GL_DEPTH_STENCIL_ATTACHMENT,
+    GL_FRAMEBUFFER_COMPLETE as GL_FRAMEBUFFER_COMPLETE,
+)
 from win32_abi import HDC, HGLRC, PIXELFORMATDESCRIPTOR, WS_POPUP
 from win32_runtime import gdi32, kernel32, opengl32, user32
 
@@ -22,21 +37,8 @@ WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB = 0x00000002
 
 GL_BACK = 0x0405
 GL_BGRA = 0x80E1
-GL_UNSIGNED_BYTE = 0x1401
 GL_PACK_ALIGNMENT = 0x0D05
-GL_TEXTURE_2D = 0x0DE1
-GL_RGBA = 0x1908
-GL_RGBA8 = 0x8058
-GL_TEXTURE_MIN_FILTER = 0x2801
-GL_TEXTURE_MAG_FILTER = 0x2800
-GL_LINEAR = 0x2601
-GL_FRAMEBUFFER = 0x8D40
 GL_READ_FRAMEBUFFER = 0x8CA8
-GL_COLOR_ATTACHMENT0 = 0x8CE0
-GL_RENDERBUFFER = 0x8D41
-GL_DEPTH24_STENCIL8 = 0x88F0
-GL_DEPTH_STENCIL_ATTACHMENT = 0x821A
-GL_FRAMEBUFFER_COMPLETE = 0x8CD5
 GL_READ_FRAMEBUFFER_BINDING = 0x8CAA
 GL_READ_BUFFER = 0x0C02
 GL_VENDOR = 0x1F00
@@ -273,28 +275,9 @@ class WGLHardwareContext:
         return self.frontend_hglrc
 
     def _create_frontend_read_fbo(self):
-        fbo = c_uint(0)
-        self.glGenFramebuffers(1, byref(fbo))
-        self.frontend_read_fbo = int(fbo.value)
-        from wgl_safety import checked
+        from wgl_framebuffer import create_frontend_read_fbo
 
-        checked("allocate frontend_read_fbo", self.frontend_read_fbo)
-
-        self.glBindFramebuffer(GL_FRAMEBUFFER, self.frontend_read_fbo)
-        self.glFramebufferTexture2D(
-            GL_FRAMEBUFFER,
-            GL_COLOR_ATTACHMENT0,
-            GL_TEXTURE_2D,
-            self.color_tex,
-            0,
-        )
-
-        status = int(self.glCheckFramebufferStatus(GL_FRAMEBUFFER))
-        if status != GL_FRAMEBUFFER_COMPLETE:
-            raise RuntimeError(f"Shared frontend FBO incomplete: 0x{status:04X}")
-        from wgl_safety import gl_checked
-
-        gl_checked(opengl32, "_create_frontend_read_fbo")
+        create_frontend_read_fbo(self, opengl32)
 
     def proc_address(self, name: bytes):
         if not name:
@@ -374,78 +357,19 @@ class WGLHardwareContext:
         print(f"[hw] GL version={version} vendor={vendor} renderer={renderer}")
 
     def _create_color_texture(self):
-        tex = c_uint(0)
-        self.glGenTextures(1, byref(tex))
-        self.color_tex = int(tex.value)
-        from wgl_safety import checked
+        from wgl_framebuffer import create_color_texture
 
-        checked("allocate color_tex", self.color_tex)
-        self.glBindTexture(GL_TEXTURE_2D, self.color_tex)
-        self.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-        self.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        self.glTexImage2D(
-            GL_TEXTURE_2D,
-            0,
-            GL_RGBA8,
-            self.width,
-            self.height,
-            0,
-            GL_RGBA,
-            GL_UNSIGNED_BYTE,
-            None,
-        )
-        from wgl_safety import gl_checked
-
-        gl_checked(opengl32, "_create_color_texture")
+        create_color_texture(self, opengl32)
 
     def _create_depth_stencil(self):
-        rb = c_uint(0)
-        self.glGenRenderbuffers(1, byref(rb))
-        self.depth_stencil_rb = int(rb.value)
-        from wgl_safety import checked
+        from wgl_framebuffer import create_depth_stencil
 
-        checked("allocate depth_stencil_rb", self.depth_stencil_rb)
-        self.glBindRenderbuffer(GL_RENDERBUFFER, self.depth_stencil_rb)
-        self.glRenderbufferStorage(
-            GL_RENDERBUFFER,
-            GL_DEPTH24_STENCIL8,
-            self.width,
-            self.height,
-        )
-        from wgl_safety import gl_checked
-
-        gl_checked(opengl32, "_create_depth_stencil")
+        create_depth_stencil(self, opengl32)
 
     def _create_core_framebuffer(self):
-        fbo = c_uint(0)
-        self.glGenFramebuffers(1, byref(fbo))
-        self.fbo = int(fbo.value)
-        from wgl_safety import checked
+        from wgl_framebuffer import create_core_framebuffer
 
-        checked("allocate fbo", self.fbo)
-        self.glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
-        self.glFramebufferTexture2D(
-            GL_FRAMEBUFFER,
-            GL_COLOR_ATTACHMENT0,
-            GL_TEXTURE_2D,
-            self.color_tex,
-            0,
-        )
-        self.glFramebufferRenderbuffer(
-            GL_FRAMEBUFFER,
-            GL_DEPTH_STENCIL_ATTACHMENT,
-            GL_RENDERBUFFER,
-            self.depth_stencil_rb,
-        )
-
-        status = int(self.glCheckFramebufferStatus(GL_FRAMEBUFFER))
-        if status != GL_FRAMEBUFFER_COMPLETE:
-            raise RuntimeError(f"OpenGL FBO incomplete: 0x{status:04X}")
-
-        self.glBindFramebuffer(GL_FRAMEBUFFER, self.fbo)
-        from wgl_safety import gl_checked
-
-        gl_checked(opengl32, "_create_core_framebuffer")
+        create_core_framebuffer(self, opengl32)
 
     def _create_offscreen_fbo(self):
         from wgl_safety import checked

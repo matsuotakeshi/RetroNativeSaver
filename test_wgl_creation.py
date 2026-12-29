@@ -28,9 +28,13 @@ def code(source):
     constants = [
         n
         for n in tree.body
-        if isinstance(n, ast.Assign)
-        and any(
-            isinstance(t, ast.Name) and t.id.startswith(("GL_", "WGL_", "PFD_")) for t in n.targets
+        if (isinstance(n, ast.ImportFrom) and n.module == "wgl_framebuffer")
+        or (
+            isinstance(n, ast.Assign)
+            and any(
+                isinstance(t, ast.Name) and t.id.startswith(("GL_", "WGL_", "PFD_"))
+                for t in n.targets
+            )
         )
     ]
     return compile(ast.Module(body=constants + [c], type_ignores=[]), "<WGL create>", "exec")
