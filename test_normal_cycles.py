@@ -59,14 +59,13 @@ class NormalCycleTests(unittest.TestCase):
         def trace(phase, **kwargs):
             events.append(("trace", phase, kwargs.get("slot")))
 
-        layout_control = (
-            SimpleNamespace(take=Mock(side_effect=[[(0, 0, 2, 1)], None]))
-            if layout_change
-            else None
-        )
+        layout_control = None
+        if layout_change:
+            layout_control = SimpleNamespace(take=Mock(side_effect=[[(0, 0, 2, 1)], None]))
 
         def plan(*args):
-            return [], picks[: args[6]], {}
+            slot_count = args[6]
+            return [], picks[:slot_count], {}
 
         with tempfile.TemporaryDirectory() as root:
             with (
@@ -148,7 +147,6 @@ class NormalCycleTests(unittest.TestCase):
             ],
         )
         window.draw_frame_to_rect.assert_not_called()
-
 
     def test_exit_during_start_releases_only_started_core(self):
         events, window = self.exercise(close_at=2)
