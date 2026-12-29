@@ -8,7 +8,7 @@ import libretro_abi as abi
 
 ROOT = Path(__file__).parent
 OLD = (ROOT / "tests_fixtures/legacy_wgl_creation_v097.py").read_text(encoding="utf-8")
-NEW = (ROOT / "native_saver.py").read_text(encoding="utf-8")
+NEW = (ROOT / "wgl_context.py").read_text(encoding="utf-8")
 NAMES = {
     "_create_core_context",
     "_log_context_created",

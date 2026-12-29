@@ -194,6 +194,10 @@ class RetroHWRenderCallback(Structure):
     ]
 
 
+def decode_cstr(v):
+    return v.decode("utf-8", errors="replace") if v else ""
+
+
 def bind_api(d):
     d.retro_api_version.restype = c_uint
     d.retro_set_environment.argtypes = [EnvironmentCallback]

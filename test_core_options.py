@@ -19,8 +19,9 @@ class CoreOptionCompatibilityTests(unittest.TestCase):
         root = Path(__file__).parent
         source = (root / "native_saver.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
+        abi = ast.parse((root / "libretro_abi.py").read_text(encoding="utf-8"))
         decode = next(
-            n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "decode_cstr"
+            n for n in abi.body if isinstance(n, ast.FunctionDef) and n.name == "decode_cstr"
         )
         core = next(
             n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "LibretroCore"
