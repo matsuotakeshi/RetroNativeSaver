@@ -135,9 +135,7 @@ def present_cycle(
     if fade_alpha > 0:
         win.draw_fade_black(fade_alpha)
 
-    if cycle_number == 1 and len(getattr(win, "_startup_unfaded_slots", ())) < len(
-        cores
-    ):
+    if cycle_number == 1 and len(getattr(win, "_startup_unfaded_slots", ())) < len(cores):
         startup.arm_presentation(
             win, [i + 1 for i, c in enumerate(cores) if c.frame_bytes], fade_alpha
         )
