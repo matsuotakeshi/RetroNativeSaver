@@ -19,6 +19,8 @@ from libretro_abi import (
     RetroHWGetCurrentFramebufferCallback,
     RetroHWGetProcAddressCallback,
     RetroHWRenderCallback,
+    RetroVariable,
+    decode_cstr,
 )
 
 
@@ -168,4 +170,52 @@ def register_log_interface(self, data):
     self._log_cb = retro_log
     cb = ctypes.cast(data, POINTER(RetroLogCallback))
     cb[0].log = ctypes.cast(self._log_cb, c_void_p).value
+    return True
+
+
+def set_variables(self, data):
+    ptr = ctypes.cast(data, POINTER(RetroVariable))
+    i = 0
+    if self.trace_core_vars:
+        print("[corevar] SET_VARIABLES begin", flush=True)
+    while ptr[i].key:
+        key = decode_cstr(ptr[i].key)
+        raw = decode_cstr(ptr[i].value)
+
+        from core_options import register_variable
+
+        register_variable(
+            key, raw, self.variables, self.core_option_overrides, self.trace_core_vars
+        )
+
+        i += 1
+
+    if self.trace_core_vars:
+        for k, v in sorted(self.core_option_overrides.items()):
+            vv = v.decode("utf-8", errors="replace")
+            present = k in self.variables
+            print(
+                f"[corevar] override-summary key={k} value={vv!r} registered={present}",
+                flush=True,
+            )
+        print("[corevar] SET_VARIABLES end", flush=True)
+    return True
+
+
+def get_variable(self, data):
+    if not data:
+        return True
+
+    var_ptr = ctypes.cast(data, POINTER(RetroVariable))
+    key = decode_cstr(var_ptr[0].key)
+
+    from core_options import lookup_variable
+
+    val = lookup_variable(key, self.variables, self.core_option_overrides, self.trace_core_vars)
+
+    if val is not None:
+        var_ptr[0].value = val
+    else:
+        var_ptr[0].value = None
+
     return True

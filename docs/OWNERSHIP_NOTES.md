@@ -84,7 +84,7 @@ SupervisorSafety.loadはworker起動前に一度呼び出す。故障履歴更�
 | favorites / favorites_editor | お気に入りの保存・照合と製品別Tk編集画面 | 従来の呼び出し互換と保存時の競合検査 |
 | libretro_core / libretro_abi | libretroコアDLL・callback・フレームの所有、API宣言 | DLLのロード・解放、callback寿命、WGL連携と例外処理を維持 |
 | core_video | libretro video callbackと遅延HW readback | callback内でのGL操作禁止、frame状態・参照所有・画素形式・例外の順序を維持 |
-| core_interfaces | libretro環境callbackの性能・ログ・HW描画の登録 | callback参照・HW要求の所有はcoreインスタンスに残し、ABI・登録順を維持 |
+| core_interfaces | libretro環境callbackの性能・ログ・HW描画の登録と変数ABI入出力 | callback参照・HW要求の所有はcoreインスタンスに残し、ABI・登録順を維持 |
 | core_lifecycle | 失敗時のコア後処理、保持資源と再起動判断 | コアのclose順、trace順、プロセス隔離必須コアの再利用禁止 |
 | scheduler_observation | 独立タイルの終了・hang監視と隔離記録 | 監視順、永続化条件、slot解放依頼と再試行時刻を維持し、所有権はscheduler側に残す |
 | supervisor_worker | worker起動引数・環境生成と終了観測 | Job・プロセスの所有を移さず、設定snapshot・隔離・終了trace・背景再描画の順序を維持 |

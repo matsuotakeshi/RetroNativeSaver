@@ -56,6 +56,14 @@ def exercise_core():
             assert owner._env(abi.RETRO_ENVIRONMENT_GET_CAN_DUPE, ctypes.byref(flag))
             assert flag.value
             assert owner._state(0, 1, 0, 0) == 0
+            owner.core_option_overrides["example"] = b"second"
+            variables = (abi.RetroVariable * 2)()
+            variables[0] = abi.RetroVariable(b"example", b"Example; first|second")
+            assert owner._env(abi.RETRO_ENVIRONMENT_SET_VARIABLES, ctypes.byref(variables))
+            query = abi.RetroVariable(b"example", None)
+            assert owner._env(abi.RETRO_ENVIRONMENT_GET_VARIABLE, ctypes.byref(query))
+            gc.collect()
+            assert query.value == b"second"
             perf = abi.RetroPerfCallback()
             assert owner._env(abi.RETRO_ENVIRONMENT_GET_PERF_INTERFACE, ctypes.byref(perf))
             log = abi.RetroLogCallback()
