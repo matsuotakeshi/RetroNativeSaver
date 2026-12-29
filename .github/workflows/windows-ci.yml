@@ -131,3 +131,28 @@ jobs:
           path: dist/RetroNativeSaver/
           if-no-files-found: error
           retention-days: 7
+      - name: Stage Windows update-only package
+        shell: pwsh
+        run: |
+          $root = 'dist/RetroNativeSaver'
+          $update = 'dist/RetroNativeSaver-update'
+          $required = @('RetroNativeSaver.exe', 'RetroNativeSaver.scr', '_internal')
+          if (Test-Path -LiteralPath $update) {
+            Remove-Item -LiteralPath $update -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $update | Out-Null
+          foreach ($entry in $required) {
+            Copy-Item -LiteralPath (Join-Path $root $entry) -Destination $update -Recurse -ErrorAction Stop
+          }
+          $actual = @(Get-ChildItem -LiteralPath $update -Force -Name)
+          if (Compare-Object $required $actual) {
+            throw "Unexpected update package entries: $actual"
+          }
+          Get-ChildItem -LiteralPath $update
+      - name: Upload Windows update-only package
+        uses: actions/upload-artifact@v4
+        with:
+          name: RetroNativeSaver-Windows-x64-update-${{ github.sha }}
+          path: dist/RetroNativeSaver-update/
+          if-no-files-found: error
+          retention-days: 7
