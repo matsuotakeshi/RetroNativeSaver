@@ -425,6 +425,35 @@ class ActionTests(unittest.TestCase):
                 reselect=reselect,
             )
 
+    def test_persist_action_keeps_favorite_catalog_and_tiles_independent(self):
+        system, rom = self.slots[0]["pick"]
+        favorite_catalogs = {"mame": [rom]}
+        args = (
+            system,
+            rom,
+            system["name"],
+            {},
+            self.catalogs,
+            "favorites.json",
+            "black.json",
+            self.state,
+            self.white,
+            Mock(),
+            favorite_catalogs,
+        )
+        with patch.object(actions, "add_favorite", return_value=True) as add:
+            self.assertEqual(ui.persist_selection_action(ui.INSERT, 0, *args), ui.ADDED)
+        add.assert_called_once_with("favorites.json", system, rom, favorite_catalogs)
+        with patch.object(actions, "blacklist_rom", return_value=({"new": True}, {"keep": True})):
+            self.assertEqual(ui.persist_selection_action(ui.DELETE, 1, *args), ui.BLOCKED)
+        self.assertEqual(self.catalogs, {"mame": [Path("b.zip")]})
+        self.assertEqual(favorite_catalogs, {"mame": [rom]})
+        self.assertEqual(self.state, {"new": True})
+        self.assertEqual(self.white, {"keep": True})
+        self.assertTrue(all(self.slots))
+        self.assertEqual(self.disposed, [])
+        self.assertEqual(self.next_try, [9.0, 9.0])
+
     def test_delete_replaces_only_selected_after_save_with_ordinary_basename_exclusion(self):
         self.control.key(ui.RIGHT)  # ordinary slot; slot 0 now removes favorites
         self.control.key(ui.DELETE)
