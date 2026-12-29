@@ -90,6 +90,7 @@ SupervisorSafety.loadはworker起動前に一度呼び出す。故障履歴更�
 | gdi_surface / gdi_window | 描画資源・オフスクリーン合成とHWNDの所有 | DC/bitmapの解放順、callback寿命、入力・電源メッセージ、プレビュー親の所有権を維持 |
 | wgl_context / wgl_bindings / wgl_readback / wgl_safety | WGLコンテキスト・FBOの所有、API宣言、読戻しと回収 | 共有コンテキスト、生成・解放順、DLL・ABIの同一性を維持 |
 | display_lifecycle | supervisorの背景画面・復旧・電源待機 | Job終了と背景画面の後始末、画面復帰条件を維持 |
+| normal_cycles | 通常・プレビューモードの周期実行、描画、資源回収 | 既存の選定・描画・監視trace・reverse close・worker再起動順を維持 |
 | slot_startup | 1枠の起動・失敗時の候補再選択 | 乱数、予約、trace、ロード・解放・再起動の順を維持 |
 | settings_field / product_field_policy / product_settings | 設定値の検証と製品別の設定項目 | 既存キー・既定値・検証規則・互換公開名を維持 |
 | ui_text / product_ui_text | UI言語選択・共通と製品固有の翻訳 | 翻訳辞書の値、順序、書式プレースホルダーを維持 |
@@ -98,6 +99,6 @@ SupervisorSafety.loadはworker起動前に一度呼び出す。故障履歴更�
 
 共通Python処理は、同じ契約・回帰テストに合格した変更をSaverからWallpaperへ反映する。製品固有の起動入力間隔（例: WallpaperのMega CD）、停止・再開、デスクトップ上の描画・タイル選択は安易に同一化しない。native_saver.py・startup_preparation.py・independent_slots.pyは同一内容にし、製品差はproduct_runtime.py・tile_worker.pyに明示する。Wallpaper固有のゲーム選択とレイアウト計算はそれぞれwallpaper_selection、wallpaper_layoutに置き、Explorer・Job・ウィンドウ・イベントの所有はnative_wallpaperに残す。
 
-両製品の実行時Pythonモジュールは `tools/check_shared_modules.py` で分類を管理し、同じ段階のチェックアウト同士で共通68本をバイト単位で照合する。製品固有12本（共通ファイル名を持つもの）とWallpaper専用10本を区別する。新規ファイルの分類は両製品で合意して更新する。ローカル照合であり、GitHub Actionsで他方のリポジトリを自動取得する構成ではない。
+両製品の実行時Pythonモジュールは `tools/check_shared_modules.py` で分類を管理し、同じ段階のチェックアウト同士で共通69本をバイト単位で照合する。製品固有12本（共通ファイル名を持つもの）とWallpaper専用10本を区別する。新規ファイルの分類は両製品で合意して更新する。ローカル照合であり、GitHub Actionsで他方のリポジトリを自動取得する構成ではない。
 
 Windows CIでは実際のJob Objectによる孫プロセス回収、オフスクリーンGDI描画（XRGB8888 / RGB565 / 0RGB1555、上下方向、リサイズ、解放）、非表示の親ウィンドウでのプレビュー子HWNDの生成・終了・資源回収を確認した。実際にデスクトップへ表示する試験、電源/ロック切替、実コアやGPUを使う試験ではない。次の段階は、実際のWindows環境で複数モニター、通常/独立モード、コア起動失敗・再起動、画面ロック・復帰、長時間動作を確認してから、残るnative_saver内のLibretroCore・WGL・main/supervisor_mainの高リスク境界を扱う。特にctypesのABI、callback参照寿命、DLL解放順、Job所属前のgate、描画デバイスの回収順は、単なる行数削減を目的に変更しない。モック・実Job・実GDI統合テスト・パッケージ生成は、実機・実ROMを用いた画面表示や長時間動作の確認に代わるものではない。

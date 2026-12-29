@@ -35,6 +35,7 @@ SHARED = frozenset(
         "native_saver.py",
         "neocd_start.py",
         "neocd_start_editor.py",
+        "normal_cycles.py",
         "overlay_scroll.py",
         "pc88_disks.py",
         "presentation_restart.py",
