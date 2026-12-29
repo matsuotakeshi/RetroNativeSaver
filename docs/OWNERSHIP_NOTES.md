@@ -83,6 +83,7 @@ SupervisorSafety.loadはworker起動前に一度呼び出す。故障履歴更�
 | runtime_policy | 周期時間、フェード、障害判定、監視閾値 | 設定値の既定値と不正値の扱い |
 | favorites / favorites_editor | お気に入りの保存・照合と製品別Tk編集画面 | 従来の呼び出し互換と保存時の競合検査 |
 | libretro_core / libretro_abi | libretroコアDLL・callback・フレームの所有、API宣言 | DLLのロード・解放、callback寿命、WGL連携と例外処理を維持 |
+| core_video | libretro video callbackと遅延HW readback | callback内でのGL操作禁止、frame状態・参照所有・画素形式・例外の順序を維持 |
 | core_interfaces | libretro環境callbackの性能・ログ・HW描画の登録 | callback参照・HW要求の所有はcoreインスタンスに残し、ABI・登録順を維持 |
 | core_lifecycle | 失敗時のコア後処理、保持資源と再起動判断 | コアのclose順、trace順、プロセス隔離必須コアの再利用禁止 |
 | scheduler_observation | 独立タイルの終了・hang監視と隔離記録 | 監視順、永続化条件、slot解放依頼と再試行時刻を維持し、所有権はscheduler側に残す |
@@ -104,6 +105,6 @@ SupervisorSafety.loadはworker起動前に一度呼び出す。故障履歴更�
 
 共通Python処理は、同じ契約・回帰テストに合格した変更をSaverからWallpaperへ反映する。製品固有の起動入力間隔（例: WallpaperのMega CD）、停止・再開、デスクトップ上の描画・タイル選択は安易に同一化しない。native_saver.py・startup_preparation.py・independent_slots.pyは同一内容にし、製品差はproduct_runtime.py・tile_worker.pyに明示する。Wallpaper固有のゲーム選択とレイアウト計算はそれぞれwallpaper_selection、wallpaper_layoutに置き、Explorer・Job・ウィンドウ・イベントの所有はnative_wallpaperに残す。
 
-両製品の実行時Pythonモジュールは `tools/check_shared_modules.py` で分類を管理し、同じ段階のチェックアウト同士で共通74本をバイト単位で照合する。製品固有12本（共通ファイル名を持つもの）とWallpaper専用10本を区別する。新規ファイルの分類は両製品で合意して更新する。ローカル照合であり、GitHub Actionsで他方のリポジトリを自動取得する構成ではない。
+両製品の実行時Pythonモジュールは `tools/check_shared_modules.py` で分類を管理し、同じ段階のチェックアウト同士で共通75本をバイト単位で照合する。製品固有12本（共通ファイル名を持つもの）とWallpaper専用10本を区別する。新規ファイルの分類は両製品で合意して更新する。ローカル照合であり、GitHub Actionsで他方のリポジトリを自動取得する構成ではない。
 
 Windows CIでは実際のJob Objectによる孫プロセス回収、オフスクリーンGDI描画（XRGB8888 / RGB565 / 0RGB1555、上下方向、リサイズ、解放）、非表示の親ウィンドウでのプレビュー子HWNDの生成・終了・資源回収を確認した。実際にデスクトップへ表示する試験、電源/ロック切替、実コアやGPUを使う試験ではない。RN07でWGL・LibretroCore・通常/プレビュー周期・親worker起動準備/終了観測を分離し、libretroの環境callback登録も分離した。mainには画面準備とモード分岐、supervisor_mainにはJob・子プロセス・背景画面・共有mapping・構成snapshotの所有と再起動判断が残る。さらに高リスク境界を変更する前には、実際のWindows環境で複数モニター、通常/独立モード、コア起動失敗・再起動、画面ロック・復帰、実OpenGLコア、長時間動作を確認する。特にctypesのABI、callback参照寿命、DLL解放順、Job所属前のgate、描画デバイスの回収順は、単なる行数削減を目的に変更しない。モック・実Job・実GDI統合テスト・パッケージ生成は、実機・実ROMを用いた画面表示や長時間動作の確認に代わるものではない。
