@@ -14,6 +14,7 @@ SHARED = frozenset(
         "core_interfaces.py",
         "core_lifecycle.py",
         "core_options.py",
+        "core_video.py",
         "cycle_cleanup.py",
         "cycle_render.py",
         "desktop_launch.py",
