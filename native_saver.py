@@ -1236,37 +1236,27 @@ def supervisor_main():
                 lambda child: terminate_hung_worker(child, kernel32, WORKER_RESTART_EXIT_CODE),
             )
 
-            while proc.poll() is None:
-                if backdrop is not None:
-                    backdrop.pump()
-                    if backdrop.power_idle:
-                        if supervisor_cfg.get("independent_slots_enabled", False):
-                            return wait_for_scheduler_standby(backdrop, job, proc, runtime_trace_mm)
-                        finish_worker_files()
-                        standby_job, job = job, None
-                        return wait_for_display_resume(backdrop, standby_job)
-                    if backdrop.should_close:
-                        print(
-                            f"[supervisor] backdrop exit reason={backdrop.exit_reason}; "
-                            "closing screen saver",
-                            flush=True,
-                        )
-                        # Capture the latest shared trace even for a manual exit.
-                        # This is useful when the user closes a visually frozen
-                        # saver before the watchdog timeout has elapsed.
-                        log_runtime_trace_snapshot(
-                            runtime_trace_mm,
-                            proc.pid,
-                            f"supervisor-{backdrop.exit_reason}",
-                        )
-                        # Closing the Job Object in finally kills the worker.
-                        return 0
+            from supervisor_worker import watch_worker, WorkerMonitorResult
 
-                now_watchdog = time.monotonic()
-                if watchdog.check(proc, now_watchdog, runtime_trace_mm) == 1:
-                    return 1
-
-                time.sleep(0.025)
+            monitor_result = watch_worker(
+                proc,
+                backdrop,
+                watchdog,
+                runtime_trace_mm,
+                log_runtime_trace_snapshot=log_runtime_trace_snapshot,
+                clock=time,
+            )
+            if monitor_result is WorkerMonitorResult.POWER_IDLE:
+                if supervisor_cfg.get("independent_slots_enabled", False):
+                    return wait_for_scheduler_standby(backdrop, job, proc, runtime_trace_mm)
+                finish_worker_files()
+                standby_job, job = job, None
+                return wait_for_display_resume(backdrop, standby_job)
+            if monitor_result is WorkerMonitorResult.CLOSED:
+                # Closing the Job Object in finally kills the worker.
+                return 0
+            if monitor_result is WorkerMonitorResult.WATCHDOG_FAILED:
+                return 1
 
             if backdrop is not None:
                 backdrop.pump()

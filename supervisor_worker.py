@@ -1,5 +1,6 @@
 """Worker launch preparation and completed-worker observation, without process ownership."""
 
+from enum import Enum, auto
 from pathlib import Path
 
 
@@ -52,6 +53,52 @@ def prepare_worker_launch(
     )
 
     return cmd, child_env
+
+
+class WorkerMonitorResult(Enum):
+    EXITED = auto()
+    POWER_IDLE = auto()
+    CLOSED = auto()
+    WATCHDOG_FAILED = auto()
+
+
+def watch_worker(
+    proc,
+    backdrop,
+    watchdog,
+    runtime_trace_mm,
+    *,
+    log_runtime_trace_snapshot,
+    clock,
+) -> WorkerMonitorResult:
+    """Observe one worker; only the supervisor may transfer or close owned handles."""
+    while proc.poll() is None:
+        if backdrop is not None:
+            backdrop.pump()
+            if backdrop.power_idle:
+                return WorkerMonitorResult.POWER_IDLE
+            if backdrop.should_close:
+                print(
+                    f"[supervisor] backdrop exit reason={backdrop.exit_reason}; "
+                    "closing screen saver",
+                    flush=True,
+                )
+                # Capture the latest shared trace even for a manual exit.
+                # This is useful when the user closes a visually frozen
+                # saver before the watchdog timeout has elapsed.
+                log_runtime_trace_snapshot(
+                    runtime_trace_mm,
+                    proc.pid,
+                    f"supervisor-{backdrop.exit_reason}",
+                )
+                return WorkerMonitorResult.CLOSED
+
+        now_watchdog = clock.monotonic()
+        if watchdog.check(proc, now_watchdog, runtime_trace_mm) == 1:
+            return WorkerMonitorResult.WATCHDOG_FAILED
+
+        clock.sleep(0.025)
+    return WorkerMonitorResult.EXITED
 
 
 def observe_worker_exit(
