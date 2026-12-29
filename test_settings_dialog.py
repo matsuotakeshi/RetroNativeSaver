@@ -12,6 +12,8 @@ from settings_store import (
     SettingsDocument,
     display_values,
     group_rows,
+    group_membership_changes,
+    preflight_documents,
     updated_config,
     WEIGHTS,
     DISABLED,
@@ -41,6 +43,39 @@ class SettingsDocumentTests(unittest.TestCase):
         )
         self.original = self.path.read_bytes()
         self.document = SettingsDocument(self.path)
+
+    def test_group_membership_delta_retains_unlisted_and_resolves_aliases(self):
+        config = {"single_system_mode": {"disabled_systems": ["cdrom2", "other"]}}
+        canonical = SettingsDialog.canonical
+        self.assertEqual(
+            group_membership_changes(
+                config, [("pcenginecd", Mock(get=lambda: False), False)], canonical
+            ),
+            {},
+        )
+        members = [
+            ("pcenginecd", Mock(get=lambda: True), False),
+            ("nes", Mock(get=lambda: False), True),
+        ]
+        self.assertEqual(
+            group_membership_changes(config, members, canonical), {DISABLED: ["other", "nes"]}
+        )
+        self.assertEqual(config["single_system_mode"]["disabled_systems"], ["cdrom2", "other"])
+
+    def test_preflight_documents_checks_in_order_and_preserves_error_cause(self):
+        first = Mock(path=Path("first.json"))
+        error = ValueError("invalid edit")
+        second = Mock(path=Path("second.json"))
+        second.check_changes.side_effect = error
+        last = Mock(path=Path("last.json"))
+        with self.assertRaisesRegex(ValueError, "second.json\ninvalid edit") as raised:
+            preflight_documents([(first, {"a": 1}), (second, {"b": 2}), (last, {})])
+        self.assertIs(raised.exception.__cause__, error)
+        first.check_changes.assert_called_once_with({"a": 1})
+        second.check_changes.assert_called_once_with({"b": 2})
+        last.check_changes.assert_not_called()
+        for document in (first, second, last):
+            document.save.assert_not_called()
 
     def test_noop_does_not_reformat_create_keys_or_backup(self):
         self.assertIsNone(self.document.save({}))
