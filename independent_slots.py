@@ -86,6 +86,46 @@ def startup_parallelism(cfg):
         return 2
 
 
+def select_available_slot(
+    now,
+    slots,
+    next_try,
+    systems,
+    catalogs,
+    cfg,
+    favorites,
+    banned,
+    suspended,
+    favorite_catalogs,
+    controls,
+):
+    """Select at most one eligible slot; defer an empty selection for two seconds."""
+    for index, record in enumerate(slots):
+        if record is not None or now < next_try[index]:
+            continue
+        occupied = [r["pick"] for r in slots if r is not None]
+        pick = startup.measure(
+            "slot_select",
+            select_slot,
+            index,
+            systems,
+            catalogs,
+            cfg,
+            occupied,
+            favorites,
+            banned,
+            suspended,
+            normal_occupied=[r["pick"] for i, r in enumerate(slots) if i != 0 and r is not None],
+            favorite_catalogs=favorite_catalogs,
+            favorite_skip=controls.favorite_skip if controls is not None and index == 0 else None,
+        )
+        if pick is None:
+            next_try[index] = now + 2
+            continue
+        return index, pick
+    return None
+
+
 def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title_maps):
     slots = [None] * len(rects)
     startup_limit = startup_parallelism(cfg)
@@ -170,95 +210,84 @@ def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title
         )
 
     def start_available_slot(now):
-        for index, record in enumerate(slots):
-            if record is not None or now < next_try[index]:
-                continue
-            occupied = [r["pick"] for r in slots if r is not None]
-            pick = startup.measure(
-                "slot_select",
-                select_slot,
-                index,
-                systems,
-                catalogs,
-                cfg,
-                occupied,
-                favorites,
-                banned,
-                suspended,
-                normal_occupied=[
-                    r["pick"] for i, r in enumerate(slots) if i != 0 and r is not None
-                ],
-                favorite_catalogs=favorite_catalogs,
-                favorite_skip=controls.favorite_skip
-                if controls is not None and index == 0
-                else None,
-            )
-            if pick is None:
-                next_try[index] = now + 2
-                continue
-            system, rom = pick
-            from favorite_input import system_for_favorite_rom
+        candidate = select_available_slot(
+            now,
+            slots,
+            next_try,
+            systems,
+            catalogs,
+            cfg,
+            favorites,
+            banned,
+            suspended,
+            favorite_catalogs,
+            controls,
+        )
+        if candidate is None:
+            return
+        index, pick = candidate
+        system, rom = pick
+        from favorite_input import system_for_favorite_rom
 
-            system = system_for_favorite_rom(system, rom, favorites)
-            pick = system, rom
-            duration = duration_seconds(cfg, system=system)
-            if index == 0:
-                status = (
-                    "favorite"
-                    if any(s["id"] == system["id"] and r == rom for s, r in favorites)
-                    else "normal fallback (no eligible favorite)"
-                )
-                print(f"[independent] slot=1 {status}", flush=True)
-            tag = f"RNS_Tile_{os.getpid()}_{index}_{time.monotonic_ns()}"
-            trace = mmap.mmap(-1, api.RUNTIME_TRACE_SIZE, tagname=tag)
-            proc = None
-            try:
-                gate, spec_path, content_dir, env, cmd = _prepare_slot_launch(
-                    api, win, rects, cfg, title_maps, folder, index, pick, duration, tag
-                )
-                owned = dict(
-                    proc=None,
-                    trace=trace,
-                    pick=pick,
-                    index=index,
-                    content_dir=content_dir,
-                    spawned=0.0,
-                    progress=0.0,
-                    last_trace="",
-                    ready=False,
-                )
-                proc = startup.measure(
-                    "tile_spawn", subprocess.Popen, cmd + ["--slot-worker", str(spec_path)], env=env
-                )
+        system = system_for_favorite_rom(system, rom, favorites)
+        pick = system, rom
+        duration = duration_seconds(cfg, system=system)
+        if index == 0:
+            status = (
+                "favorite"
+                if any(s["id"] == system["id"] and r == rom for s, r in favorites)
+                else "normal fallback (no eligible favorite)"
+            )
+            print(f"[independent] slot=1 {status}", flush=True)
+        tag = f"RNS_Tile_{os.getpid()}_{index}_{time.monotonic_ns()}"
+        trace = mmap.mmap(-1, api.RUNTIME_TRACE_SIZE, tagname=tag)
+        proc = None
+        try:
+            gate, spec_path, content_dir, env, cmd = _prepare_slot_launch(
+                api, win, rects, cfg, title_maps, folder, index, pick, duration, tag
+            )
+            owned = dict(
+                proc=None,
+                trace=trace,
+                pick=pick,
+                index=index,
+                content_dir=content_dir,
+                spawned=0.0,
+                progress=0.0,
+                last_trace="",
+                ready=False,
+            )
+            proc = startup.measure(
+                "tile_spawn", subprocess.Popen, cmd + ["--slot-worker", str(spec_path)], env=env
+            )
+            owned["proc"] = proc
+            slots[index] = owned
+            owned["spawned"] = time.monotonic()
+            owned["progress"] = time.monotonic()
+            startup.point(
+                "tile_spawned",
+                target_pid=proc.pid,
+                slot=index + 1,
+                system=system["id"],
+                rom=str(rom),
+            )
+        except BaseException:
+            if proc is None:
+                close_trace(trace)
+            elif slots[index] is None:
                 owned["proc"] = proc
                 slots[index] = owned
-                owned["spawned"] = time.monotonic()
-                owned["progress"] = time.monotonic()
-                startup.point(
-                    "tile_spawned",
-                    target_pid=proc.pid,
-                    slot=index + 1,
-                    system=system["id"],
-                    rom=str(rom),
-                )
-            except BaseException:
-                if proc is None:
-                    close_trace(trace)
-                elif slots[index] is None:
-                    owned["proc"] = proc
-                    slots[index] = owned
-                raise
-            if not api._assign_worker_to_job(job, proc):
-                dispose(index)
-                raise RuntimeError("Cannot safely assign tile process to Job Object")
-            gate.touch()
-            if controls is not None and index == 0:
-                controls.favorite_skip = None
-            print(
-                f"[independent] start slot={index + 1} pid={proc.pid} duration={duration:.1f}s [{system['name']}] {rom.name}",
-                flush=True,
-            )
-            break
+            raise
+        if not api._assign_worker_to_job(job, proc):
+            dispose(index)
+            raise RuntimeError("Cannot safely assign tile process to Job Object")
+        gate.touch()
+        if controls is not None and index == 0:
+            controls.favorite_skip = None
+        print(
+            f"[independent] start slot={index + 1} pid={proc.pid} duration={duration:.1f}s [{system['name']}] {rom.name}",
+            flush=True,
+        )
 
     try:
         from saver_controls import enabled as controls_enabled, SchedulerControls, process_actions

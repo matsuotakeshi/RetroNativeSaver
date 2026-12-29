@@ -1,7 +1,8 @@
 import random
 from pathlib import Path
 import unittest
-from independent_slots import duration_seconds, fade_alpha, select_slot
+from unittest.mock import Mock, patch
+from independent_slots import duration_seconds, fade_alpha, select_available_slot, select_slot
 
 
 class IndependentTests(unittest.TestCase):
@@ -31,6 +32,38 @@ class IndependentTests(unittest.TestCase):
             suspended,
             random.Random(2),
         )
+
+    def test_available_slot_selection_defers_empty_and_reserves_live_records(self):
+        live = (self.b, Path("b1.zip"))
+        chosen = (self.c, Path("c1.zip"))
+        slots = [None, {"pick": live, "ready": False}, None, None, None]
+        next_try = [0.0, 0.0, 11.0, 0.0, 0.0]
+        controls = Mock(favorite_skip=("a", "a1.zip"))
+        with patch("independent_slots.select_slot", side_effect=[None, chosen]) as select:
+            self.assertEqual(
+                select_available_slot(
+                    10.0,
+                    slots,
+                    next_try,
+                    self.systems,
+                    self.catalogs,
+                    self.cfg,
+                    [],
+                    set(),
+                    set(),
+                    self.catalogs,
+                    controls,
+                ),
+                (3, chosen),
+            )
+        self.assertEqual(next_try, [12.0, 0.0, 11.0, 0.0, 0.0])
+        self.assertEqual([call.args[0] for call in select.call_args_list], [0, 3])
+        for call in select.call_args_list:
+            self.assertEqual(call.args[4], [live])
+            self.assertEqual(call.kwargs["normal_occupied"], [live])
+        self.assertEqual(select.call_args_list[0].kwargs["favorite_skip"], controls.favorite_skip)
+        self.assertIsNone(select.call_args_list[1].kwargs["favorite_skip"])
+        self.assertEqual(slots, [None, {"pick": live, "ready": False}, None, None, None])
 
     def test_per_tile_duration_is_bounded_and_varied(self):
         rng = random.Random(12)
