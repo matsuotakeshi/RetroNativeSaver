@@ -5,7 +5,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-from supervisor_worker import observe_worker_exit, prepare_worker_launch
+from supervisor_worker import (
+    observe_worker_exit,
+    prepare_worker_launch,
+    watch_worker,
+    WorkerMonitorResult,
+)
 
 
 class SupervisorWorkerTests(unittest.TestCase):
@@ -60,6 +65,57 @@ class SupervisorWorkerTests(unittest.TestCase):
                 ("safety", "QUARANTINE", "DISABLED", "new-trace"),
             ],
         )
+
+    def test_monitor_power_precedes_close_and_watchdog(self):
+        proc = Mock(pid=12)
+        proc.poll.return_value = None
+        backdrop = Mock(power_idle=True, should_close=True)
+        watchdog, log, clock = Mock(), Mock(), Mock()
+        result = watch_worker(
+            proc, backdrop, watchdog, "trace", log_runtime_trace_snapshot=log, clock=clock
+        )
+        self.assertIs(result, WorkerMonitorResult.POWER_IDLE)
+        backdrop.pump.assert_called_once_with()
+        watchdog.check.assert_not_called()
+        log.assert_not_called()
+        clock.sleep.assert_not_called()
+        proc.kill.assert_not_called()
+
+    def test_monitor_manual_close_captures_trace_before_return(self):
+        proc = Mock(pid=12)
+        proc.poll.return_value = None
+        backdrop = Mock(power_idle=False, should_close=True, exit_reason="input")
+        watchdog, log, clock = Mock(), Mock(), Mock()
+        result = watch_worker(
+            proc, backdrop, watchdog, "trace", log_runtime_trace_snapshot=log, clock=clock
+        )
+        self.assertIs(result, WorkerMonitorResult.CLOSED)
+        log.assert_called_once_with("trace", 12, "supervisor-input")
+        watchdog.check.assert_not_called()
+        proc.kill.assert_not_called()
+
+    def test_monitor_watchdog_and_natural_exit(self):
+        for failed in (False, True):
+            with self.subTest(failed=failed):
+                proc = Mock(pid=12)
+                proc.poll.side_effect = [None, 0]
+                watchdog, log, clock = Mock(), Mock(), Mock()
+                clock.monotonic.return_value = 23
+                watchdog.check.return_value = int(failed)
+                result = watch_worker(
+                    proc, None, watchdog, "trace", log_runtime_trace_snapshot=log, clock=clock
+                )
+                self.assertIs(
+                    result,
+                    WorkerMonitorResult.WATCHDOG_FAILED if failed else WorkerMonitorResult.EXITED,
+                )
+                watchdog.check.assert_called_once_with(proc, 23, "trace")
+                if failed:
+                    clock.sleep.assert_not_called()
+                else:
+                    clock.sleep.assert_called_once_with(0.025)
+                log.assert_not_called()
+                proc.kill.assert_not_called()
 
     def test_exit_observation_falls_back_and_records_before_repaint(self):
         events = []
