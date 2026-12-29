@@ -96,8 +96,21 @@ class CoreRotationTests(unittest.TestCase):
             c_char_p=ctypes.c_char_p,
             decode_cstr=lambda b: b.decode() if b else "",
         )
+        env_names = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name) and target.id == "ENV_NAMES" for target in node.targets
+            )
+        )
         exec(
-            compile(ast.Module(body=[core], type_ignores=[]), "<actual core rotation>", "exec"), ns
+            compile(
+                ast.Module(body=[env_names, core], type_ignores=[]),
+                "<actual core rotation>",
+                "exec",
+            ),
+            ns,
         )
         cls.core_type = ns["LibretroCore"]
 
