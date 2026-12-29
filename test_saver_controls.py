@@ -81,6 +81,30 @@ class SelectionTests(unittest.TestCase):
             self.assertFalse(ui.handle_message(target, msg, key, 0))
         self.assertFalse(ui.handle_message(None, 0x100, ui.DELETE, 0))
 
+    def test_fullscreen_focus_request_is_single_and_respects_refusal(self):
+        api = Mock()
+        api.IsWindow.return_value = True
+        api.GetForegroundWindow.side_effect = [50, 99]
+        api.SetForegroundWindow.return_value = True
+        self.assertTrue(ui.request_saver_input_focus(api, 99, "worker"))
+        api.SetForegroundWindow.assert_called_once_with(99)
+
+        api.reset_mock()
+        api.GetForegroundWindow.side_effect = [50, 50]
+        api.SetForegroundWindow.return_value = False
+        self.assertFalse(ui.request_saver_input_focus(api, 99, "backdrop"))
+        api.SetForegroundWindow.assert_called_once_with(99)
+
+        api.reset_mock()
+        api.GetForegroundWindow.side_effect = [99, 99]
+        self.assertTrue(ui.request_saver_input_focus(api, 99, "worker"))
+        api.SetForegroundWindow.assert_not_called()
+
+        api.reset_mock()
+        api.IsWindow.return_value = False
+        self.assertFalse(ui.request_saver_input_focus(api, 99, "worker"))
+        api.GetForegroundWindow.assert_not_called()
+
     def test_forwarded_repeat_suppression_and_window_ownership_lookup(self):
         user = Mock()
         user.IsWindow.return_value = True

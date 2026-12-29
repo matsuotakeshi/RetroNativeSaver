@@ -15,6 +15,8 @@ import struct
 import time
 from typing import Any
 
+from diagnostic_io import input_diagnostic
+
 Rect = tuple[int, int, int, int]
 
 MIN_HEIGHT = 270  # Existing 1080-pixel display divided into four rows.
@@ -147,6 +149,10 @@ class RowKeyForward:
             key = PAGE_UP if direction > 0 else PAGE_DOWN
             if not self.user32.PostMessageW(hwnd, ROW_KEY_MESSAGE, key, 0):
                 print("[layout] row key forwarding failed", flush=True)
+            else:
+                input_diagnostic(f"[input-diag] forward row key=0x{key:02X} hwnd={hwnd}")
+        else:
+            input_diagnostic(f"[input-diag] row key target unavailable direction={direction}")
 
 
 class Controller:
@@ -248,6 +254,7 @@ def resize_tile(api, win, geometry, index):
     if not move(win.hwnd, None, *rect, 0x0004 | 0x0010):  # NOZORDER | NOACTIVATE
         raise ctypes.WinError()
     win.embedded_rect = rect
+    input_diagnostic(f"[input-diag] tile={index + 1} applied rect={rect}")
 
 
 def resize_slots(slots, next_try, rects, replacement, dispose, now):

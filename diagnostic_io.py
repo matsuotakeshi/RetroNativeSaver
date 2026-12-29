@@ -7,6 +7,12 @@ import sys
 RUNTIME_TRACE_SIZE = 8192
 
 
+def input_diagnostic(message):
+    """Report reserved-key routing only when the application's log is enabled."""
+    if os.environ.get("RNS_LOG_OUTPUT") == "1":
+        print(message, flush=True)
+
+
 class _DiagnosticStream:
     def __init__(self, original, logfile, channel):
         self.original = original

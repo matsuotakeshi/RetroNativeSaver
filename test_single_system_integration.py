@@ -95,6 +95,7 @@ class PresentationRoutingTests(unittest.TestCase):
         win = SimpleNamespace(
             virtual_left=0,
             virtual_top=0,
+            hwnd=123,
             create=lambda: True,
             client_size=lambda: (800, 600),
             close=Mock(),
@@ -113,6 +114,7 @@ class PresentationRoutingTests(unittest.TestCase):
             _load_session_safety_from_env=lambda: ({}, set()),
             build_title_maps=lambda *a: {},
             GDIWindow=lambda *a, **k: win,
+            user32=Mock(GetForegroundWindow=Mock(return_value=win.hwnd)),
             get_monitor_rects=lambda: monitors or [(0, 0, 1920, 1080), (1920, 0, 4480, 1080)],
             build_monitor_slots=screen_layout.build_monitor_slots,
             build_windowed_slots=screen_layout.build_windowed_slots,
