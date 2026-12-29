@@ -49,7 +49,7 @@ from libretro_abi import (
     RetroSystemInfo,
     RetroGameGeometry,
     RetroSystemAVInfo,
-    RetroVariable,
+    RetroVariable as RetroVariable,
     EnvironmentCallback,
     VideoRefreshCallback,
     AudioSampleCallback,
@@ -266,50 +266,14 @@ class LibretroCore:
         return register_log_interface(self, data)
 
     def _set_variables(self, data):
-        ptr = ctypes.cast(data, POINTER(RetroVariable))
-        i = 0
-        if self.trace_core_vars:
-            print("[corevar] SET_VARIABLES begin", flush=True)
-        while ptr[i].key:
-            key = decode_cstr(ptr[i].key)
-            raw = decode_cstr(ptr[i].value)
+        from core_interfaces import set_variables
 
-            from core_options import register_variable
-
-            register_variable(
-                key, raw, self.variables, self.core_option_overrides, self.trace_core_vars
-            )
-
-            i += 1
-
-        if self.trace_core_vars:
-            for k, v in sorted(self.core_option_overrides.items()):
-                vv = v.decode("utf-8", errors="replace")
-                present = k in self.variables
-                print(
-                    f"[corevar] override-summary key={k} value={vv!r} registered={present}",
-                    flush=True,
-                )
-            print("[corevar] SET_VARIABLES end", flush=True)
-        return True
+        return set_variables(self, data)
 
     def _get_variable(self, data):
-        if not data:
-            return True
+        from core_interfaces import get_variable
 
-        var_ptr = ctypes.cast(data, POINTER(RetroVariable))
-        key = decode_cstr(var_ptr[0].key)
-
-        from core_options import lookup_variable
-
-        val = lookup_variable(key, self.variables, self.core_option_overrides, self.trace_core_vars)
-
-        if val is not None:
-            var_ptr[0].value = val
-        else:
-            var_ptr[0].value = None
-
-        return True
+        return get_variable(self, data)
 
     def _handle_environment(self, cmd, data):
         if self.env_trace_frames > 0 and 0 < self._run_frame_index <= self.env_trace_frames:
