@@ -2,8 +2,8 @@
 
 Order is intentional: BIOS isolation, save-path resolution/creation, Dolphin INI,
 assets, then disposable memory cards. Exceptions propagate to the existing retry
-handler. The caller retains preparation sequencing, DLL copying, core ownership,
-initialize/load calls and cleanup; post-load settings are applied at its request.
+handler. The caller retains core ownership, initialize/load calls and cleanup; file and
+environment preparation and post-load settings are applied at its request.
 """
 
 from pathlib import Path
@@ -188,6 +188,43 @@ def prepare_rom(system: dict, rom_path: Path, temp_root: Path) -> Path:
         if mode == "auto":
             return rom_path
         raise
+
+
+def prepare_attempt(
+    system,
+    cfg,
+    source_core,
+    slot_core,
+    rom,
+    slot_dir,
+    slot_index,
+    sid,
+    *,
+    single_core_process,
+    file_copy,
+    rom_prepare,
+    resolve_path,
+    measure,
+):
+    """Prepare files and environment without constructing or taking ownership of a DLL."""
+    # Each independent tile owns a fresh process, so the core's writable
+    # state stays isolated even when the DLL image is shared.
+    if single_core_process:
+        slot_core = source_core
+    else:
+        measure("core_copy", file_copy.copy2, source_core, slot_core)
+    actual_rom = measure("rom_prepare", rom_prepare, system, rom, slot_dir)
+    system_dir, save_dir, assets_dir, core_options = measure(
+        "environment_prepare",
+        prepare_environment,
+        system,
+        cfg,
+        slot_dir,
+        slot_index,
+        sid,
+        resolve_path,
+    )
+    return slot_core, actual_rom, system_dir, save_dir, assets_dir, core_options
 
 
 def create_configured_core(

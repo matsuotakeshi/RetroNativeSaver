@@ -96,25 +96,22 @@ def start_slot_with_retry(
                 cycle=cycle_number,
                 attempt=attempt,
             )
-            # Each independent tile owns a fresh process, so the core's writable
-            # state stays isolated even when the DLL image is shared.
-            if single_core_process:
-                slot_core = source_core
-            else:
-                startup.measure("core_copy", file_copy.copy2, source_core, slot_core)
-            actual_rom = startup.measure("rom_prepare", rom_prepare, system, rom, slot_dir)
+            from startup_preparation import prepare_attempt
 
-            from startup_preparation import prepare_environment
-
-            system_dir, save_dir, assets_dir, core_options = startup.measure(
-                "environment_prepare",
-                prepare_environment,
+            slot_core, actual_rom, system_dir, save_dir, assets_dir, core_options = prepare_attempt(
                 system,
                 cfg,
+                source_core,
+                slot_core,
+                rom,
                 slot_dir,
                 slot_index,
                 sid,
-                resolve_path,
+                single_core_process=single_core_process,
+                file_copy=file_copy,
+                rom_prepare=rom_prepare,
+                resolve_path=resolve_path,
+                measure=startup.measure,
             )
 
             from startup_preparation import create_configured_core
