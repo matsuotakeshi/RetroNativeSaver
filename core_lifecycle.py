@@ -37,6 +37,36 @@ def _retain_for_recycle(core, uncertain=False):
     _retained[id(core)] = core
 
 
+def _destroy_hw(core, callback_type, raise_pending):
+    if core.hw_context and core.hw_context_destroy_addr and core.hw_context_reset_done:
+        if not core.hw_context.make_current():
+            raise RuntimeError("Cannot activate HW context for context_destroy")
+        callback_type(core.hw_context_destroy_addr)()
+        raise_pending(core)
+        core.hw_context_destroy_addr = 0
+        core.hw_context_reset_done = False
+
+
+def _shutdown_native(core, callback_type, raise_pending):
+    """Stop core-owned activity before releasing any host-owned handles."""
+    if core.dll:
+        # Preserve the core-specific Dolphin before-unload ordering.
+        if core.destroy_hw_before_unload:
+            _destroy_hw(core, callback_type, raise_pending)
+        if getattr(core, "_game_loaded", False):
+            if core.hw_context and not core.hw_context.make_current():
+                raise RuntimeError("Cannot activate HW context for retro_unload_game")
+            core.dll.retro_unload_game()
+            raise_pending(core)
+            core._game_loaded = False
+        if not core.destroy_hw_before_unload:
+            _destroy_hw(core, callback_type, raise_pending)
+        if getattr(core, "_initialized", False):
+            core.dll.retro_deinit()
+            raise_pending(core)
+            core._initialized = False
+
+
 def close_core(core, kernel, callback_type):
     def retain(reason, uncertain=False):
         _retain_for_recycle(core, uncertain=uncertain)
@@ -51,32 +81,8 @@ def close_core(core, kernel, callback_type):
 
     from core_callbacks import raise_pending
 
-    def destroy_hw():
-        if core.hw_context and core.hw_context_destroy_addr and core.hw_context_reset_done:
-            if not core.hw_context.make_current():
-                raise RuntimeError("Cannot activate HW context for context_destroy")
-            callback_type(core.hw_context_destroy_addr)()
-            raise_pending(core)
-            core.hw_context_destroy_addr = 0
-            core.hw_context_reset_done = False
-
     try:
-        if core.dll:
-            # Preserve the core-specific Dolphin before-unload ordering.
-            if core.destroy_hw_before_unload:
-                destroy_hw()
-            if getattr(core, "_game_loaded", False):
-                if core.hw_context and not core.hw_context.make_current():
-                    raise RuntimeError("Cannot activate HW context for retro_unload_game")
-                core.dll.retro_unload_game()
-                raise_pending(core)
-                core._game_loaded = False
-            if not core.destroy_hw_before_unload:
-                destroy_hw()
-            if getattr(core, "_initialized", False):
-                core.dll.retro_deinit()
-                raise_pending(core)
-                core._initialized = False
+        _shutdown_native(core, callback_type, raise_pending)
     except Exception as exc:
         retain(str(exc), uncertain=True)
         return
