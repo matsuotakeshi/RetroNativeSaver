@@ -65,6 +65,7 @@ SHARED = frozenset(
         "title_metadata.py",
         "ui_text.py",
         "wgl_bindings.py",
+        "wgl_context.py",
         "wgl_readback.py",
         "wgl_safety.py",
         "win32_abi.py",

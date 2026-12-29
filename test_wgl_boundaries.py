@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).parent
 OLD = (ROOT / "tests_fixtures/legacy_wgl_v096.py").read_text(encoding="utf-8")
-NEW = (ROOT / "native_saver.py").read_text(encoding="utf-8")
+NEW = (ROOT / "wgl_context.py").read_text(encoding="utf-8")
 NAMES = {"_read_bgra_buffer", "_capture_shared_bgra", "_capture_single_bgra"}
 
 
