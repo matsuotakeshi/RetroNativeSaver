@@ -5,8 +5,9 @@ import ctypes
 import io
 from pathlib import Path
 import random
-from types import SimpleNamespace
 import unittest
+
+from test_environment_boundaries import TYPES, owner
 
 
 class Variable(ctypes.Structure):
@@ -17,77 +18,37 @@ class CoreOptionCompatibilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).parent
-        source = (root / "libretro_core.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
         abi = ast.parse((root / "libretro_abi.py").read_text(encoding="utf-8"))
         decode = next(
             n for n in abi.body if isinstance(n, ast.FunctionDef) and n.name == "decode_cstr"
         )
-        core = next(
-            n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "LibretroCore"
+        nodes = [decode] + ast.parse(
+            (root / "tests_fixtures/legacy_options_v084.py").read_text(encoding="utf-8")
+        ).body
+        ns = dict(
+            ctypes=ctypes,
+            POINTER=ctypes.POINTER,
+            RetroVariable=Variable,
+            RETRO_ENVIRONMENT_SET_VARIABLES=16,
+            RETRO_ENVIRONMENT_GET_VARIABLE=15,
         )
-        from test_environment_boundaries import restore_environment_core
-
-        core = restore_environment_core(core)
-        install = next(
-            n
-            for n in core.body
-            if isinstance(n, ast.FunctionDef) and n.name == "_install_callbacks"
-        )
-        env = next(n for n in install.body if isinstance(n, ast.FunctionDef) and n.name == "env")
-        names = {"RETRO_ENVIRONMENT_SET_VARIABLES", "RETRO_ENVIRONMENT_GET_VARIABLE"}
-        branches = [
-            n
-            for n in env.body
-            if isinstance(n, ast.If)
-            and isinstance(n.test, ast.Compare)
-            and any(isinstance(x, ast.Name) and x.id in names for x in n.test.comparators)
-        ]
-        fn = ast.FunctionDef(
-            name="env",
-            args=ast.arguments(
-                posonlyargs=[],
-                args=[ast.arg(arg=s) for s in ("self", "cmd", "data")],
-                kwonlyargs=[],
-                kw_defaults=[],
-                defaults=[],
+        exec(
+            compile(
+                ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])),
+                "<options env>",
+                "exec",
             ),
-            body=branches,
-            decorator_list=[],
+            ns,
         )
-        cls.apis = []
-        for nodes in (
-            [decode]
-            + ast.parse(
-                (root / "tests_fixtures/legacy_options_v084.py").read_text(encoding="utf-8")
-            ).body,
-            [decode, fn],
-        ):
-            ns = dict(
-                ctypes=ctypes,
-                POINTER=ctypes.POINTER,
-                RetroVariable=Variable,
-                RETRO_ENVIRONMENT_SET_VARIABLES=16,
-                RETRO_ENVIRONMENT_GET_VARIABLE=15,
-            )
-            exec(
-                compile(
-                    ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])),
-                    "<options env>",
-                    "exec",
-                ),
-                ns,
-            )
-            cls.apis.append(ns["env"])
+        cls.apis = [ns["env"], TYPES[1]._handle_environment]
 
     def compare(self, registrations, queries, overrides=None, initial=None, trace=False):
         results = []
         for api in self.apis:
-            core = SimpleNamespace(
-                variables=copy.deepcopy(initial or {}),
-                core_option_overrides=copy.deepcopy(overrides or {}),
-                trace_core_vars=trace,
-            )
+            core = owner(TYPES[1])
+            core.variables = copy.deepcopy(initial or {})
+            core.core_option_overrides = copy.deepcopy(overrides or {})
+            core.trace_core_vars = trace
             variables = core.variables
             override_map = core.core_option_overrides
             log = io.StringIO()
@@ -172,9 +133,9 @@ class CoreOptionCompatibilityTests(unittest.TestCase):
     def test_returned_bytes_remain_owned_by_core_dictionary(self):
         for api in self.apis:
             stored = b"".join([b"long", b"_option_value"])
-            core = SimpleNamespace(
-                variables={}, core_option_overrides={"a": stored}, trace_core_vars=False
-            )
+            core = owner(TYPES[1])
+            core.core_option_overrides = {"a": stored}
+            core.trace_core_vars = False
             value = Variable(b"a", None)
             self.assertTrue(api(core, 15, ctypes.addressof(value)))
             self.assertIs(core.core_option_overrides["a"], stored)

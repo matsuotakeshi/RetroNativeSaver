@@ -19,25 +19,6 @@ def core(source):
     return next(n for n in ast.parse(source).body if getattr(n, "name", "") == "LibretroCore")
 
 
-def restore_environment_core(c):
-    methods = {n.name: n for n in c.body if isinstance(n, ast.FunctionDef)}
-    if "_handle_environment" not in methods:
-        return c
-    env = next(n for n in methods["_install_callbacks"].body if getattr(n, "name", "") == "env")
-    env.body = copy.deepcopy(methods["_handle_environment"].body)
-    for n in env.body:
-        if isinstance(n, ast.If) and len(n.body) == 1 and isinstance(n.body[0], ast.Return):
-            call = n.body[0].value
-            if (
-                isinstance(call, ast.Call)
-                and isinstance(call.func, ast.Attribute)
-                and call.func.attr in NAMES
-            ):
-                n.body = copy.deepcopy(methods[call.func.attr].body)
-    c.body = [n for n in c.body if getattr(n, "name", "") not in NAMES]
-    return c
-
-
 def build(source, old):
     c = core(source)
     if old:

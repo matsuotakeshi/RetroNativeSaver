@@ -102,6 +102,42 @@ class CoreCallbackTests(unittest.TestCase):
             core.run_frame()
         self.assertEqual(core._run_frame_index, 0)
 
+    def test_all_callback_references_precede_native_registration(self):
+        from test_frame_boundaries import TYPES, new_core
+
+        core = new_core(TYPES[1])
+        pairs = (
+            ("retro_set_environment", "_env"),
+            ("retro_set_video_refresh", "_video"),
+            ("retro_set_audio_sample", "_audio"),
+            ("retro_set_audio_sample_batch", "_audio_batch"),
+            ("retro_set_input_poll", "_poll"),
+            ("retro_set_input_state", "_state"),
+        )
+        for failure in range(len(pairs) + 1):
+            with self.subTest(failure=failure):
+                calls = []
+
+                def setter(index, attr):
+                    def register(value):
+                        self.assertIs(value, getattr(core, attr))
+                        self.assertTrue(all(getattr(core, field) for _, field in pairs))
+                        calls.append(index)
+                        if index == failure:
+                            raise OSError("registration failed")
+
+                    return register
+
+                core.dll = SimpleNamespace(
+                    **{name: setter(i, attr) for i, (name, attr) in enumerate(pairs)}
+                )
+                if failure == len(pairs):
+                    core._install_callbacks()
+                else:
+                    with self.assertRaisesRegex(OSError, "registration failed"):
+                        core._install_callbacks()
+                self.assertEqual(calls, list(range(min(failure + 1, len(pairs)))))
+
     def test_callback_failure_during_unload_prevents_further_native_calls(self):
         from test_core_lifecycle import CoreLifecycleTests
 
