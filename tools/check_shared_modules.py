@@ -11,6 +11,7 @@ SHARED = frozenset(
         "computer_disks.py",
         "config_snapshot.py",
         "core_callbacks.py",
+        "core_interfaces.py",
         "core_lifecycle.py",
         "core_options.py",
         "desktop_launch.py",

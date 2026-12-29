@@ -56,6 +56,19 @@ def exercise_core():
             assert owner._env(abi.RETRO_ENVIRONMENT_GET_CAN_DUPE, ctypes.byref(flag))
             assert flag.value
             assert owner._state(0, 1, 0, 0) == 0
+            perf = abi.RetroPerfCallback()
+            assert owner._env(abi.RETRO_ENVIRONMENT_GET_PERF_INTERFACE, ctypes.byref(perf))
+            log = abi.RetroLogCallback()
+            assert owner._env(abi.RETRO_ENVIRONMENT_GET_LOG_INTERFACE, ctypes.byref(log))
+            owner.render_backend = "opengl"
+            hw = abi.RetroHWRenderCallback(context_type=abi.RETRO_HW_CONTEXT_OPENGL)
+            assert owner._env(abi.RETRO_ENVIRONMENT_SET_HW_RENDER, ctypes.byref(hw))
+            gc.collect()
+            assert abi.RetroPerfGetTimeUsecCallback(perf.get_time_usec)() > 0
+            abi.RetroLogPrintfCallback(log.log)(1, b"fixed arguments only")
+            assert abi.RetroHWGetCurrentFramebufferCallback(hw.get_current_framebuffer)() == 0
+            assert not abi.RetroHWGetProcAddressCallback(hw.get_proc_address)(b"test")
+            assert owner.hw_context is None  # deferred, no real GPU context
         finally:
             with patch.object(core, "kernel32", fake_kernel):
                 owner.close()
