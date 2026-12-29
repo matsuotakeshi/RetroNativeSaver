@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from diagnostic_io import input_diagnostic
 from process_cleanup import close_job, close_trace, cleanup_scheduler, dispose_slot
 
 from favorites import refresh_scheduler_favorites as _refresh_scheduler_favorites
@@ -56,6 +57,10 @@ def _prepare_slot_launch(api, win, rects, cfg, title_maps, folder, index, pick, 
         spec["selection_tag"] = controls.tag
     if getattr(win, "tile_geometry", None) is not None:
         spec["layout_tag"] = win.tile_geometry.tag
+    input_diagnostic(
+        f"[input-diag] slot={index + 1} selection={spec.get('selection_tag')} "
+        f"layout={spec.get('layout_tag')} rect={rects[index]}",
+    )
     spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     env = os.environ.copy()
     env[api.RUNTIME_TRACE_ENV] = tag
@@ -292,6 +297,10 @@ def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title
     try:
         from saver_controls import enabled as controls_enabled, SchedulerControls, process_actions
 
+        input_diagnostic(
+            f"[input-diag] scheduler controls={controls_enabled(cfg)} "
+            f"layout={layout_control is not None}",
+        )
         if controls_enabled(cfg):
             controls = SchedulerControls(slots)
             win.saver_controls = controls
@@ -357,6 +366,7 @@ def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title
                     controls.index, controls.until = None, 0.0
                     controls.publish()
                 geometry.publish(rects)
+                input_diagnostic(f"[input-diag] published live layout rects={rects}")
                 win.begin_composite()
                 win.present()
             if controls is not None:

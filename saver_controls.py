@@ -7,6 +7,8 @@ import os
 import struct
 import time
 
+from diagnostic_io import input_diagnostic
+
 LEFT, UP, RIGHT, DOWN, INSERT, DELETE = 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E
 ENTER = 0x0D
 KEYS = (LEFT, UP, RIGHT, DOWN, INSERT, DELETE, ENTER)
@@ -41,9 +43,12 @@ class ForwardKeys:
         hwnd = self.target()
         if hwnd and self.user32.IsWindow(hwnd):
             if self.user32.PostMessageW(hwnd, KEY_MESSAGE, key, 0):
+                input_diagnostic(f"[input-diag] forward key=0x{key:02X} hwnd={hwnd}")
                 return True
             else:
                 print("[saver-control] key forwarding failed", flush=True)
+        else:
+            input_diagnostic(f"[input-diag] forward unavailable key=0x{key:02X} hwnd={hwnd}")
         return False if key == ENTER else None
 
 
@@ -131,6 +136,16 @@ class SchedulerControls(Selection):
         self.shared = mmap.mmap(-1, STATE.size, tagname=self.tag)
         self.sequence = 0
         self.publish()
+        input_diagnostic(f"[input-diag] scheduler controls ready tag={self.tag}")
+
+    def key(self, key):
+        result = super().key(key)
+        ready = [index for index, record in enumerate(self.slots) if record and record["ready"]]
+        input_diagnostic(
+            f"[input-diag] scheduler received key=0x{key:02X} selected={self.index} "
+            f"ready={ready} queued={len(self.actions)} handled={result is not False}",
+        )
+        return result
 
     def publish(self):
         index = self.visible(self.clock())
@@ -150,11 +165,20 @@ class TileControls(ForwardKeys):
         self.shared = mmap.mmap(
             -1, STATE.size, tagname=spec["selection_tag"], access=mmap.ACCESS_READ
         )
+        input_diagnostic(
+            f"[input-diag] tile={self.index + 1} attached selection={spec['selection_tag']}",
+        )
 
     def draw(self, api, win):
         sequence, index, status, until, end = STATE.unpack(self.shared[:])
         if sequence != end or index != self.index or time.monotonic() >= until:
+            self._last_selection_status = None
             return
+        if getattr(self, "_last_selection_status", None) != status:
+            input_diagnostic(
+                f"[input-diag] tile={self.index + 1} observed selection status={status}",
+            )
+            self._last_selection_status = status
         from gdi_safety import checked
 
         width, height = win.client_size()
@@ -319,6 +343,7 @@ def process_actions(
 ):
     while control.actions:
         key, index, target = control.actions.popleft()
+        input_diagnostic(f"[input-diag] processing key=0x{key:02X} slot={index}")
         if key == UP:
             control.index, control.until, control.status = None, 0.0, NORMAL
             control.favorite_skip = None
