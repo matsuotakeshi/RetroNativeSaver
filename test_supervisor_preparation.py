@@ -168,6 +168,7 @@ class SupervisorPreparationTests(unittest.TestCase):
             environ = {"UNCHANGED": "value", "TRACE": "inherited"}
             ns = dict(
                 presentation_state=None,
+                write_presentation_state=lambda *a, **k: None,
                 workspace=SimpleNamespace(apply=lambda env: None),
                 launch_channel=None,
                 config_snapshot=SimpleNamespace(apply=lambda env: None),

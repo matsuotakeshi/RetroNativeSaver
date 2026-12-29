@@ -61,6 +61,7 @@ SHARED = frozenset(
         "supervisor_guard.py",
         "supervisor_safety.py",
         "supervisor_watchdog.py",
+        "supervisor_worker.py",
         "system_config.py",
         "system_settings.py",
         "tile_layout.py",
