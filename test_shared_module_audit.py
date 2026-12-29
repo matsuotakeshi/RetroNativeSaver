@@ -4,13 +4,26 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.check_shared_modules import compare, SHARED, PRODUCT_SPECIFIC, SAVER_ONLY, WALLPAPER_ONLY
+from tools.check_shared_modules import (
+    compare,
+    runtime_modules,
+    SHARED,
+    PRODUCT_SPECIFIC,
+    SAVER_ONLY,
+    WALLPAPER_ONLY,
+)
 
 
 class SharedModuleAuditTests(unittest.TestCase):
     def test_manifest_groups_do_not_overlap(self):
         groups = (SHARED, PRODUCT_SPECIFIC, SAVER_ONLY, WALLPAPER_ONLY)
         self.assertEqual(len(set.union(set(), *groups)), sum(map(len, groups)))
+
+    def test_current_checkout_inventory_matches_manifest(self):
+        root = Path(__file__).resolve().parent
+        expected = SHARED | PRODUCT_SPECIFIC | SAVER_ONLY
+        actual = runtime_modules(root)
+        self.assertEqual(actual, expected)
 
     def test_local_audit_reports_only_unexpected_differences(self):
         with tempfile.TemporaryDirectory() as tmp:
