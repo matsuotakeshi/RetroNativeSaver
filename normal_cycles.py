@@ -89,6 +89,22 @@ def _start_cycle_slots(
         )
 
 
+def _cycle_switch_due(
+    cycle_enabled, elapsed, cycle_seconds, cycle_number, loop_count, call_count, write_runtime_trace
+):
+    """Record a timed switch, leaving resource recycling to the render loop."""
+    if not (cycle_enabled and elapsed >= cycle_seconds):
+        return False
+    print(f"[cycle] switching after {elapsed:.1f}s")
+    write_runtime_trace(
+        "CYCLE_SWITCH",
+        cycle=cycle_number,
+        loop_count=loop_count,
+        call_count=call_count,
+    )
+    return True
+
+
 def _render_cycle(
     resources: _CycleResources,
     win,
@@ -182,14 +198,15 @@ def _render_cycle(
             resources.slot_runtime_contexts,
         )
 
-        if cycle_enabled and elapsed >= cycle_seconds:
-            print(f"[cycle] switching after {elapsed:.1f}s")
-            write_runtime_trace(
-                "CYCLE_SWITCH",
-                cycle=cycle_number,
-                loop_count=render_loop_count,
-                call_count=run_frame_call_count,
-            )
+        if _cycle_switch_due(
+            cycle_enabled,
+            elapsed,
+            cycle_seconds,
+            cycle_number,
+            render_loop_count,
+            run_frame_call_count,
+            write_runtime_trace,
+        ):
             if worker_mode and resources.requires_process_recycle:
                 print(
                     "[worker] process recycle requested; skipping buggy Dolphin unload",
@@ -200,6 +217,42 @@ def _render_cycle(
 
         next_t = pace_cycle(next_t, step)
     return slot_rects, slot_count, layout_changed
+
+
+def _plan_cycle(
+    cycle_number,
+    favorites_path,
+    systems,
+    catalogs,
+    favorite_catalogs,
+    failed_roms,
+    cfg,
+    slot_count,
+    choose_slots,
+    resource_group_usage,
+    write_runtime_trace,
+):
+    """Announce and select the next cycle before creating its resources."""
+    print(f"[cycle] === CYCLE {cycle_number} ===")
+
+    write_runtime_trace(
+        "CYCLE_START",
+        cycle=cycle_number,
+    )
+
+    from slot_selection import plan_cycle_picks
+
+    return plan_cycle_picks(
+        favorites_path,
+        systems,
+        catalogs,
+        favorite_catalogs,
+        failed_roms,
+        cfg,
+        slot_count,
+        choose_slots,
+        resource_group_usage,
+    )
 
 
 def run_cycles(
@@ -253,16 +306,8 @@ def run_cycles(
     try:
         while not win.should_close:
             cycle_number += 1
-            print(f"[cycle] === CYCLE {cycle_number} ===")
-
-            write_runtime_trace(
-                "CYCLE_START",
-                cycle=cycle_number,
-            )
-
-            from slot_selection import plan_cycle_picks
-
-            favorites, picks, cycle_group_usage = plan_cycle_picks(
+            favorites, picks, cycle_group_usage = _plan_cycle(
+                cycle_number,
                 favorites_path,
                 systems,
                 catalogs,
@@ -272,6 +317,7 @@ def run_cycles(
                 slot_count,
                 choose_slots,
                 _resource_group_usage_from_picks,
+                write_runtime_trace,
             )
 
             # Clear the entire virtual desktop while the next cycle is loading.

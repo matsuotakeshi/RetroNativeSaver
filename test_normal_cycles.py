@@ -13,6 +13,34 @@ import worker_workspace
 
 
 class NormalCycleTests(unittest.TestCase):
+    def test_cycle_switch_boundary_and_disabled_mode(self):
+        trace = Mock()
+        with patch("builtins.print") as output:
+            for enabled, elapsed in ((True, 29.9), (False, 30), (True, float("nan"))):
+                self.assertFalse(
+                    normal_cycles._cycle_switch_due(enabled, elapsed, 30, 2, 10, 20, trace)
+                )
+            trace.assert_not_called()
+            output.assert_not_called()
+            self.assertTrue(normal_cycles._cycle_switch_due(True, 30, 30, 2, 10, 20, trace))
+        trace.assert_called_once_with("CYCLE_SWITCH", cycle=2, loop_count=10, call_count=20)
+        output.assert_called_once_with("[cycle] switching after 30.0s")
+
+    def test_cycle_plan_traces_before_selection(self):
+        events = Mock()
+        args = (Path("favorites.json"), [], {}, {}, set(), {}, 4, Mock(), Mock())
+        result = ([], [], {})
+        events.plan.return_value = result
+        with (
+            patch.object(slot_selection, "plan_cycle_picks", events.plan),
+            patch("builtins.print", events.output),
+        ):
+            self.assertIs(normal_cycles._plan_cycle(3, *args, events.trace), result)
+        events.output.assert_called_once_with("[cycle] === CYCLE 3 ===")
+        events.trace.assert_called_once_with("CYCLE_START", cycle=3)
+        events.plan.assert_called_once_with(*args)
+        self.assertEqual([call[0] for call in events.mock_calls], ["output", "trace", "plan"])
+
     def exercise(self, fail_second=False, *, close_at=4, layout_change=False):
         events = []
         systems = [dict(id="one", name="One"), dict(id="two", name="Two")]

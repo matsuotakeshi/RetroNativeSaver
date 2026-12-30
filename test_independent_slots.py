@@ -2,7 +2,13 @@ import random
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
-from independent_slots import duration_seconds, fade_alpha, select_available_slot, select_slot
+from independent_slots import (
+    _plan_slot_launch,
+    duration_seconds,
+    fade_alpha,
+    select_available_slot,
+    select_slot,
+)
 
 
 class IndependentTests(unittest.TestCase):
@@ -64,6 +70,37 @@ class IndependentTests(unittest.TestCase):
         self.assertEqual(select.call_args_list[0].kwargs["favorite_skip"], controls.favorite_skip)
         self.assertIsNone(select.call_args_list[1].kwargs["favorite_skip"])
         self.assertEqual(slots, [None, {"pick": live, "ready": False}, None, None, None])
+
+    def test_launch_plan_resolves_favorite_before_duration(self):
+        rom = Path("a1.zip")
+        effective = dict(self.a, _favorite_startup_input=[])
+        favorites = [(effective, rom)]
+        with (
+            patch("favorite_input.system_for_favorite_rom", return_value=effective) as resolve,
+            patch("independent_slots.duration_seconds", return_value=41) as duration,
+            patch("builtins.print") as output,
+        ):
+            self.assertEqual(
+                _plan_slot_launch((0, (self.a, rom)), self.cfg, favorites),
+                (0, (effective, rom), 41),
+            )
+        resolve.assert_called_once_with(self.a, rom, favorites)
+        duration.assert_called_once_with(self.cfg, system=effective)
+        output.assert_called_once_with("[independent] slot=1 favorite", flush=True)
+        self.assertNotIn("_favorite_startup_input", self.a)
+
+    def test_launch_plan_reports_only_first_slot(self):
+        pick = (self.a, Path("a1.zip"))
+        with (
+            patch("independent_slots.duration_seconds", return_value=10),
+            patch("builtins.print") as output,
+        ):
+            self.assertEqual(_plan_slot_launch((1, pick), self.cfg, []), (1, pick, 10))
+            output.assert_not_called()
+            self.assertEqual(_plan_slot_launch((0, pick), self.cfg, []), (0, pick, 10))
+        output.assert_called_once_with(
+            "[independent] slot=1 normal fallback (no eligible favorite)", flush=True
+        )
 
     def test_per_tile_duration_is_bounded_and_varied(self):
         rng = random.Random(12)
