@@ -1,5 +1,6 @@
 """Local checkout audit distinguishes shared bytes and product-specific files."""
 
+from hashlib import sha256
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from tools.check_shared_modules import (
     runtime_modules,
     SHARED,
     PRODUCT_SPECIFIC,
+    REVIEWED_DIFFERENCES,
     SAVER_ONLY,
     WALLPAPER_ONLY,
 )
@@ -24,6 +26,32 @@ class SharedModuleAuditTests(unittest.TestCase):
         expected = SHARED | PRODUCT_SPECIFIC | SAVER_ONLY
         actual = runtime_modules(root)
         self.assertEqual(actual, expected)
+
+    def test_reviewed_differences_are_shared_and_exact(self):
+        self.assertTrue(REVIEWED_DIFFERENCES.keys() <= SHARED)
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a", Path(tmp) / "b"
+            left, right = b"left\n", b"right\n"
+            for root, data in ((a, left), (b, right)):
+                root.mkdir()
+                (root / "shared.py").write_bytes(data)
+
+            def run():
+                return compare(
+                    a,
+                    b,
+                    shared={"shared.py"},
+                    product_specific=set(),
+                    saver_only=set(),
+                    wallpaper_only=set(),
+                    reviewed={"shared.py": (sha256(left).hexdigest(), sha256(right).hexdigest())},
+                )
+
+            self.assertEqual(run(), [])
+            (a / "shared.py").write_bytes(b"new difference\n")
+            self.assertEqual(run(), ["Shared module differs: shared.py"])
+            (b / "shared.py").write_bytes(b"new difference\n")
+            self.assertEqual(run(), [])
 
     def test_local_audit_reports_only_unexpected_differences(self):
         with tempfile.TemporaryDirectory() as tmp:
