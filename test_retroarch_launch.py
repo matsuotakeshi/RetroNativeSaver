@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -97,6 +98,55 @@ class LaunchTests(unittest.TestCase):
         (folder / "content.json").write_text(json.dumps(manifest))
         with self.assertRaises(ValueError):
             ra.prepare_content(pick, self.root)
+
+    def test_legacy_cache_identity_reuses_disk_and_rejects_invalid_manifest(self):
+        archive = self.root / "game.zip"
+        archive.touch()
+        system = dict(
+            self.system,
+            archive_mode="extract",
+            content_extensions=[".rom"],
+        )
+        pick = ra.validate_pick(system, archive, {}, self.root)
+        identity = [
+            system["id"],
+            str(pick["rom"]),
+            str(pick["core"]),
+            str(pick["system_dir"]),
+            None,
+            "extract",
+            None,
+            None,
+            [".rom"],
+            None,
+            None,
+        ]
+        identity_json = json.dumps(identity, ensure_ascii=False)
+        key = hashlib.sha256(identity_json.encode("utf-8")).hexdigest()[:24]
+        folder = self.root / "state" / "retroarch_content" / key
+        folder.mkdir(parents=True)
+        content = folder / "game.rom"
+        content.write_bytes(b"saved game progress")
+        marker = folder / "content.json"
+        manifest = {"content": str(content), "system_dir": str(pick["system_dir"])}
+        marker.write_text(json.dumps(manifest), encoding="utf-8")
+        with patch("startup_preparation.prepare_rom") as prepare:
+            self.assertEqual(
+                ra.prepare_content(pick, self.root), (content, pick["system_dir"], folder)
+            )
+            prepare.assert_not_called()
+        marker.write_text(
+            json.dumps({**manifest, "system_dir": str(self.root / "other")}), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ValueError, "BIOS path"):
+            ra.prepare_content(pick, self.root)
+        self.assertEqual(content.read_bytes(), b"saved game progress")
+        marker.write_text(
+            json.dumps({**manifest, "content": str(folder / "missing.rom")}), encoding="utf-8"
+        )
+        with self.assertRaises(FileNotFoundError):
+            ra.prepare_content(pick, self.root)
+        self.assertEqual(content.read_bytes(), b"saved game progress")
 
     def test_all_computer_disk_pairs_persist_with_distinct_game_names(self):
         for sid, ext in (
