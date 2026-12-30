@@ -131,6 +131,25 @@ def select_available_slot(
     return None
 
 
+def _plan_slot_launch(candidate, cfg, favorites):
+    """Resolve ROM-specific input and duration before allocating worker resources."""
+    index, pick = candidate
+    system, rom = pick
+    from favorite_input import system_for_favorite_rom
+
+    system = system_for_favorite_rom(system, rom, favorites)
+    pick = system, rom
+    duration = duration_seconds(cfg, system=system)
+    if index == 0:
+        status = (
+            "favorite"
+            if any(s["id"] == system["id"] and r == rom for s, r in favorites)
+            else "normal fallback (no eligible favorite)"
+        )
+        print(f"[independent] slot=1 {status}", flush=True)
+    return index, pick, duration
+
+
 def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title_maps):
     slots = [None] * len(rects)
     startup_limit = startup_parallelism(cfg)
@@ -230,20 +249,8 @@ def run_scheduler(api, win, rects, systems, catalogs, cfg, favorites_path, title
         )
         if candidate is None:
             return
-        index, pick = candidate
+        index, pick, duration = _plan_slot_launch(candidate, cfg, favorites)
         system, rom = pick
-        from favorite_input import system_for_favorite_rom
-
-        system = system_for_favorite_rom(system, rom, favorites)
-        pick = system, rom
-        duration = duration_seconds(cfg, system=system)
-        if index == 0:
-            status = (
-                "favorite"
-                if any(s["id"] == system["id"] and r == rom for s, r in favorites)
-                else "normal fallback (no eligible favorite)"
-            )
-            print(f"[independent] slot=1 {status}", flush=True)
         tag = f"RNS_Tile_{os.getpid()}_{index}_{time.monotonic_ns()}"
         trace = mmap.mmap(-1, api.RUNTIME_TRACE_SIZE, tagname=tag)
         proc = None
