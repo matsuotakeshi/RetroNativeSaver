@@ -209,6 +209,65 @@ class SupervisorFailureTests(unittest.TestCase):
         self.assertEqual(r[0]["session_disabled_systems"], set())
 
 
+class SupervisorSafetyLoadTests(unittest.TestCase):
+    def test_load_respects_flags_and_returns_fresh_session_state(self):
+        for black in (False, True):
+            for white in (False, True):
+                with self.subTest(black=black, white=white):
+                    safety = SupervisorSafety(
+                        {
+                            "persistent_rom_blacklist_enabled": black,
+                            "persistent_rom_whitelist_enabled": white,
+                        },
+                        lambda value, default: value or default,
+                    )
+                    black_state = {
+                        "systems": {
+                            "A": {
+                                "safe.zip": {"blacklisted": True},
+                                "bad.zip": {"blacklisted": True},
+                            }
+                        }
+                    }
+                    white_state = {"systems": {"a": ["SAFE.ZIP"]}}
+                    log = io.StringIO()
+                    with (
+                        contextlib.redirect_stdout(log),
+                        patch.object(
+                            supervisor_safety,
+                            "_load_persistent_rom_state",
+                            return_value=black_state,
+                        ) as load_black,
+                        patch.object(
+                            supervisor_safety,
+                            "_load_persistent_rom_whitelist",
+                            return_value=white_state,
+                        ) as load_white,
+                    ):
+                        first = safety.load()
+                        first[2]["A"] = {"safe.zip"}
+                        first[3]["A"] = 1
+                        first[4].add("A")
+                        second = safety.load()
+                    self.assertEqual(load_black.call_count, 2 if black else 0)
+                    self.assertEqual(load_white.call_count, 2 if white else 0)
+                    self.assertEqual(
+                        second[0], black_state if black else {"version": 1, "systems": {}}
+                    )
+                    self.assertEqual(second[1], {"a": {"SAFE.ZIP"}} if white else {})
+                    self.assertEqual(second[2:], ({}, {}, set()))
+                    self.assertIs(second[0], safety.persistent_rom_state)
+                    self.assertIs(second[1], safety.persistent_whitelisted)
+                    self.assertIs(second[2], safety.session_quarantine)
+                    self.assertIs(second[3], safety.session_crash_counts)
+                    self.assertIs(second[4], safety.session_disabled_systems)
+                    rescued = int(black and white)
+                    self.assertIn(
+                        f"rescued={rescued}, effective_blacklist={2 * int(black) - rescued}",
+                        log.getvalue(),
+                    )
+
+
 class SupervisorSessionEnvironmentTests(unittest.TestCase):
     def test_worker_environment_preserves_order_unicode_and_state(self):
         safety = SupervisorSafety.__new__(SupervisorSafety)

@@ -9,6 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import file_transaction
+from rom_state_store import _load_persistent_rom_whitelist
+
 NAMES = {
     "_empty_persistent_rom_state",
     "_load_persistent_rom_state",
@@ -187,6 +190,57 @@ class StateStoreCompatibilityTests(unittest.TestCase):
             for failure in ("read", "exists"):
                 result = self.compare(op, content=b"{}", failure=failure)
                 self.assertEqual(result[0][0], "error" if failure == "exists" else "ok")
+
+
+class CurrentWhitelistSeedTests(unittest.TestCase):
+    def test_missing_file_is_seeded_and_existing_file_is_not_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state" / "white.json"
+            seed = Path(tmp) / "seed.json"
+            seed.write_text('{"systems":{"A":["safe.zip"]}}', encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = _load_persistent_rom_whitelist(path, seed)
+                self.assertEqual(result, {"version": 1, "systems": {"A": ["safe.zip"]}})
+                original = b'{"systems":{"B":["user.zip"]}}'
+                path.write_bytes(original)
+                self.assertEqual(
+                    _load_persistent_rom_whitelist(path, seed),
+                    {"version": 1, "systems": {"B": ["user.zip"]}},
+                )
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_file_created_before_lock_acquisition_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "white.json"
+            seed = Path(tmp) / "seed.json"
+            seed.write_text('{"systems":{"A":["seed.zip"]}}', encoding="utf-8")
+            original = b'{"systems":{"B":["concurrent.zip"]}}'
+
+            @contextlib.contextmanager
+            def create_before_lock(target):
+                self.assertEqual(target, path)
+                path.write_bytes(original)
+                yield
+
+            with (
+                patch.object(file_transaction, "file_lock", create_before_lock),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                result = _load_persistent_rom_whitelist(path, seed)
+            self.assertEqual(result, {"version": 1, "systems": {"B": ["concurrent.zip"]}})
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_invalid_seed_does_not_create_whitelist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "white.json"
+            seed = Path(tmp) / "seed.json"
+            seed.write_text("[]", encoding="utf-8")
+            log = io.StringIO()
+            with contextlib.redirect_stdout(log):
+                result = _load_persistent_rom_whitelist(path, seed)
+            self.assertEqual(result, {"version": 1, "systems": {}})
+            self.assertFalse(path.exists())
+            self.assertIn("could not seed whitelist", log.getvalue())
 
 
 if __name__ == "__main__":
