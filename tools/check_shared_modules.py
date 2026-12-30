@@ -1,7 +1,8 @@
 """Check two local checkout trees for unintended shared Python module drift."""
 
 import argparse
-from collections.abc import Set
+from collections.abc import Mapping, Set
+from hashlib import sha256
 from pathlib import Path
 
 
@@ -86,6 +87,41 @@ SHARED = frozenset(
     }
 )
 
+# SaverCorner hotkey investigation: preserve only the exact reviewed versions.
+# A change on either side must be reviewed again, not silently excluded.
+REVIEWED_DIFFERENCES = {
+    # Saver reserved-key diagnostics.
+    "diagnostic_io.py": (
+        "1bdfb51b9bd4b628d3e0eea4017a1f59074c8516d1754cb93a70975b5c2f65af",
+        "0c930f5e75ef44d012866e04b7d662c80bce8b64d1e018d96df5872005aaf8a4",
+    ),
+    # Saver scheduler and live-layout diagnostics.
+    "independent_slots.py": (
+        "bbfd309b843bf32466099cb1e6f84366fc5616d7a57cc9c1d8d56486f62522cb",
+        "e7096236603439164fc79421350af568cbe1e606f4da4fa69811ccb293faffec",
+    ),
+    # Saver worker and backdrop foreground activation.
+    "native_saver.py": (
+        "f2a1fa90ccce72265758a0e24778bdae4a2a137a3f9199c423d8d1baa4f8feb3",
+        "f0bd1e4a0e6b26980496f056295812fdc5bec4edf7ae0038f0a87ad12b1ba6bf",
+    ),
+    # Saver key routing diagnostics and focus request.
+    "saver_controls.py": (
+        "d08a37b47444b115021b33cae387f268a955eec9ba3a22f10837c03eabe3e9c5",
+        "48bfabfb809193bfe250deaa0142ddfdc896742cd28a6f51777075a4f0c15be6",
+    ),
+    # Saver row-key and layout diagnostics.
+    "tile_layout.py": (
+        "de24a1fc65322b3fe2be5aa5b83d8a23bf0165b477ed8ce73256e465c26a0d45",
+        "9793ad0bb839fca0c97fd3103533353eb30409d0747afeae0700dc4d43edc670",
+    ),
+    # Saver GetForegroundWindow ABI declaration.
+    "win32_bindings.py": (
+        "64941f6eaec68c81d3b27a67cabc8f650af51ae2f4184c41b25f7e0377929b12",
+        "2ac3041b8e9077b9f0e53c3f27125807053fe718ce53512067b5887d8562208a",
+    ),
+}
+
 PRODUCT_SPECIFIC = frozenset(
     {
         "app_version.py",
@@ -137,6 +173,7 @@ def compare(
     product_specific: Set[str] = PRODUCT_SPECIFIC,
     saver_only: Set[str] = SAVER_ONLY,
     wallpaper_only: Set[str] = WALLPAPER_ONLY,
+    reviewed: Mapping[str, tuple[str, str]] = REVIEWED_DIFFERENCES,
 ) -> list[str]:
     """Return deterministic diagnostics; product-specific bytes need not match."""
     issues = []
@@ -153,8 +190,13 @@ def compare(
         issues.extend(f"{name}: unclassified {path}" for path in sorted(actual - expected))
     for path in sorted(shared):
         a, b = saver / path, wallpaper / path
-        if a.is_file() and b.is_file() and a.read_bytes() != b.read_bytes():
-            issues.append(f"Shared module differs: {path}")
+        if a.is_file() and b.is_file():
+            left, right = a.read_bytes(), b.read_bytes()
+            if left == right:
+                continue
+            hashes = (sha256(left).hexdigest(), sha256(right).hexdigest())
+            if reviewed.get(path) != hashes:
+                issues.append(f"Shared module differs: {path}")
     return issues
 
 
@@ -169,7 +211,13 @@ def main(argv: list[str] | None = None) -> int:
     if issues:
         print(f"Shared module check failed: {len(issues)} issue(s).")
         return 1
-    print(f"Shared module check passed: {len(SHARED)} byte-identical modules.")
+    identical = sum(
+        (args.saver / path).read_bytes() == (args.wallpaper / path).read_bytes() for path in SHARED
+    )
+    print(
+        f"Shared module check passed: {identical} byte-identical modules, "
+        f"{len(SHARED) - identical} reviewed differences."
+    )
     return 0
 
 
