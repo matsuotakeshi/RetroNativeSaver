@@ -213,6 +213,42 @@ class EnvironmentBoundaryTests(unittest.TestCase):
 
         self.compare(operation)
 
+    def test_fbneo_rotation_updates_only_valid_values_and_logs_changes(self):
+        c = owner(TYPES[1])
+        c.system_info = SimpleNamespace(library_name=b"FinalBurn Neo")
+        log = io.StringIO()
+        results = []
+        with contextlib.redirect_stdout(log):
+            results.append(c._handle_environment(abi.RETRO_ENVIRONMENT_SET_ROTATION, None))
+            for rotation in (0, 1, 1, 3, 4, 0):
+                data = ctypes.c_uint(rotation)
+                accepted = c._handle_environment(
+                    abi.RETRO_ENVIRONMENT_SET_ROTATION, ctypes.addressof(data)
+                )
+                results.append((accepted, c._software_rotation))
+        self.assertEqual(
+            results, [False, (True, 0), (True, 1), (True, 1), (True, 3), (False, 3), (True, 0)]
+        )
+        self.assertEqual(
+            log.getvalue().splitlines(),
+            [
+                "[video-rotation] FBNeo software rotation=90 degrees counter-clockwise",
+                "[video-rotation] FBNeo software rotation=270 degrees counter-clockwise",
+                "[video-rotation] FBNeo software rotation=0 degrees counter-clockwise",
+            ],
+        )
+        self.assertEqual(c.display_aspect, 1.0)
+
+    def test_null_pointer_policy_for_video_commands(self):
+        for cmd in (
+            abi.RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,
+            abi.RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER,
+            abi.RETRO_ENVIRONMENT_SET_GEOMETRY,
+            abi.RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO,
+        ):
+            with self.subTest(cmd=cmd):
+                self.compare(lambda c: c._handle_environment(cmd, None))
+
     def test_variables_actual_methods_and_buffer_lifetime(self):
         def operation(c):
             result = []
