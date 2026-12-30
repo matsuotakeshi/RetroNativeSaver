@@ -51,20 +51,11 @@ def _close_slot(
         trace("CLOSE_EXCEPTION")
 
     if worker_mode and getattr(core, "_cleanup_requires_recycle", False):
-        print(
-            f"[worker] incomplete core cleanup; recycling worker slot={slot_number}",
-            flush=True,
-        )
+        print(f"[worker] incomplete core cleanup; recycling worker slot={slot_number}", flush=True)
         trace("CLOSE_INCOMPLETE")
         hard_exit_process(WORKER_RESTART_EXIT_CODE)
 
-    if worker_mode and bool(
-        getattr(
-            core,
-            "_native_fault_during_close",
-            False,
-        )
-    ):
+    if worker_mode and bool(getattr(core, "_native_fault_during_close", False)):
         print(
             "[worker] native fault during core shutdown; "
             f"slot={slot_number} [{close_system}] "
