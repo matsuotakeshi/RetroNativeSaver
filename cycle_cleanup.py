@@ -43,9 +43,7 @@ def _close_slot(
         core.close()
     except Exception as exc:
         print(
-            f"[shutdown] core close warning "
-            f"slot={slot_number} [{close_system}] "
-            f"{close_rom}: {exc}",
+            f"[shutdown] core close warning slot={slot_number} [{close_system}] {close_rom}: {exc}",
             flush=True,
         )
         trace("CLOSE_EXCEPTION")
