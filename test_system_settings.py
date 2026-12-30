@@ -135,6 +135,68 @@ class SystemDraftTests(unittest.TestCase):
                     updated_config({}, {("retroarch_path",): "bad\npath"})
 
 
+class SystemEditorBoundaryTests(unittest.TestCase):
+    def test_select_captures_before_clearing_and_keeps_field_order(self):
+        from types import SimpleNamespace
+        from system_settings_editor import SystemSettingsEditor
+
+        editor = SystemSettingsEditor.__new__(SystemSettingsEditor)
+        editor.wallpaper = False
+        editor.capture = Mock()
+        editor.variables, editor.inherited, editor.texts = {"old": 1}, {"old": 2}, {"old": 3}
+        editor.pages = {name: Mock() for name in ("基本", "ROM・起動")}
+        for page in editor.pages.values():
+            page.winfo_children.return_value = [Mock()]
+        first = SimpleNamespace(section="基本", path=("name",))
+        second = SimpleNamespace(section="ROM・起動", path=("rom_dir",))
+        third = SimpleNamespace(section="基本", path=("core",))
+        draft = Mock(document=Mock(path=Path("new.json")), fields=[first, second, third])
+        editor.entries = [("new", draft, None)]
+        editor.choice = Mock(current=Mock(return_value=0))
+        editor.description = Mock()
+        editor._render_sections = Mock(return_value={"基本": 1, "ROM・起動": 2})
+        editor._render_field = Mock()
+        editor.render_options = Mock()
+
+        def capture():
+            self.assertEqual(editor.variables, {"old": 1})
+
+        editor.capture.side_effect = capture
+        editor.select()
+        editor.capture.assert_called_once()
+        self.assertIs(editor.current, draft)
+        self.assertEqual(editor.variables, {})
+        self.assertEqual(editor.inherited, {})
+        self.assertEqual(editor.texts, {})
+        for page in editor.pages.values():
+            page.winfo_children.return_value[0].destroy.assert_called_once()
+        editor._render_sections.assert_called_once_with(draft)
+        self.assertEqual(
+            [call.args for call in editor._render_field.call_args_list],
+            [
+                (draft, first, editor.pages["基本"], 1),
+                (draft, second, editor.pages["ROM・起動"], 2),
+                (draft, third, editor.pages["基本"], 2),
+            ],
+        )
+        editor.render_options.assert_called_once()
+
+    def test_neocd_action_reserves_rom_section_row(self):
+        from system_settings_editor import SystemSettingsEditor
+
+        editor = SystemSettingsEditor.__new__(SystemSettingsEditor)
+        editor.wallpaper = False
+        editor.pages = {name: Mock() for name in ("基本", "表示・負荷", "ROM・起動", "詳細")}
+        draft = Mock(document=Mock(data={"id": "neocd"}))
+        with patch("tkinter.ttk.Label"), patch("tkinter.ttk.Button") as button:
+            rows = editor._render_sections(draft)
+            self.assertEqual(rows, {"基本": 1, "表示・負荷": 1, "ROM・起動": 2, "詳細": 1})
+            self.assertEqual(button.call_args.kwargs["command"], editor.edit_start_games)
+            button.return_value.grid.assert_called_once_with(
+                row=1, column=0, columnspan=2, sticky="w", pady=(0, 10)
+            )
+
+
 class SystemEditorTests(unittest.TestCase):
     def setUp(self):
         import tkinter as tk

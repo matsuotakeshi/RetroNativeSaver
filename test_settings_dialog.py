@@ -213,6 +213,160 @@ class SettingsDocumentTests(unittest.TestCase):
         self.assertFalse(values[("log_output_enabled",)])
 
 
+class SettingsDialogBoundaryTests(unittest.TestCase):
+    def form(self):
+        form = SettingsDialog.__new__(SettingsDialog)
+        form.root = Mock()
+        form.app_dir = Path("app")
+        form.variables, form.controls, form.initial = {}, {}, {}
+        form.texts, form.member_variables = {}, []
+        form.wallpaper = False
+        form.document = Mock(path=Path("config.json"), data={})
+        form.system_editor = Mock()
+        form.status, form.processes = Mock(), {}
+        form.catalog_needs_update = False
+        return form
+
+    def test_field_registration_preserves_strict_boolean_and_path_defaults(self):
+        from settings_store import FIELDS
+
+        form = self.form()
+
+        def variable(parent, *, value):
+            self.assertIs(parent, form.root)
+            return Mock(get=Mock(return_value=value))
+
+        with (
+            patch("tkinter.BooleanVar", side_effect=variable),
+            patch("tkinter.StringVar", side_effect=variable),
+            patch("tkinter.ttk.Checkbutton"),
+            patch("tkinter.ttk.Label"),
+            patch("tkinter.ttk.Frame"),
+            patch("tkinter.ttk.Entry"),
+            patch("tkinter.ttk.Button"),
+        ):
+            for path, raw, expected in (
+                (("log_output_enabled",), "false", False),
+                (("single_system_mode", "enabled"), 1, False),
+                (("multi_monitor",), 1, True),
+                (("retroarch_path",), None, ""),
+                (("cycle_seconds",), 180.0, "180"),
+            ):
+                form._render_field(Mock(), 1, FIELDS[path], raw)
+                self.assertEqual(form.initial[path], expected)
+                self.assertEqual(form.variables[path].get(), expected)
+                self.assertIn(path, form.controls)
+
+    def test_group_alias_members_share_one_variable(self):
+        form = self.form()
+        form.document.data = {
+            "single_system_mode": {
+                "groups": [["pcengine", "cdrom2"], ["pcenginecd"]],
+                "disabled_systems": ["cdrom2"],
+            }
+        }
+
+        def variable(parent, *, value):
+            return Mock(get=Mock(return_value=value))
+
+        with (
+            patch("tkinter.BooleanVar", side_effect=variable) as boolean,
+            patch("tkinter.ttk.LabelFrame"),
+            patch("tkinter.ttk.Label"),
+            patch("tkinter.ttk.Frame"),
+            patch("tkinter.ttk.Checkbutton"),
+        ):
+            form._render_group_members(Mock(), ())
+        by_id = {sid: (var, initial) for sid, var, initial in form.member_variables}
+        self.assertIs(by_id["cdrom2"][0], by_id["pcenginecd"][0])
+        self.assertFalse(by_id["cdrom2"][1])
+        self.assertTrue(by_id["pcengine"][1])
+        self.assertEqual(boolean.call_count, 2)
+
+    def test_management_buttons_capture_their_own_action(self):
+        form = self.form()
+        commands = []
+
+        def button(parent, *, text, command):
+            commands.append(command)
+            return Mock()
+
+        form.launch_management = Mock()
+        with (
+            patch("tkinter.ttk.LabelFrame"),
+            patch("tkinter.ttk.Label"),
+            patch("tkinter.ttk.Button", side_effect=button),
+        ):
+            form._render_management(Mock())
+        self.assertEqual(list(form.management_buttons), ["favorites", "rom_lists", "catalog"])
+        for command in commands:
+            command()
+        self.assertEqual(
+            [call.args[0] for call in form.launch_management.call_args_list],
+            ["favorites", "rom_lists", "catalog"],
+        )
+
+    def test_apply_preflights_all_then_preserves_partial_save_and_pending_drafts(self):
+        form = self.form()
+        changes = {("cycle_seconds",): 90}
+        edits = {("rom_dir",): "new"}
+        form.changes = Mock(return_value=changes)
+        form.variables[("cycle_seconds",)] = Mock(get=Mock(return_value=90))
+        events = []
+
+        def operations(document, name, fail=False):
+            document.check_changes.side_effect = lambda values: events.append(("check", name))
+
+            def save(values):
+                events.append(("save", name))
+                if fail:
+                    raise OSError("second write failed")
+                return Path(name + ".bak")
+
+            document.save.side_effect = save
+
+        first, second, last = (
+            Mock(document=Mock(path=Path(name + ".json"))) for name in ("first", "second", "last")
+        )
+        operations(form.document, "common")
+        operations(first.document, "first")
+        operations(second.document, "second", fail=True)
+        operations(last.document, "last")
+        form.system_editor.plans.return_value = [
+            (first, edits),
+            (second, edits),
+            (last, edits),
+        ]
+        with patch("tkinter.messagebox.showerror") as error:
+            self.assertFalse(form.apply())
+        self.assertEqual(
+            events,
+            [("check", name) for name in ("common", "first", "second", "last")]
+            + [("save", name) for name in ("common", "first", "second")],
+        )
+        first.accept_saved.assert_called_once()
+        second.accept_saved.assert_not_called()
+        last.accept_saved.assert_not_called()
+        last.document.save.assert_not_called()
+        self.assertEqual(form.initial, {("cycle_seconds",): 90})
+        self.assertTrue(form.catalog_needs_update)
+        message = error.call_args.args[1]
+        self.assertIn("config.json", message)
+        self.assertIn("first.json", message)
+        self.assertNotIn("second.json", message)
+        form.system_editor.refresh_inherited.assert_not_called()
+
+    def test_catalog_guard_does_not_collect_or_save_edits(self):
+        form = self.form()
+        form.processes["catalog"] = Mock()
+        form.changes = Mock()
+        with patch("tkinter.messagebox.showinfo") as info:
+            self.assertFalse(form.apply())
+        info.assert_called_once()
+        form.changes.assert_not_called()
+        form.document.save.assert_not_called()
+
+
 class SettingsLaunchTests(unittest.TestCase):
     def test_config_switch_handles_decimal_hex_and_invalid_owner(self):
         for args, expected in [

@@ -104,7 +104,7 @@ class SettingsDialog:
         import tkinter as tk
         from tkinter import ttk
         from app_version import APP_VERSION
-        from ui_text import configure, LANGUAGE_LABELS, language_label
+        from ui_text import configure
 
         configure(document.data)
         self.root, self.app_dir, self.document = root, Path(app_dir), document
@@ -159,57 +159,7 @@ class SettingsDialog:
                 row=0, column=0, columnspan=2, sticky="w", pady=(0, 12)
             )
             for row, field in enumerate(fields, 1):
-                raw = values[field.path]
-                if field.kind == "bool":
-                    # Non-boolean legacy values remain untouched unless explicitly edited.
-                    strict = field.path in (
-                        ("log_output_enabled",),
-                        ("single_system_mode", "enabled"),
-                    )
-                    var = tk.BooleanVar(root, value=(raw is True) if strict else bool(raw))
-                    control = ttk.Checkbutton(page, text=_tr(field.label), variable=var)
-                    control.grid(row=row, column=0, columnspan=2, sticky="w", pady=6)
-                else:
-                    text = (
-                        ""
-                        if field.kind == "path" and raw is None
-                        else format(raw, ".15g")
-                        if isinstance(raw, (int, float)) and not isinstance(raw, bool)
-                        else str(raw)
-                    )
-                    var = tk.StringVar(
-                        root, value=language_label(raw) if field.kind == "language" else text
-                    )
-                    ttk.Label(page, text=_tr(field.label)).grid(
-                        row=row, column=0, sticky="w", pady=5, padx=(0, 20)
-                    )
-                    if field.kind == "language":
-                        control = ttk.Combobox(
-                            page,
-                            textvariable=var,
-                            values=LANGUAGE_LABELS,
-                            state="readonly",
-                            width=30,
-                        )
-                        control.grid(row=row, column=1, sticky="ew", pady=5)
-                    elif field.kind == "path":
-                        from system_settings_editor import browse_path
-
-                        holder = ttk.Frame(page)
-                        holder.grid(row=row, column=1, sticky="ew", pady=5)
-                        control = ttk.Entry(holder, textvariable=var, width=38)
-                        control.pack(side="left", fill="x", expand=True)
-                        ttk.Button(
-                            holder,
-                            text=_tr("参照…"),
-                            width=7,
-                            command=lambda v=var: browse_path(root, v, "exe", self.app_dir),
-                        ).pack(side="left", padx=(6, 0))
-                    else:
-                        control = ttk.Entry(page, textvariable=var, width=20)
-                        control.grid(row=row, column=1, sticky="w", pady=5)
-                self.variables[field.path], self.controls[field.path] = var, control
-                self.initial[field.path] = var.get()
+                self._render_field(page, row, field, values[field.path])
             if fields is GENERAL:
                 ttk.Label(
                     page,
@@ -220,32 +170,7 @@ class SettingsDialog:
                     foreground="#555555",
                 ).grid(row=len(fields) + 1, column=0, columnspan=2, sticky="w", pady=12)
             if fields is GROUP:
-                box = ttk.LabelFrame(
-                    page,
-                    text=_tr("グループ内で抽選する機種（通常表示には影響しません）"),
-                    padding=10,
-                )
-                box.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="ew", pady=(16, 6))
-                disabled = group_options(document.data).get("disabled_systems", [])
-                disabled_canonical = {self.canonical(sid) for sid in disabled}
-                member_vars = {}
-                for row, members in enumerate(group_rows(document.data)):
-                    ttk.Label(box, text=f"{row + 1}").grid(
-                        row=row, column=0, sticky="w", padx=(0, 10), pady=4
-                    )
-                    group = ttk.Frame(box)
-                    group.grid(row=row, column=1, sticky="w")
-                    for col, sid in enumerate(members):
-                        canonical = self.canonical(sid)
-                        if canonical not in member_vars:
-                            member_vars[canonical] = tk.BooleanVar(
-                                root, value=canonical not in disabled_canonical
-                            )
-                        var = member_vars[canonical]
-                        ttk.Checkbutton(group, text=SYSTEM_NAMES.get(sid, sid), variable=var).grid(
-                            row=col // 4, column=col % 4, sticky="w", padx=(0, 10), pady=3
-                        )
-                        self.member_variables.append((sid, var, var.get()))
+                self._render_group_members(page, fields)
         from system_settings_editor import SystemSettingsEditor
 
         self.system_editor = SystemSettingsEditor(
@@ -256,6 +181,117 @@ class SettingsDialog:
             text=_tr("言語の変更は「適用／OK」で保存後、画面を開き直すと反映されます。"),
             wraplength=820,
         ).pack(anchor="w", pady=(6, 0))
+        self._render_management(outer)
+        self.status = tk.StringVar(
+            root, value=_tr("変更した項目だけ保存します。保存時には元のJSONをバックアップします。")
+        )
+        ttk.Label(outer, textvariable=self.status, wraplength=760, foreground="#555555").pack(
+            anchor="w", pady=8
+        )
+        buttons = ttk.Frame(outer)
+        buttons.pack(fill="x")
+        for text, command in (
+            (_tr("適用"), self.apply),
+            (_tr("キャンセル"), self.cancel),
+            ("OK", self.ok),
+        ):
+            ttk.Button(buttons, text=text, command=command).pack(side="right", padx=(8, 0))
+        root.bind("<Escape>", lambda event: self.cancel())
+
+    def _render_field(self, page, row, field, raw):
+        """Create one control and retain its original displayed value."""
+        import tkinter as tk
+        from tkinter import ttk
+        from ui_text import LANGUAGE_LABELS, language_label
+
+        root = self.root
+        if field.kind == "bool":
+            # Non-boolean legacy values remain untouched unless explicitly edited.
+            strict = field.path in (
+                ("log_output_enabled",),
+                ("single_system_mode", "enabled"),
+            )
+            var = tk.BooleanVar(root, value=(raw is True) if strict else bool(raw))
+            control = ttk.Checkbutton(page, text=_tr(field.label), variable=var)
+            control.grid(row=row, column=0, columnspan=2, sticky="w", pady=6)
+        else:
+            text = (
+                ""
+                if field.kind == "path" and raw is None
+                else format(raw, ".15g")
+                if isinstance(raw, (int, float)) and not isinstance(raw, bool)
+                else str(raw)
+            )
+            var = tk.StringVar(
+                root, value=language_label(raw) if field.kind == "language" else text
+            )
+            ttk.Label(page, text=_tr(field.label)).grid(
+                row=row, column=0, sticky="w", pady=5, padx=(0, 20)
+            )
+            if field.kind == "language":
+                control = ttk.Combobox(
+                    page,
+                    textvariable=var,
+                    values=LANGUAGE_LABELS,
+                    state="readonly",
+                    width=30,
+                )
+                control.grid(row=row, column=1, sticky="ew", pady=5)
+            elif field.kind == "path":
+                from system_settings_editor import browse_path
+
+                holder = ttk.Frame(page)
+                holder.grid(row=row, column=1, sticky="ew", pady=5)
+                control = ttk.Entry(holder, textvariable=var, width=38)
+                control.pack(side="left", fill="x", expand=True)
+                ttk.Button(
+                    holder,
+                    text=_tr("参照…"),
+                    width=7,
+                    command=lambda v=var: browse_path(root, v, "exe", self.app_dir),
+                ).pack(side="left", padx=(6, 0))
+            else:
+                control = ttk.Entry(page, textvariable=var, width=20)
+                control.grid(row=row, column=1, sticky="w", pady=5)
+        self.variables[field.path], self.controls[field.path] = var, control
+        self.initial[field.path] = var.get()
+
+    def _render_group_members(self, page, fields):
+        """Keep alias checkboxes linked and preserve each original member value."""
+        import tkinter as tk
+        from tkinter import ttk
+
+        root, document = self.root, self.document
+        box = ttk.LabelFrame(
+            page,
+            text=_tr("グループ内で抽選する機種（通常表示には影響しません）"),
+            padding=10,
+        )
+        box.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="ew", pady=(16, 6))
+        disabled = group_options(document.data).get("disabled_systems", [])
+        disabled_canonical = {self.canonical(sid) for sid in disabled}
+        member_vars = {}
+        for row, members in enumerate(group_rows(document.data)):
+            ttk.Label(box, text=f"{row + 1}").grid(
+                row=row, column=0, sticky="w", padx=(0, 10), pady=4
+            )
+            group = ttk.Frame(box)
+            group.grid(row=row, column=1, sticky="w")
+            for col, sid in enumerate(members):
+                canonical = self.canonical(sid)
+                if canonical not in member_vars:
+                    member_vars[canonical] = tk.BooleanVar(
+                        root, value=canonical not in disabled_canonical
+                    )
+                var = member_vars[canonical]
+                ttk.Checkbutton(group, text=SYSTEM_NAMES.get(sid, sid), variable=var).grid(
+                    row=col // 4, column=col % 4, sticky="w", padx=(0, 10), pady=3
+                )
+                self.member_variables.append((sid, var, var.get()))
+
+    def _render_management(self, outer):
+        from tkinter import ttk
+
         management = ttk.LabelFrame(outer, text=_tr("管理画面・一覧更新"), padding=10)
         management.pack(fill="x", pady=(12, 8))
         self.management_buttons = {}
@@ -276,21 +312,6 @@ class SettingsDialog:
             ),
             wraplength=760,
         ).pack(anchor="w")
-        self.status = tk.StringVar(
-            root, value=_tr("変更した項目だけ保存します。保存時には元のJSONをバックアップします。")
-        )
-        ttk.Label(outer, textvariable=self.status, wraplength=760, foreground="#555555").pack(
-            anchor="w", pady=8
-        )
-        buttons = ttk.Frame(outer)
-        buttons.pack(fill="x")
-        for text, command in (
-            (_tr("適用"), self.apply),
-            (_tr("キャンセル"), self.cancel),
-            ("OK", self.ok),
-        ):
-            ttk.Button(buttons, text=text, command=command).pack(side="right", padx=(8, 0))
-        root.bind("<Escape>", lambda event: self.cancel())
 
     @staticmethod
     def canonical(sid):
@@ -350,26 +371,9 @@ class SettingsDialog:
             return False
         saved = []
         try:
-            changes = self.changes()
-            plans = self.system_editor.plans()
-            documents = [(self.document, changes)] + [
-                (draft.document, edits) for draft, edits in plans
-            ]
-            preflight_documents(documents)
-            backup = self.document.save(changes)
-            if backup:
-                saved.append(str(self.document.path))
-            self.initial = {path: var.get() for path, var in self.variables.items()}
-            self.member_variables = [(sid, var, var.get()) for sid, var, _ in self.member_variables]
-            from fixed_rom_catalog import SCAN_KEYS
-
-            for draft, edits in plans:
-                backup = draft.document.save(edits)
-                draft.accept_saved()
-                if backup:
-                    saved.append(str(draft.document.path))
-                    if any(path[0] in (*SCAN_KEYS, "enabled") for path in edits):
-                        self.catalog_needs_update = True
+            changes, plans = self._prepare_save()
+            self._save_common(changes, saved)
+            self._save_systems(plans, saved)
             self.system_editor.refresh_labels()
             self.system_editor.refresh_inherited(self.document.data)
             text = (
@@ -390,6 +394,34 @@ class SettingsDialog:
             self.status.set(_tr("保存できなかった変更が残っています。"))
             messagebox.showerror(_tr("設定を保存できません"), text, parent=self.root)
             return False
+
+    def _prepare_save(self):
+        """Collect every pending change and preflight all documents before writing."""
+        changes = self.changes()
+        plans = self.system_editor.plans()
+        documents = [(self.document, changes)] + [(draft.document, edits) for draft, edits in plans]
+        preflight_documents(documents)
+        return changes, plans
+
+    def _save_common(self, changes, saved):
+        """Accept only the common settings successfully saved by the document."""
+        backup = self.document.save(changes)
+        if backup:
+            saved.append(str(self.document.path))
+        self.initial = {path: var.get() for path, var in self.variables.items()}
+        self.member_variables = [(sid, var, var.get()) for sid, var, _ in self.member_variables]
+
+    def _save_systems(self, plans, saved):
+        """Accept each successful draft in order; retain later drafts after a failure."""
+        from fixed_rom_catalog import SCAN_KEYS
+
+        for draft, edits in plans:
+            backup = draft.document.save(edits)
+            draft.accept_saved()
+            if backup:
+                saved.append(str(draft.document.path))
+                if any(path[0] in (*SCAN_KEYS, "enabled") for path in edits):
+                    self.catalog_needs_update = True
 
     def ok(self):
         if self.apply():
