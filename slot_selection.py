@@ -14,14 +14,104 @@ from resource_policy import (
 )
 
 
-def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
-    """
-    Fill slots from enabled systems while respecting both:
-      - per-system max_concurrent
-      - optional weighted resource-group budgets
+class _CycleSelection:
+    """Own the picks, per-system counts and resource reservations for one cycle."""
 
-    Prefer spreading different systems first, then allow repeats.
-    """
+    def __init__(self, cfg: dict, count: int) -> None:
+        self.cfg = cfg
+        self.count = count
+        self.picks: list[tuple[dict, Path]] = []
+        self.counts: dict[str, int] = {}
+        self.group_usage: dict[str, int] = {}
+
+    def can_pick(self, system: dict) -> bool:
+        sid = system["id"]
+        cap = int(system.get("max_concurrent", self.count))
+        if self.counts.get(sid, 0) >= cap:
+            return False
+        return _resource_group_can_add(system, self.group_usage, self.cfg)
+
+    def add_pick(self, system: dict, rom: Path) -> None:
+        sid = system["id"]
+        self.picks.append((system, rom))
+        self.counts[sid] = self.counts.get(sid, 0) + 1
+        _resource_group_add_usage(system, self.group_usage)
+
+    def reserve_favorite(self, systems, available, favorites) -> None:
+        """Reserve the favorite before ordinary picks consume resource budgets."""
+        available_ids = {
+            s["id"]
+            for s in systems
+            if s.get("enabled", True)
+            and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
+        }
+        favorite_pool = [
+            pair
+            for pair in (favorites or [])
+            if pair[0]["id"] in available_ids and self.can_pick(pair[0])
+        ]
+        if not available and not favorite_pool:
+            raise RuntimeError("No enabled supported systems with ROMs are available.")
+        if favorite_pool and self.count > 0:
+            system, rom = random.choice(favorite_pool)
+            self.add_pick(system, rom)
+            print(f"[favorites] reserved slot 1: [{system['id']}] {rom.name}", flush=True)
+        elif favorites and self.count > 0:
+            print(
+                "[favorites] no favorite fits concurrency/resource limits; using normal selection",
+                flush=True,
+            )
+
+    def spread_systems(self, available, catalogs) -> None:
+        """First pass: each eligible system may contribute at most one pick."""
+        shuffled = available[:]
+        random.shuffle(shuffled)
+        for system in shuffled:
+            if len(self.picks) >= self.count:
+                break
+            if self.counts.get(system["id"], 0) or not self.can_pick(system):
+                continue
+            sid = system["id"]
+            rom = random.choice(catalogs[sid])
+            self.add_pick(system, rom)
+
+    def fill_remaining(self, available, catalogs) -> None:
+        """Second pass: allow repeats without exceeding existing limits."""
+        guard = 0
+        while len(self.picks) < self.count and guard < 1000:
+            guard += 1
+
+            eligible = [system for system in available if self.can_pick(system)]
+            if not eligible:
+                break
+
+            system = random.choice(eligible)
+            sid = system["id"]
+
+            already = {str(r) for s, r in self.picks if s["id"] == sid}
+            candidates = [r for r in catalogs[sid] if str(r) not in already]
+            rom = random.choice(candidates or catalogs[sid])
+            self.add_pick(system, rom)
+
+    def report(self) -> None:
+        """Emit the existing resource and under-fill diagnostics."""
+        if self.group_usage:
+            usage_text = ", ".join(
+                f"{group}={used}/{_resource_group_limit(self.cfg, group)}"
+                for group, used in sorted(self.group_usage.items())
+            )
+            print(
+                f"[resource-group] selected usage: {usage_text}",
+                flush=True,
+            )
+        if len(self.picks) < self.count:
+            print(
+                f"[selector] only {len(self.picks)} slot(s) could be filled (requested {self.count})"
+            )
+
+
+def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
+    """Reserve a favorite, spread systems, then fill slots within the configured budgets."""
     available = [
         s
         for s in systems
@@ -30,92 +120,12 @@ def choose_slots(systems, catalogs, cfg, count=4, favorites=None):
         and catalogs[s["id"]]
         and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
     ]
-    picks = []
-    counts = {}
-    group_usage = {}
-
-    def can_pick(system):
-        sid = system["id"]
-        cap = int(system.get("max_concurrent", count))
-        if counts.get(sid, 0) >= cap:
-            return False
-        return _resource_group_can_add(
-            system,
-            group_usage,
-            cfg,
-        )
-
-    def add_pick(system, rom):
-        sid = system["id"]
-        picks.append((system, rom))
-        counts[sid] = counts.get(sid, 0) + 1
-        _resource_group_add_usage(system, group_usage)
-
-    # Reserve a favorite before random picks consume concurrency/resource budgets.
-    available_ids = {
-        s["id"]
-        for s in systems
-        if s.get("enabled", True)
-        and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
-    }
-    favorite_pool = [
-        pair for pair in (favorites or []) if pair[0]["id"] in available_ids and can_pick(pair[0])
-    ]
-    if not available and not favorite_pool:
-        raise RuntimeError("No enabled supported systems with ROMs are available.")
-    if favorite_pool and count > 0:
-        system, rom = random.choice(favorite_pool)
-        add_pick(system, rom)
-        print(f"[favorites] reserved slot 1: [{system['id']}] {rom.name}", flush=True)
-    elif favorites and count > 0:
-        print(
-            "[favorites] no favorite fits concurrency/resource limits; using normal selection",
-            flush=True,
-        )
-
-    # First pass: spread across systems.
-    shuffled = available[:]
-    random.shuffle(shuffled)
-    for system in shuffled:
-        if len(picks) >= count:
-            break
-        if counts.get(system["id"], 0) or not can_pick(system):
-            continue
-        sid = system["id"]
-        rom = random.choice(catalogs[sid])
-        add_pick(system, rom)
-
-    # Second pass: fill remaining slots, respecting all caps/budgets.
-    guard = 0
-    while len(picks) < count and guard < 1000:
-        guard += 1
-
-        eligible = [system for system in available if can_pick(system)]
-        if not eligible:
-            break
-
-        system = random.choice(eligible)
-        sid = system["id"]
-
-        already = {str(r) for s, r in picks if s["id"] == sid}
-        candidates = [r for r in catalogs[sid] if str(r) not in already]
-        rom = random.choice(candidates or catalogs[sid])
-        add_pick(system, rom)
-
-    if group_usage:
-        usage_text = ", ".join(
-            f"{group}={used}/{_resource_group_limit(cfg, group)}"
-            for group, used in sorted(group_usage.items())
-        )
-        print(
-            f"[resource-group] selected usage: {usage_text}",
-            flush=True,
-        )
-
-    if len(picks) < count:
-        print(f"[selector] only {len(picks)} slot(s) could be filled (requested {count})")
-
-    return picks
+    selection = _CycleSelection(cfg, count)
+    selection.reserve_favorite(systems, available, favorites)
+    selection.spread_systems(available, catalogs)
+    selection.fill_remaining(available, catalogs)
+    selection.report()
+    return selection.picks
 
 
 def initial_retry_candidates(
