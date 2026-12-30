@@ -211,9 +211,7 @@ class SystemSettingsEditor:
                 holder,
                 text=_tr("参照…"),
                 width=7,
-                command=lambda v=var, k=field.browse: browse_path(
-                    self.frame, v, k, self.app_dir
-                ),
+                command=lambda v=var, k=field.browse: browse_path(self.frame, v, k, self.app_dir),
             )
             browse.grid(row=0, column=1, padx=(6, 0))
         if field.inherit:

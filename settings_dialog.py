@@ -399,9 +399,7 @@ class SettingsDialog:
         """Collect every pending change and preflight all documents before writing."""
         changes = self.changes()
         plans = self.system_editor.plans()
-        documents = [(self.document, changes)] + [
-            (draft.document, edits) for draft, edits in plans
-        ]
+        documents = [(self.document, changes)] + [(draft.document, edits) for draft, edits in plans]
         preflight_documents(documents)
         return changes, plans
 
