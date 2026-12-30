@@ -3,6 +3,69 @@
 import shutil
 
 
+def _close_slot(
+    core,
+    win,
+    cycle_number,
+    slot_number,
+    close_system,
+    close_rom,
+    worker_mode,
+    *,
+    write_runtime_trace,
+    hard_exit_process,
+    WORKER_RESTART_EXIT_CODE,
+) -> None:
+    """Release one core, honoring the existing unsafe-cleanup recycle conditions."""
+
+    def trace(phase):
+        write_runtime_trace(
+            phase,
+            cycle=cycle_number,
+            slot=slot_number,
+            system=close_system,
+            rom=close_rom,
+        )
+
+    trace("CLOSE_EXIT_ENTER" if win.should_close else "CLOSE_ENTER")
+
+    if worker_mode and bool(getattr(core, "_skip_inprocess_close", False)):
+        print(
+            "[shutdown] skipping in-process close for "
+            f"process-isolated core slot={slot_number} "
+            f"[{close_system}] {close_rom}",
+            flush=True,
+        )
+        trace("CLOSE_SKIPPED")
+        return
+
+    try:
+        core.close()
+    except Exception as exc:
+        print(
+            f"[shutdown] core close warning slot={slot_number} [{close_system}] {close_rom}: {exc}",
+            flush=True,
+        )
+        trace("CLOSE_EXCEPTION")
+
+    if worker_mode and getattr(core, "_cleanup_requires_recycle", False):
+        print(f"[worker] incomplete core cleanup; recycling worker slot={slot_number}", flush=True)
+        trace("CLOSE_INCOMPLETE")
+        hard_exit_process(WORKER_RESTART_EXIT_CODE)
+
+    if worker_mode and bool(getattr(core, "_native_fault_during_close", False)):
+        print(
+            "[worker] native fault during core shutdown; "
+            f"slot={slot_number} [{close_system}] "
+            f"{close_rom}; recycling poisoned worker",
+            flush=True,
+        )
+        trace("CLOSE_NATIVE_FAULT")
+        hard_exit_process(WORKER_RESTART_EXIT_CODE)
+
+    trace("CLOSE_RETURN")
+
+
 def close_cycle(
     cores,
     slot_runtime_contexts,
@@ -24,89 +87,17 @@ def close_cycle(
         else:
             close_system, close_rom = ("?", "?")
 
-        write_runtime_trace(
-            "CLOSE_EXIT_ENTER" if win.should_close else "CLOSE_ENTER",
-            cycle=cycle_number,
-            slot=slot_number,
-            system=close_system,
-            rom=close_rom,
-        )
-
-        if worker_mode and bool(getattr(core, "_skip_inprocess_close", False)):
-            print(
-                "[shutdown] skipping in-process close for "
-                f"process-isolated core slot={slot_number} "
-                f"[{close_system}] {close_rom}",
-                flush=True,
-            )
-            write_runtime_trace(
-                "CLOSE_SKIPPED",
-                cycle=cycle_number,
-                slot=slot_number,
-                system=close_system,
-                rom=close_rom,
-            )
-            continue
-
-        try:
-            core.close()
-        except Exception as exc:
-            print(
-                f"[shutdown] core close warning "
-                f"slot={slot_number} [{close_system}] "
-                f"{close_rom}: {exc}",
-                flush=True,
-            )
-            write_runtime_trace(
-                "CLOSE_EXCEPTION",
-                cycle=cycle_number,
-                slot=slot_number,
-                system=close_system,
-                rom=close_rom,
-            )
-
-        if worker_mode and getattr(core, "_cleanup_requires_recycle", False):
-            print(
-                f"[worker] incomplete core cleanup; recycling worker slot={slot_number}",
-                flush=True,
-            )
-            write_runtime_trace(
-                "CLOSE_INCOMPLETE",
-                cycle=cycle_number,
-                slot=slot_number,
-                system=close_system,
-                rom=close_rom,
-            )
-            hard_exit_process(WORKER_RESTART_EXIT_CODE)
-
-        if worker_mode and bool(
-            getattr(
-                core,
-                "_native_fault_during_close",
-                False,
-            )
-        ):
-            print(
-                "[worker] native fault during core shutdown; "
-                f"slot={slot_number} [{close_system}] "
-                f"{close_rom}; recycling poisoned worker",
-                flush=True,
-            )
-            write_runtime_trace(
-                "CLOSE_NATIVE_FAULT",
-                cycle=cycle_number,
-                slot=slot_number,
-                system=close_system,
-                rom=close_rom,
-            )
-            hard_exit_process(WORKER_RESTART_EXIT_CODE)
-
-        write_runtime_trace(
-            "CLOSE_RETURN",
-            cycle=cycle_number,
-            slot=slot_number,
-            system=close_system,
-            rom=close_rom,
+        _close_slot(
+            core,
+            win,
+            cycle_number,
+            slot_number,
+            close_system,
+            close_rom,
+            worker_mode,
+            write_runtime_trace=write_runtime_trace,
+            hard_exit_process=hard_exit_process,
+            WORKER_RESTART_EXIT_CODE=WORKER_RESTART_EXIT_CODE,
         )
 
     from core_lifecycle import ensure_no_retained_resources
