@@ -249,5 +249,77 @@ class RuntimeCatalogPreparationTests(unittest.TestCase):
             load_state.assert_not_called()
 
 
+class PersistentCatalogPolicyTests(unittest.TestCase):
+    def test_blacklist_whitelist_flags_seed_and_catalog_identity(self):
+        from types import SimpleNamespace
+
+        from fixed_rom_catalog import Catalogs
+        from rom_list_policy import (
+            _apply_persistent_whitelist,
+            _persistent_blacklisted_roms,
+            _persistent_whitelisted_roms,
+            _rom_in_name_map,
+        )
+        from runtime_catalogs import load_state
+
+        safe, blocked, ordinary = (Path(name) for name in ("safe.zip", "blocked.zip", "ok.zip"))
+        catalogs = Catalogs({"a": [safe, blocked, ordinary]}, {"safe.zip": "canonical"})
+        state = {
+            "systems": {
+                "A": {"safe.zip": {"blacklisted": True}, "blocked.zip": {"blacklisted": True}}
+            }
+        }
+        white_state = {"systems": {"a": ["SAFE.ZIP"]}}
+        for black in (True, False):
+            for white in (True, False):
+                for seed in (True, False):
+                    with self.subTest(black=black, white=white, seed=seed):
+                        calls = []
+
+                        def resolve(value, default):
+                            calls.append(("resolve", value, default))
+                            return Path(default)
+
+                        def load_black(path):
+                            calls.append(("black", path))
+                            return state
+
+                        def load_white(*paths):
+                            calls.append(("white", *paths))
+                            return white_state
+
+                        api = SimpleNamespace(
+                            resolve_app_relative_path=resolve,
+                            _load_persistent_rom_state=load_black,
+                            _load_persistent_rom_whitelist=load_white,
+                            _persistent_whitelisted_roms=_persistent_whitelisted_roms,
+                            _persistent_blacklisted_roms=_persistent_blacklisted_roms,
+                            _apply_persistent_whitelist=_apply_persistent_whitelist,
+                            _rom_in_name_map=_rom_in_name_map,
+                        )
+                        cfg = {
+                            "persistent_rom_blacklist_enabled": black,
+                            "persistent_rom_whitelist_enabled": white,
+                        }
+                        path, loaded, whitelisted, filtered = load_state(
+                            api, [{"id": "a", "name": "A"}], catalogs, cfg, whitelist_seed=seed
+                        )
+                        self.assertEqual(path, Path("state/persistent_rom_blacklist.json"))
+                        self.assertIs(loaded, state)
+                        self.assertEqual(whitelisted, {"a": {"SAFE.ZIP"}})
+                        expected = [safe, ordinary] if white else [ordinary]
+                        self.assertEqual(filtered["a"], expected if black else catalogs["a"])
+                        self.assertEqual(catalogs["a"], [safe, blocked, ordinary])
+                        self.assertIs(filtered.canonical_paths, catalogs.canonical_paths)
+                        self.assertEqual(filtered is catalogs, not black)
+                        self.assertEqual(
+                            [call[0] for call in calls],
+                            ["resolve", "black", "resolve"]
+                            + (["resolve"] if seed else [])
+                            + ["white"],
+                        )
+                        self.assertEqual(len(calls[-1]), 3 if seed else 2)
+
+
 if __name__ == "__main__":
     unittest.main()

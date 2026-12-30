@@ -114,8 +114,8 @@ def cached_roms(system, saved, catalogs):
     return roms
 
 
-def write_catalog(path, systems, progress=None):
-    """Rescan completely; replace the old file only after a successful write."""
+def _scan_catalog_entries(systems, progress):
+    """Build a complete replacement in memory before accessing the output file."""
     from catalog_paths import CatalogPaths
     from rom_catalog import scan_roms
     from startup_timing import span
@@ -144,8 +144,11 @@ def write_catalog(path, systems, progress=None):
                 signature=signature(system),
                 roms=[[str(p), paths.canonical(p)] for p in roms],
             )
-    data = dict(format=FORMAT, systems=saved, sha256=digest(saved))
-    path = Path(path)
+    return saved
+
+
+def _replace_catalog_file(path, data):
+    """Publish the complete snapshot atomically; dispose of partial temporary files."""
     path.parent.mkdir(parents=True, exist_ok=True)
     name = None
     try:
@@ -165,6 +168,14 @@ def write_catalog(path, systems, progress=None):
     finally:
         if name and Path(name).exists():
             Path(name).unlink()
+
+
+def write_catalog(path, systems, progress=None):
+    """Rescan completely; replace the old file only after a successful write."""
+    saved = _scan_catalog_entries(systems, progress)
+    data = dict(format=FORMAT, systems=saved, sha256=digest(saved))
+    path = Path(path)
+    _replace_catalog_file(path, data)
     count = sum(len(item["roms"]) for item in saved.values())
     print(f"[fixed-catalog] complete: {path}; systems={len(saved)} ROMs={count}", flush=True)
     return count
