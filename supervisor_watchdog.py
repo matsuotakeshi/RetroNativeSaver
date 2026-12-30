@@ -54,75 +54,82 @@ class WorkerWatchdog:
 
     def check(self, proc, now_watchdog, runtime_trace_mm):
         if self.termination_requested_at is not None:
-            if proc.poll() is not None:
-                return None
-            if now_watchdog - self.termination_requested_at >= 5:
-                print(
-                    "[watchdog] worker still alive after termination; closing session Job",
-                    flush=True,
-                )
-                return 1
-            return None
+            return self._check_termination(proc, now_watchdog)
         if (
             runtime_trace_mm is not None
             and now_watchdog - self.watchdog_last_check >= self.poll_seconds
         ):
             self.watchdog_last_check = now_watchdog
             snapshot_now = self.read_trace(runtime_trace_mm)
-
             if snapshot_now:
-                phase_now = str(snapshot_now.get("phase", "")).strip()
+                return self._observe_snapshot(proc, now_watchdog, snapshot_now)
+        return None
 
-                phase_timeout = watchdog_timeout(phase_now, self.cfg)
-                if phase_timeout is not None:
-                    key_now = progress_key(snapshot_now, phase_now)
+    def _check_termination(self, proc, now_watchdog):
+        if proc.poll() is not None:
+            return None
+        if now_watchdog - self.termination_requested_at >= 5:
+            print(
+                "[watchdog] worker still alive after termination; closing session Job",
+                flush=True,
+            )
+            return 1
+        return None
 
-                    if key_now != self.watchdog_key:
-                        self.watchdog_key = key_now
-                        self.watchdog_since = now_watchdog
-                    elif self.watchdog_since is not None:
-                        timeout = phase_timeout
-                        stuck_for = now_watchdog - self.watchdog_since
+    def _observe_snapshot(self, proc, now_watchdog, snapshot_now):
+        phase_now = str(snapshot_now.get("phase", "")).strip()
+        phase_timeout = watchdog_timeout(phase_now, self.cfg)
+        if phase_timeout is None:
+            self.watchdog_key = None
+            self.watchdog_since = None
+            return None
 
-                        if stuck_for >= timeout:
-                            self.watchdog_triggered = True
-                            self.watchdog_snapshot = dict(snapshot_now)
+        key_now = progress_key(snapshot_now, phase_now)
+        if key_now != self.watchdog_key:
+            self.watchdog_key = key_now
+            self.watchdog_since = now_watchdog
+        elif self.watchdog_since is not None:
+            stuck_for = now_watchdog - self.watchdog_since
+            if stuck_for >= phase_timeout:
+                return self._handle_hang(proc, now_watchdog, snapshot_now, phase_now, stuck_for)
+        return None
 
-                            print(
-                                f"[watchdog] HANG detected "
-                                f"pid={proc.pid} "
-                                f"phase={phase_now} "
-                                f"stuck={stuck_for:.1f}s "
-                                f"cycle={snapshot_now.get('cycle', 0)} "
-                                f"slot={snapshot_now.get('slot', 0)} "
-                                f"[{snapshot_now.get('system', '')}] "
-                                f"{snapshot_now.get('rom', '')}",
-                                flush=True,
-                            )
-                            if phase_now in PREPARATION_PHASES or phase_now in {
-                                "SLOT_SCHEDULER",
-                                "CLOSE_EXIT_ENTER",
-                            }:
-                                print(
-                                    "[watchdog] frontend stalled; closing session "
-                                    "without ROM penalty or restart loop",
-                                    flush=True,
-                                )
-                                return 1
+    def _handle_hang(self, proc, now_watchdog, snapshot_now, phase_now, stuck_for):
+        self.watchdog_triggered = True
+        self.watchdog_snapshot = dict(snapshot_now)
 
-                            print(
-                                "[watchdog] terminating hung worker with recycle exit code",
-                                flush=True,
-                            )
+        print(
+            f"[watchdog] HANG detected "
+            f"pid={proc.pid} "
+            f"phase={phase_now} "
+            f"stuck={stuck_for:.1f}s "
+            f"cycle={snapshot_now.get('cycle', 0)} "
+            f"slot={snapshot_now.get('slot', 0)} "
+            f"[{snapshot_now.get('system', '')}] "
+            f"{snapshot_now.get('rom', '')}",
+            flush=True,
+        )
+        if phase_now in PREPARATION_PHASES or phase_now in {
+            "SLOT_SCHEDULER",
+            "CLOSE_EXIT_ENTER",
+        }:
+            print(
+                "[watchdog] frontend stalled; closing session "
+                "without ROM penalty or restart loop",
+                flush=True,
+            )
+            return 1
 
-                            if self.terminate(proc) is False:
-                                return 1
-                            self.termination_requested_at = now_watchdog
+        print(
+            "[watchdog] terminating hung worker with recycle exit code",
+            flush=True,
+        )
 
-                            # Avoid repeated termination attempts while
-                            # Windows completes process teardown.
-                            self.watchdog_key = None
-                            self.watchdog_since = None
-                else:
-                    self.watchdog_key = None
-                    self.watchdog_since = None
+        if self.terminate(proc) is False:
+            return 1
+        self.termination_requested_at = now_watchdog
+
+        # Avoid repeated termination attempts while Windows completes process teardown.
+        self.watchdog_key = None
+        self.watchdog_since = None
+        return None
