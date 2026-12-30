@@ -54,3 +54,44 @@ Windows CI の回帰テスト、Ruff、改行検査、パッケージ生成は�
 - RN36: Wallpaperの設定値の解釈、再読込時の検証とROM候補準備、初回配置の上限判定を資源生成前の既存モジュールへ分離する。固定ROM超過時の初回エラー、表示構成変更時の縮小、ランダム選択、設定保存、Job・イベントの所有権は維持する。
 - RN37: 両製品の共有モジュールのうち、SaverCornerからの起動時のホットキー対策に伴う6ファイル（diagnostic_io、independent_slots、native_saver、saver_controls、tile_layout、win32_bindings）は意図的な差分として維持する。監査ツールは各製品の確認済みバイト列のSHA-256ペアのみ許容し、追加差分を検出する。安易なコピーやWin32 ABIの統一は行わない。差分が増える変更は再監査する。
 - RN38: Ruff、改行検査、全回帰試験、共有モジュール分類・差分監査を最終確認する。実機のGPU、実コア、複数モニター、長時間動作、SaverCornerからの操作キー確認はCIだけで完了扱いとしない。
+
+## RN39 リファクタリング完了判定
+
+構造整理の最終段階。RN36–38統合後の試験用Windows x64バイナリについて、利用者からSaver・Wallpaperとも問題なく動作したとの報告を受けた。テストした個々のROM、GPU、操作、継続時間は報告されていないため、上記の詳細実機試験の全項目が合格したとは扱わない。
+
+### 検証済み基準
+
+| 対象 | RN38統合コミット | Windows CI |
+| --- | --- | --- |
+| Saver | `4c73705abf8b47a30745a5095d767e4a395a2f4a` | [PR #101 / Actions](https://github.com/matsuotakeshi/RetroNativeSaver/actions/runs/52763260378) |
+| Wallpaper | `aa2aadc1e6de877f4a9d4ca4721879f939bd9c41` | [PR #108 / Actions](https://github.com/matsuotakeshi/RetroNativeWallpaper/actions/runs/52763308246) |
+
+両CIでRuffとWindows回帰・パッケージ生成が成功し、試験配布物のソースツリーと統合コミットのツリーが一致した。RN39は実行時Pythonコードを変更せず、例外監査の回帰テストと文書の整合性を追加する。RN39自身の合否は当該PRのCIで判断する。
+
+実行時モジュールはSaver 88本、Wallpaper 98本。共通76本のうち70本は完全一致、6本はRN37で監査した入力診断・フォーカス対策の差分。製品固有12本とWallpaper専用10本の責務は区別する。GitHub Actionsでは単独リポジトリの回帰試験を実施し、両チェックアウトの共有ファイル照合は別途実行する。
+
+### 例外処理の監査と維持理由
+
+実行時モジュールをASTで調べた結果、裸の `except:` は両製品で0件、`except Exception: pass` または `except BaseException: pass` 相当の既存箇所は各24件だった。この24件を変更することは失敗時の挙動を変更するため、RN39では次の理由と制約を記録し、既存の処理を維持する。
+
+| モジュール / 関数 | 件数 | 維持理由・失敗時の扱い |
+| --- | ---: | --- |
+| core_callbacks / protect内のguarded | 1 | C callback内の二次障害をnative境界へ伝播させない。callbackの安全な戻り値とエラー記録を優先する。 |
+| core_interfaces / _set_geometry, _set_system_av_info | 2 | geometryの読取・更新失敗時に直前のaspect値と既存のcommand戻り値を維持する。ABI契約の変更は別途検証する。 |
+| core_lifecycle / cleanup_failed_startup | 1 | 起動失敗の後処理中の例外により、後続の保持資源チェックへ到達できなくなることを避ける。全てのclose失敗が無害であるという意味ではない。 |
+| cycle_cleanup / close_cycle | 1 | 周期間の黒画面描画が失敗しても後続の一時ディレクトリ回収を継続する。コアの回収判定とは区別する。 |
+| diagnostic_io / _DiagnosticStream.write, flush, write_runtime_trace | 5 | 診断先・コンソール・共有traceへの出力失敗を本処理の停止原因にしない。診断欠落はあり得る。 |
+| native_saver / hard_exit_process, supervisor_main, entry | 5 | 強制終了やworker起動・異常終了を補助ログやflushの失敗で妨げない。trace更新失敗は診断欠落となり得る。 |
+| process_cleanup / _message, dispose_slot | 2 | 診断の失敗で後続の回収を妨げない。kill失敗ではwaitで終了を確認し、確認不能時はrecordを保持して例外を伝える。 |
+| rom_state_store / _save_state_locked | 1 | 保存失敗の報告後、一時ファイル削除はbest effortとする。保存成功扱いにはしない。 |
+| startup_timing / record, start, point, arm_presentation, presented | 5 | 起動計測の失敗が起動・描画そのものを妨げない。欠落した計測から性能を断定しない。 |
+| supervisor_guard / report | 1 | guardの診断出力失敗後も親プロセスの監視を継続する。 |
+
+`test_exception_policy.py` は実行時モジュールをimportせずASTで監査し、裸のexceptや上記の関数・例外型・件数からの差分を検出する。明示的な `Exception` / `BaseException`（builtins修飾やtupleを含む）を捕捉してpassのみ実行する場合が対象であり、全ての例外処理の正しさを証明するものではない。将来この境界を修正する場合は意図、障害時の挙動、回帰テストを示し、監査表とテストを一緒に更新する。
+
+### 終了条件と残る検証
+
+- コーディング規約、責務分離、共通モジュール監査、テストの拡充を構造リファクタリングの終了範囲とする。
+- Win32、GDI、OpenGL/WGL、libretroのABI・callback参照寿命・DLLやJob、プロセス・イベントの所有権と解放順序は、残っている行数を理由に変更しない。
+- 利用者のRN38動作確認を実機での基本動作確認として記録する。詳細な実コア/GPU、マルチモニター変更、長時間連続運転、SaverCornerの再起動を挟まない反復起動、電源・ロック、障害時の資源回収の検証は必要時に上記手順で実施する。
+- 本段階では機能追加・リリース番号変更・正式リリース作成は行わない。今後の不具合修正や変更は通常の保守PRとして、両製品への影響を評価する。

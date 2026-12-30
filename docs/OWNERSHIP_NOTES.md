@@ -104,9 +104,9 @@ SupervisorSafety.loadはworker起動前に一度呼び出す。故障履歴更�
 | product_runtime / tile_worker | 製品固有のログ初期化・起動入力・タイル実行 | Wallpaperの埋込みログ、停止/再開、有効時間、Mega CD入力間隔を維持 |
 | worker_workspace | Jobで所有する世代別作業フォルダー | 生存不明の子がいる場合は保持。Saverの通常回収とWallpaperのファイルロック再試行は区別 |
 
-共通Python処理は、同じ契約・回帰テストに合格した変更をSaverからWallpaperへ反映する。製品固有の起動入力間隔（例: WallpaperのMega CD）、停止・再開、デスクトップ上の描画・タイル選択は安易に同一化しない。native_saver.py・startup_preparation.py・independent_slots.pyは同一内容にし、製品差はproduct_runtime.py・tile_worker.pyに明示する。Wallpaper固有のゲーム選択とレイアウト計算はそれぞれwallpaper_selection、wallpaper_layoutに置き、Explorer・Job・ウィンドウ・イベントの所有はnative_wallpaperに残す。
+共通Python処理は、同じ契約・回帰テストに合格した変更をSaverからWallpaperへ反映する。製品固有の起動入力間隔（例: WallpaperのMega CD）、停止・再開、デスクトップ上の描画・タイル選択は安易に同一化しない。startup_preparation.pyなどは原則同一内容にし、製品差はproduct_runtime.py・tile_worker.pyに明示する。ただしRN37で確認したSaverの入力診断・フォーカス対策に伴う6ファイル（native_saver.py、independent_slots.pyを含む）は、確認済みの内容に限り差分を維持する。Wallpaper固有のゲーム選択とレイアウト計算はそれぞれwallpaper_selection、wallpaper_layoutに置き、Explorer・Job・ウィンドウ・イベントの所有はnative_wallpaperに残す。
 
-両製品の実行時Pythonモジュールは `tools/check_shared_modules.py` で分類を管理し、同じ段階のチェックアウト同士で共通76本をバイト単位で照合する。製品固有12本（共通ファイル名を持つもの）とWallpaper専用10本を区別する。新規ファイルの分類は両製品で合意して更新する。単独リポジトリのCIでは実行時モジュール一覧の過不足を回帰テストで検査する。バイト単位の両製品照合はローカルで行い、GitHub Actionsで他方のリポジトリを自動取得する構成ではない。
+両製品の実行時Pythonモジュールは `tools/check_shared_modules.py` で分類を管理し、同じ段階のチェックアウト同士で共通76本をバイト単位で照合する。RN37時点で70本が完全一致し、残り6本は確認済みSHA-256の組のみ許容する。製品固有12本（共通ファイル名を持つもの）とWallpaper専用10本を区別する。新規ファイルの分類は両製品で合意して更新する。単独リポジトリのCIでは実行時モジュール一覧の過不足を回帰テストで検査する。バイト単位の両製品照合はローカルで行い、GitHub Actionsで他方のリポジトリを自動取得する構成ではない。
 
 Windows CIでは実際のJob Objectによる孫プロセス回収、オフスクリーンGDI描画（XRGB8888 / RGB565 / 0RGB1555、上下方向、リサイズ、解放）、非表示の親ウィンドウでのプレビュー子HWNDの生成・終了・資源回収を確認した。実際にデスクトップへ表示する試験、電源/ロック切替、実コアやGPUを使う試験ではない。RN07でWGL・LibretroCore・通常/プレビュー周期・親worker起動準備/終了観測を分離し、libretroの環境callback登録も分離した。mainには画面準備とモード分岐、supervisor_mainにはJob・子プロセス・背景画面・共有mapping・構成snapshotの所有と再起動判断が残る。さらに高リスク境界を変更する前には、実際のWindows環境で複数モニター、通常/独立モード、コア起動失敗・再起動、画面ロック・復帰、実OpenGLコア、長時間動作を確認する。特にctypesのABI、callback参照寿命、DLL解放順、Job所属前のgate、描画デバイスの回収順は、単なる行数削減を目的に変更しない。モック・実Job・実GDI統合テスト・パッケージ生成は、実機・実ROMを用いた画面表示や長時間動作の確認に代わるものではない。
 
