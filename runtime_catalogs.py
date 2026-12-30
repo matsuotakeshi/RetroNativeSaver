@@ -14,11 +14,8 @@ if TYPE_CHECKING:
     from fixed_rom_catalog import Catalogs
 
 
-def load_state(api, systems, catalogs, cfg, whitelist_seed=False):
-    state_path = api.resolve_app_relative_path(
-        cfg.get("persistent_rom_blacklist_file"), "state/persistent_rom_blacklist.json"
-    )
-    state = api._load_persistent_rom_state(state_path)
+def _load_whitelisted_roms(api, cfg, whitelist_seed):
+    """Read whitelist state with the caller's existing seed policy."""
     white_path = api.resolve_app_relative_path(
         cfg.get("persistent_rom_whitelist_file"), "state/persistent_rom_whitelist.json"
     )
@@ -29,7 +26,11 @@ def load_state(api, systems, catalogs, cfg, whitelist_seed=False):
         white_state = api._load_persistent_rom_whitelist(white_path, seed)
     else:
         white_state = api._load_persistent_rom_whitelist(white_path)
-    white = api._persistent_whitelisted_roms(white_state)
+    return api._persistent_whitelisted_roms(white_state)
+
+
+def _filter_persistent_blacklist(api, systems, catalogs, cfg, state, white):
+    """Apply cross-session exclusions only, preserving canonical path metadata."""
     if cfg.get("persistent_rom_blacklist_enabled", True):
         effective, _ = api._apply_persistent_whitelist(
             api._persistent_blacklisted_roms(state),
@@ -48,6 +49,16 @@ def load_state(api, systems, catalogs, cfg, whitelist_seed=False):
                 for s in systems
             },
         )
+    return catalogs
+
+
+def load_state(api, systems, catalogs, cfg, whitelist_seed=False):
+    state_path = api.resolve_app_relative_path(
+        cfg.get("persistent_rom_blacklist_file"), "state/persistent_rom_blacklist.json"
+    )
+    state = api._load_persistent_rom_state(state_path)
+    white = _load_whitelisted_roms(api, cfg, whitelist_seed)
+    catalogs = _filter_persistent_blacklist(api, systems, catalogs, cfg, state, white)
     return state_path, state, white, catalogs
 
 

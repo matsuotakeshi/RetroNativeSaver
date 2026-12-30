@@ -133,6 +133,69 @@ class IndependentTests(unittest.TestCase):
             self.assertLessEqual(sum(s["id"] == "a" for s, _ in occupied), 1)
             self.assertLessEqual(sum(s["id"] == "b" for s, _ in occupied), 2)
 
+    def test_favorite_skip_uses_only_eligible_alternatives_and_one_draw(self):
+        first, second = self.catalogs["a"]
+        favorites = [(self.a, first), (self.a, second)]
+        rng = random.Random(24)
+        expected = random.Random(24)
+        expected.choice([(self.a, second)])
+        pick = select_slot(
+            0,
+            self.systems,
+            {"b": self.catalogs["b"], "c": self.catalogs["c"]},
+            self.cfg,
+            [],
+            favorites,
+            set(),
+            set(),
+            rng,
+            favorite_catalogs=self.catalogs,
+            favorite_skip=("a", str(first)),
+        )
+        self.assertEqual(pick, (self.a, second))
+        self.assertIs(pick[0], self.a)
+        self.assertIs(pick[1], second)
+        self.assertEqual(rng.getstate(), expected.getstate())
+
+    def test_favorite_wait_does_not_consume_random_state(self):
+        rng = random.Random(24)
+        before = rng.getstate()
+        self.assertIsNone(
+            select_slot(
+                0,
+                self.systems,
+                self.catalogs,
+                self.cfg,
+                [(self.b, rom) for rom in self.catalogs["b"]],
+                [(self.a, self.catalogs["a"][0])],
+                set(),
+                set(),
+                rng,
+            )
+        )
+        self.assertEqual(rng.getstate(), before)
+
+    def test_normal_spread_and_duplicate_avoidance_keep_random_draw_order(self):
+        rng = random.Random(24)
+        expected = random.Random(24)
+        occupied = [(self.c, self.catalogs["c"][0])]
+        self.b["enabled"] = False
+        # System A is absent from occupied, so it is preferred over C.
+        expected_system = expected.choice([self.a])
+        expected_rom = expected.choice(self.catalogs["a"])
+        self.assertEqual(
+            select_slot(1, self.systems, self.catalogs, self.cfg, occupied, [], set(), set(), rng),
+            (expected_system, expected_rom),
+        )
+        self.a["enabled"] = False
+        expected_system = expected.choice([self.c])
+        expected_rom = expected.choice([self.catalogs["c"][1]])
+        self.assertEqual(
+            select_slot(1, self.systems, self.catalogs, self.cfg, occupied, [], set(), set(), rng),
+            (expected_system, expected_rom),
+        )
+        self.assertEqual(rng.getstate(), expected.getstate())
+
 
 if __name__ == "__main__":
     unittest.main()

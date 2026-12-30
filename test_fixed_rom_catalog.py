@@ -165,6 +165,32 @@ class FixedCatalogTests(unittest.TestCase):
         self.assertEqual(self.file.read_bytes(), before)
         self.assertEqual(list(self.file.parent.glob("*.tmp")), [])
 
+    def test_flush_failure_preserves_catalog_and_removes_temp(self):
+        self.write()
+        before = self.file.read_bytes()
+        with patch("fixed_rom_catalog.os.fsync", side_effect=OSError("fsync failed")):
+            with self.assertRaisesRegex(OSError, "fsync failed"):
+                self.write()
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(list(self.file.parent.glob("*.tmp")), [])
+
+    def test_later_scan_failure_never_publishes_partial_snapshot(self):
+        self.write()
+        before = self.file.read_bytes()
+        second = dict(self.system, id="b", name="B")
+        with (
+            patch(
+                "rom_catalog.scan_roms", side_effect=[[self.a], OSError("second scan failed")]
+            ) as scan,
+            patch("fixed_rom_catalog.os.replace") as replace,
+        ):
+            with self.assertRaisesRegex(OSError, "second scan failed"):
+                fixed.write_catalog(self.file, [self.system, second])
+        self.assertEqual(scan.call_count, 2)
+        replace.assert_not_called()
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(list(self.file.parent.glob("*.tmp")), [])
+
     def test_scheduler_blacklist_keeps_metadata_without_reintroducing_roms(self):
         from independent_slots import _load_scheduler_state
 

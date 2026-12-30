@@ -302,6 +302,56 @@ def record_retry_success(
         cycle_picks[slot_index] = (system, rom)
 
 
+def _viable_favorites(favorites, favorite_catalogs, banned, suspended, fits):
+    """Favorites eligible in an empty scheduler, before live reservations."""
+    return [
+        (s, r)
+        for s, r in favorites
+        if s.get("enabled", True)
+        and s.get("name", s["id"]) not in suspended
+        and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
+        and r in favorite_catalogs.get(s["id"], [])
+        and (s["id"], str(r)) not in banned
+        and fits(s, [])
+    ]
+
+
+def _ordinary_slot_pools(
+    index, systems, catalogs, banned, normal_occupied, favorites, allowed, fits
+):
+    """Filter ordinary ROMs while protecting capacity for viable favorites."""
+    pools = {}
+    eligible = []
+    for system in systems:
+        if allowed(system) and (
+            index == 0
+            or normal_occupied is None
+            or all(
+                fits(favorite, list(normal_occupied) + [(system, None)])
+                for favorite, _ in favorites
+            )
+        ):
+            pool = [
+                r for r in catalogs.get(system["id"], []) if (system["id"], str(r)) not in banned
+            ]
+            if pool:
+                eligible.append(system)
+                pools[system["id"]] = pool
+    return eligible, pools
+
+
+def _choose_ordinary_slot(eligible, pools, counts, occupied, rng):
+    """Preserve the two random draws: system spread, then nonduplicate title."""
+    if not eligible:
+        return None
+    # Spread systems when capacity permits; don't duplicate a running ROM unless unavoidable.
+    system = rng.choice([s for s in eligible if not counts.get(s["id"])] or eligible)
+    used = {(s["id"], str(r)) for s, r in occupied}
+    pool = pools[system["id"]]
+    unique = [r for r in pool if (system["id"], str(r)) not in used]
+    return system, rng.choice(unique or pool)
+
+
 def select_slot(
     index,
     systems,
@@ -335,33 +385,10 @@ def select_slot(
 
     if favorite_catalogs is None:
         favorite_catalogs = catalogs
-    viable_favorites = [
-        (s, r)
-        for s, r in favorites
-        if s.get("enabled", True)
-        and s.get("name", s["id"]) not in suspended
-        and str(s.get("render_backend", "software")).lower() in ("software", "opengl", "glcore")
-        and r in favorite_catalogs.get(s["id"], [])
-        and (s["id"], str(r)) not in banned
-        and fits(s, [])
-    ]
-    pools = {}
-    eligible = []
-    for system in systems:
-        if allowed(system) and (
-            index == 0
-            or normal_occupied is None
-            or all(
-                fits(favorite, list(normal_occupied) + [(system, None)])
-                for favorite, _ in viable_favorites
-            )
-        ):
-            pool = [
-                r for r in catalogs.get(system["id"], []) if (system["id"], str(r)) not in banned
-            ]
-            if pool:
-                eligible.append(system)
-                pools[system["id"]] = pool
+    viable_favorites = _viable_favorites(favorites, favorite_catalogs, banned, suspended, fits)
+    eligible, pools = _ordinary_slot_pools(
+        index, systems, catalogs, banned, normal_occupied, viable_favorites, allowed, fits
+    )
     if index == 0:
         candidates = [(s, r) for s, r in viable_favorites if allowed(s)]
         if candidates:
@@ -372,11 +399,4 @@ def select_slot(
         if viable_favorites:
             # Changed favorites may need existing ordinary tiles to drain first.
             return None
-    if not eligible:
-        return None
-    # Spread systems when capacity permits; don't duplicate a running ROM unless unavoidable.
-    system = rng.choice([s for s in eligible if not counts.get(s["id"])] or eligible)
-    used = {(s["id"], str(r)) for s, r in occupied}
-    pool = pools[system["id"]]
-    unique = [r for r in pool if (system["id"], str(r)) not in used]
-    return system, rng.choice(unique or pool)
+    return _choose_ordinary_slot(eligible, pools, counts, occupied, rng)
