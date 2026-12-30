@@ -18,6 +18,51 @@ CONFIG = dict(delay_seconds=2.5, device="keyboard", key="Enter")
 ROOT = Path(__file__).parent
 
 
+class FavoriteEditorBoundaryTests(unittest.TestCase):
+    def test_append_keeps_first_duplicate_and_list_identity(self):
+        from favorites_editor import _append_items
+
+        items = [dict(system="pc88", rom="GAME.d88", startup_input=CONFIG)]
+        alias = items
+        auto_input = dict(CONFIG, delay_seconds=5)
+        _append_items(items, "PC88", [Path("game.d88"), Path("other.d88")], auto_input)
+        self.assertIs(items, alias)
+        self.assertEqual(
+            items,
+            [
+                dict(system="pc88", rom="GAME.d88", startup_input=CONFIG),
+                dict(system="PC88", rom="other.d88", startup_input=auto_input),
+            ],
+        )
+        self.assertIsNot(items[1]["startup_input"], auto_input)
+
+    def test_apply_and_clear_startup_input_copies_each_selected_entry(self):
+        from favorites_editor import _apply_startup_input
+
+        items = [dict(system="pc88", rom=str(i)) for i in range(3)]
+        value = {"sequence": [{"key": "Enter"}]}
+        _apply_startup_input(items, ("2", "0"), value)
+        self.assertNotIn("startup_input", items[1])
+        self.assertIsNot(items[0]["startup_input"], items[2]["startup_input"])
+        items[0]["startup_input"]["sequence"][0]["key"] = "Space"
+        self.assertEqual(items[2]["startup_input"], value)
+        _apply_startup_input(items, ("0", "1"), None)
+        self.assertNotIn("startup_input", items[0])
+        self.assertNotIn("startup_input", items[1])
+        self.assertEqual(items[2]["startup_input"], value)
+
+    def test_remove_descending_keeps_unselected_entries_and_noop(self):
+        from favorites_editor import _remove_items
+
+        items = [{"rom": str(i)} for i in range(5)]
+        kept = [items[1], items[3]]
+        self.assertFalse(_remove_items(items, ()))
+        self.assertTrue(_remove_items(items, ("0", "4", "2")))
+        self.assertEqual(items, kept)
+        self.assertIs(items[0], kept[0])
+        self.assertIs(items[1], kept[1])
+
+
 class FavoriteInputTests(unittest.TestCase):
     def test_old_files_and_new_fields_roundtrip(self):
         old = {"enabled": True, "items": [{"system": "pc88", "rom": "game.d88"}]}

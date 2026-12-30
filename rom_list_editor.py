@@ -120,6 +120,46 @@ def add_to_whitelist(path, selected, seed=None):
         return added, backup
 
 
+def _matching_rows(rows, query, include_history):
+    """Yield visible rows in their existing order; registered history remains filterable."""
+    for row in rows:
+        if not row["blocked"] and not include_history():
+            continue
+        if (
+            query
+            and query
+            not in (row["system"] + " " + row["rom"] + " " + str(row["reason"])).casefold()
+        ):
+            continue
+        yield row
+
+
+def _row_values(row):
+    """Map one row to the existing translated table columns."""
+    label = (
+        _tr("登録済み（許可）")
+        if row["registered"]
+        else (_tr("ブラックリスト") if row["blocked"] else _tr("失敗記録のみ"))
+    )
+    return (
+        row["system"],
+        row["rom"],
+        label,
+        row["failures"],
+        row["reason"],
+        row["when"],
+    )
+
+
+def _load_blacklist_rows(black_path, white_path, seed_path):
+    """Use packaged whitelist defaults only if the user's whitelist is absent."""
+    black, _ = read_state(black_path, "black")
+    white, raw = read_state(white_path, "white")
+    if raw is None and seed_path.exists():
+        white, _ = read_state(seed_path, "white")
+    return blacklist_rows(black, white)
+
+
 def show_rom_list_editor(app_dir, config_path):
     import tkinter as tk
     from tkinter import ttk, messagebox
@@ -207,32 +247,8 @@ def show_rom_list_editor(app_dir, config_path):
         table.delete(*table.get_children())
         visible.clear()
         query = search.get().strip().casefold()
-        for row in rows:
-            if not row["blocked"] and not include_history.get():
-                continue
-            if (
-                query
-                and query
-                not in (row["system"] + " " + row["rom"] + " " + str(row["reason"])).casefold()
-            ):
-                continue
-            label = (
-                _tr("登録済み（許可）")
-                if row["registered"]
-                else (_tr("ブラックリスト") if row["blocked"] else _tr("失敗記録のみ"))
-            )
-            item = table.insert(
-                "",
-                "end",
-                values=(
-                    row["system"],
-                    row["rom"],
-                    label,
-                    row["failures"],
-                    row["reason"],
-                    row["when"],
-                ),
-            )
+        for row in _matching_rows(rows, query, include_history.get):
+            item = table.insert("", "end", values=_row_values(row))
             visible[item] = row
         status.set(_tr("表示 {v0} 件 / 障害記録 {v1} 件", v0=len(visible), v1=len(rows)))
         update_button()
@@ -244,11 +260,7 @@ def show_rom_list_editor(app_dir, config_path):
     def reload():
         nonlocal rows
         try:
-            black, _ = read_state(black_path, "black")
-            white, raw = read_state(white_path, "white")
-            if raw is None and seed_path.exists():
-                white, _ = read_state(seed_path, "white")
-            rows = blacklist_rows(black, white)
+            rows = _load_blacklist_rows(black_path, white_path, seed_path)
             render()
         except Exception as exc:
             rows = []

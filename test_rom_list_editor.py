@@ -63,6 +63,44 @@ class EditorTests(unittest.TestCase):
         self.assertTrue(rows[0]["blocked"])
         self.assertFalse(rows[1]["blocked"])
 
+    def test_visible_rows_preserve_history_order_identity_and_reason_search(self):
+        from rom_list_editor import _matching_rows, _row_values
+        from ui_text import tr
+
+        black = {
+            "systems": {
+                "S": {
+                    "a.zip": {"blacklisted": True, "failure_sessions": 3},
+                    "b.zip": {"blacklisted": False, "last_failure_kind": "hang"},
+                    "c.zip": {"blacklisted": True, "last_failure_kind": "hang"},
+                }
+            }
+        }
+        rows = blacklist_rows(black, {"systems": {"s": ["A.ZIP"]}})
+        self.assertEqual(list(_matching_rows(rows, "", lambda: False)), [rows[0], rows[2]])
+        result = list(_matching_rows(rows, "hang", lambda: True))
+        self.assertEqual(result, rows[1:])
+        self.assertIs(result[0], rows[1])
+        self.assertEqual(_row_values(rows[0]), ("S", "a.zip", tr("登録済み（許可）"), 3, "", ""))
+        self.assertEqual(_row_values(rows[1])[2], tr("失敗記録のみ"))
+        self.assertEqual(_row_values(rows[2])[2], tr("ブラックリスト"))
+
+    def test_read_view_uses_seed_only_when_user_whitelist_is_absent(self):
+        from rom_list_editor import _load_blacklist_rows
+
+        black = self.path.with_name("black.json")
+        seed = self.path.with_name("seed.json")
+        black.write_text('{"systems":{"S":{"a.zip":{"blacklisted":true}}}}', encoding="utf-8")
+        seed.write_text('{"systems":{"s":["A.ZIP"]}}', encoding="utf-8")
+        self.assertTrue(_load_blacklist_rows(black, self.path, seed)[0]["registered"])
+        self.assertFalse(self.path.exists())
+        self.write({"systems": {}})
+        self.assertFalse(_load_blacklist_rows(black, self.path, seed)[0]["registered"])
+        self.path.write_text("{bad", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            _load_blacklist_rows(black, self.path, seed)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "{bad")
+
     def test_reload_preserves_external_additions(self):
         self.write({"systems": {"S": ["external.zip"]}})
         add_to_whitelist(self.path, [("S", "new.zip")])

@@ -9,6 +9,37 @@ from favorites import load_favorites_snapshot, save_favorites, validate_favorite
 from ui_text import tr as _tr
 
 
+def _append_items(items, system_id, paths, auto_input):
+    """Validate and deduplicate the existing list in place, retaining entry order."""
+    items.extend(
+        dict(
+            system=system_id,
+            rom=str(Path(p)),
+            **({"startup_input": deepcopy(auto_input)} if auto_input else {}),
+        )
+        for p in paths
+    )
+    items[:] = validate_favorites({"items": items})["items"]
+
+
+def _apply_startup_input(items, selection, value):
+    """Set or clear startup input; each changed item owns a distinct copy."""
+    for selected in selection:
+        entry = items[int(selected)]
+        if value is None:
+            entry.pop("startup_input", None)
+        else:
+            entry["startup_input"] = deepcopy(value)
+
+
+def _remove_items(items, selection):
+    """Delete selected indices in descending order to avoid index shifts."""
+    selected = sorted((int(i) for i in selection), reverse=True)
+    for i in selected:
+        del items[i]
+    return bool(selected)
+
+
 def show_favorites_editor(app_dir, systems_dir, favorites_path):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
@@ -109,15 +140,7 @@ def show_favorites_editor(app_dir, systems_dir, favorites_path):
                 initialdir=str(folder if folder.exists() else app_dir),
             )
         if paths:
-            items.extend(
-                dict(
-                    system=system["id"],
-                    rom=str(Path(p)),
-                    **({"startup_input": deepcopy(auto_input)} if auto_input else {}),
-                )
-                for p in paths
-            )
-            items[:] = validate_favorites({"items": items})["items"]
+            _append_items(items, system["id"], paths, auto_input)
             dirty = True
             refresh()
 
@@ -141,12 +164,7 @@ def show_favorites_editor(app_dir, systems_dir, favorites_path):
         except ValueError as exc:
             messagebox.showerror(_tr("自動入力の設定を確認してください"), str(exc), parent=root)
             return
-        for selected in selection:
-            entry = items[int(selected)]
-            if value is None:
-                entry.pop("startup_input", None)
-            else:
-                entry["startup_input"] = deepcopy(value)
+        _apply_startup_input(items, selection, value)
         dirty = True
         refresh()
 
@@ -154,10 +172,8 @@ def show_favorites_editor(app_dir, systems_dir, favorites_path):
 
     def remove():
         nonlocal dirty
-        selected = sorted((int(i) for i in table.selection()), reverse=True)
-        for i in selected:
-            del items[i]
-        dirty = dirty or bool(selected)
+        removed = _remove_items(items, table.selection())
+        dirty = dirty or removed
         refresh()
 
     def save():
