@@ -188,6 +188,51 @@ class WatchdogBoundaryTests(unittest.TestCase):
             r = self.compare([(1, snap)], cfg=cfg)
             self.assertEqual(r[1][0][1][0], "ValueError")
 
+    def test_termination_wait_preserves_snapshot_and_skips_trace_reads(self):
+        snapshot = {"phase": "RUN_ENTER", "rom": "original"}
+        reads = []
+        requests = []
+        proc = SimpleNamespace(pid=456, poll=lambda: None)
+
+        def read(mm):
+            reads.append(mm)
+            return snapshot
+
+        monitor = WorkerWatchdog(
+            {"worker_run_hang_timeout_seconds": 20}, 0.25, read, requests.append
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIsNone(monitor.check(proc, 1, "trace"))
+            self.assertIsNone(monitor.check(proc, 21, "trace"))
+            snapshot["rom"] = "changed"
+            self.assertIsNone(monitor.check(proc, 25.99, "trace"))
+            self.assertEqual(monitor.check(proc, 26, "trace"), 1)
+            proc.poll = lambda: 75
+            self.assertIsNone(monitor.check(proc, 27, "trace"))
+        self.assertEqual(requests, [proc])
+        self.assertEqual(reads, ["trace", "trace"])
+        self.assertEqual(monitor.watchdog_snapshot["rom"], "original")
+        self.assertEqual(monitor.termination_requested_at, 21)
+        self.assertIsNone(monitor.watchdog_key)
+        self.assertIsNone(monitor.watchdog_since)
+
+    def test_failed_termination_keeps_recorded_progress_and_snapshot(self):
+        snapshot = {"phase": "RUN_ENTER"}
+        proc = SimpleNamespace(pid=456)
+        monitor = WorkerWatchdog(
+            {"worker_run_hang_timeout_seconds": 20},
+            0.25,
+            lambda mm: snapshot,
+            lambda proc: False,
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIsNone(monitor.check(proc, 1, "trace"))
+            self.assertEqual(monitor.check(proc, 21, "trace"), 1)
+        self.assertTrue(monitor.watchdog_triggered)
+        self.assertEqual(monitor.watchdog_snapshot, snapshot)
+        self.assertEqual(monitor.watchdog_since, 1)
+        self.assertIsNone(monitor.termination_requested_at)
+
 
 if __name__ == "__main__":
     unittest.main()
