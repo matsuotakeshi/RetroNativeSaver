@@ -184,18 +184,14 @@ class IndependentTests(unittest.TestCase):
         expected_system = expected.choice([self.a])
         expected_rom = expected.choice(self.catalogs["a"])
         self.assertEqual(
-            select_slot(
-                1, self.systems, self.catalogs, self.cfg, occupied, [], set(), set(), rng
-            ),
+            select_slot(1, self.systems, self.catalogs, self.cfg, occupied, [], set(), set(), rng),
             (expected_system, expected_rom),
         )
         self.a["enabled"] = False
         expected_system = expected.choice([self.c])
         expected_rom = expected.choice([self.catalogs["c"][1]])
         self.assertEqual(
-            select_slot(
-                1, self.systems, self.catalogs, self.cfg, occupied, [], set(), set(), rng
-            ),
+            select_slot(1, self.systems, self.catalogs, self.cfg, occupied, [], set(), set(), rng),
             (expected_system, expected_rom),
         )
         self.assertEqual(rng.getstate(), expected.getstate())
