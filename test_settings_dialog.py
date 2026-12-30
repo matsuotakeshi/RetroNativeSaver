@@ -107,6 +107,36 @@ class SettingsDocumentTests(unittest.TestCase):
         self.assertFalse(list(self.path.parent.glob("*.tmp")))
         self.assertEqual(next(self.path.parent.glob("*.bak-*")).read_bytes(), self.original)
 
+    def test_failed_sync_never_updates_document_or_replaces_original(self):
+        for sync_failure in (1, 2):
+            with self.subTest(sync_failure=sync_failure):
+                calls = []
+
+                def sync(fd):
+                    calls.append(fd)
+                    if len(calls) == sync_failure:
+                        raise OSError("sync failed")
+
+                with patch("settings_store.os.fsync", side_effect=sync):
+                    with self.assertRaisesRegex(OSError, "sync failed"):
+                        self.document.save({("cycle_seconds",): 200})
+                self.assertEqual(self.path.read_bytes(), self.original)
+                self.assertEqual(self.document.original, self.original)
+                self.assertEqual(self.document.data, self.config)
+                self.assertFalse(list(self.path.parent.glob("*.tmp")))
+
+    def test_log_only_edit_keeps_layout_values_and_lf(self):
+        config = dict(
+            self.config, tile_rows=3, tile_resize_keys_enabled=False, log_output_enabled=False
+        )
+        original = (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        self.path.write_bytes(original)
+        document = SettingsDocument(self.path)
+        backup = document.save({("log_output_enabled",): True})
+        self.assertEqual(backup.read_bytes(), original)
+        self.assertEqual(json.loads(self.path.read_bytes()), dict(config, log_output_enabled=True))
+        self.assertNotIn(b"\r", self.path.read_bytes())
+
     def test_repeat_apply_backs_up_each_saved_version(self):
         self.document.save({("cycle_seconds",): 200})
         intermediate = self.path.read_bytes()

@@ -196,40 +196,49 @@ class SettingsDocument:
             result = self.check_changes(changes)
             if result is None:
                 return None
-            newline = "\r\n" if b"\r\n" in self.original else "\n"
-            payload = (
-                (json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
-                .replace("\n", newline)
-                .encode("utf-8")
-            )
-            backup = self.path.with_name(
-                self.path.name
-                + ".bak-"
-                + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-                + "-"
-                + uuid.uuid4().hex[:8]
-            )
-            fd, name = tempfile.mkstemp(
-                prefix=self.path.name + ".", suffix=".tmp", dir=self.path.parent
-            )
-            temporary = Path(name)
-            try:
-                with os.fdopen(fd, "wb") as stream:
-                    stream.write(payload)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                with backup.open("xb") as stream:
-                    stream.write(self.original)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                if self.path.read_bytes() != self.original:
-                    raise ValueError(
-                        _tr("保存中に設定ファイルが変更されました。画面を開き直してください。")
-                    )
-                from file_transaction import replace_checked
-
-                replace_checked(temporary, self.path, self.original)
-            finally:
-                temporary.unlink(missing_ok=True)
+            payload = self._encode_changes(result)
+            backup = self._commit_locked(payload)
             self.original, self.data = payload, result
             return backup
+
+    def _encode_changes(self, result):
+        """Serialize validated values in the document's existing newline convention."""
+        newline = "\r\n" if b"\r\n" in self.original else "\n"
+        return (
+            (json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+            .replace("\n", newline)
+            .encode("utf-8")
+        )
+
+    def _commit_locked(self, payload):
+        """Write a backup and replace only the expected original, under the caller's lock."""
+        backup = self.path.with_name(
+            self.path.name
+            + ".bak-"
+            + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            + "-"
+            + uuid.uuid4().hex[:8]
+        )
+        fd, name = tempfile.mkstemp(
+            prefix=self.path.name + ".", suffix=".tmp", dir=self.path.parent
+        )
+        temporary = Path(name)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            with backup.open("xb") as stream:
+                stream.write(self.original)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if self.path.read_bytes() != self.original:
+                raise ValueError(
+                    _tr("保存中に設定ファイルが変更されました。画面を開き直してください。")
+                )
+            from file_transaction import replace_checked
+
+            replace_checked(temporary, self.path, self.original)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return backup

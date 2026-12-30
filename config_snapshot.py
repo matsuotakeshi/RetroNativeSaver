@@ -34,6 +34,34 @@ class ConfigSnapshot:
             self.mapping = None
 
 
+def _parse_descriptor(descriptor):
+    """Validate metadata before opening any named mapping."""
+    meta = json.loads(descriptor)
+    tag, size, digest = meta["tag"], meta["size"], meta["sha256"]
+    if (
+        not isinstance(tag, str)
+        or not tag.startswith("Local\\RNSConfig_")
+        or type(size) is not int
+        or not 0 < size <= MAX_BYTES
+        or not isinstance(digest, str)
+        or len(digest) != 64
+    ):
+        raise ValueError("Invalid snapshot descriptor")
+    return tag, size, digest
+
+
+def _read_config_mapping(tag, size, digest):
+    """Read immutable bytes and verify integrity before decoding JSON."""
+    with mmap.mmap(-1, size, tagname=tag, access=mmap.ACCESS_READ) as shared:
+        payload = shared.read(size)
+    if hashlib.sha256(payload).hexdigest() != digest:
+        raise ValueError("Config snapshot integrity mismatch")
+    config = json.loads(payload)
+    if not isinstance(config, dict):
+        raise ValueError("Config snapshot must be an object")
+    return config
+
+
 def load_worker_config(path, environment):
     from launch_options import load_config
 
@@ -41,24 +69,8 @@ def load_worker_config(path, environment):
     if descriptor is None:
         return load_config(path)  # Explicit standalone --worker remains supported.
     try:
-        meta = json.loads(descriptor)
-        tag, size, digest = meta["tag"], meta["size"], meta["sha256"]
-        if (
-            not isinstance(tag, str)
-            or not tag.startswith("Local\\RNSConfig_")
-            or type(size) is not int
-            or not 0 < size <= MAX_BYTES
-            or not isinstance(digest, str)
-            or len(digest) != 64
-        ):
-            raise ValueError("Invalid snapshot descriptor")
-        with mmap.mmap(-1, size, tagname=tag, access=mmap.ACCESS_READ) as shared:
-            payload = shared.read(size)
-        if hashlib.sha256(payload).hexdigest() != digest:
-            raise ValueError("Config snapshot integrity mismatch")
-        config = json.loads(payload)
-        if not isinstance(config, dict):
-            raise ValueError("Config snapshot must be an object")
+        tag, size, digest = _parse_descriptor(descriptor)
+        config = _read_config_mapping(tag, size, digest)
         print(f"[config] using supervisor snapshot sha256={digest}", flush=True)
         return config
     except Exception as exc:
