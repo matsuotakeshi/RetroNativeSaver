@@ -108,9 +108,6 @@ class SystemSettingsEditor:
             self.current.inherited.update({key: var.get() for key, var in self.inherited.items()})
 
     def select(self, event=None):
-        import tkinter as tk
-        from tkinter import ttk
-
         self.capture()
         self.variables, self.inherited, self.texts = {}, {}, {}
         for page in self.pages.values():
@@ -130,6 +127,17 @@ class SystemSettingsEditor:
                 v0=draft.document.path,
             )
         )
+        rows = self._render_sections(draft)
+        for field in draft.fields:
+            page, row = self.pages[field.section], rows[field.section]
+            rows[field.section] += 1
+            self._render_field(draft, field, page, row)
+        self.render_options()
+
+    def _render_sections(self, draft):
+        """Lay out section notes and the NeoCD game-start action before the fields."""
+        from tkinter import ttk
+
         notes = {
             "基本": _tr(
                 "機種IDは維持します。共通／既定を選ぶと機種別の指定を外します。セーブ先は一時セーブ領域の設定が優先されます。"
@@ -158,66 +166,69 @@ class SystemSettingsEditor:
                 command=self.edit_start_games,
             ).grid(row=rows["ROM・起動"], column=0, columnspan=2, sticky="w", pady=(0, 10))
             rows["ROM・起動"] += 1
-        for field in draft.fields:
-            page, row = self.pages[field.section], rows[field.section]
-            rows[field.section] += 1
-            raw = draft.values[field.path]
-            if field.kind == "bool":
-                var = tk.BooleanVar(page, value=raw)
-                ttk.Checkbutton(page, text=_tr(field.label), variable=var).grid(
-                    row=row, column=0, columnspan=2, sticky="w", pady=5
-                )
-                self.variables[field.path] = var
-                continue
-            ttk.Label(page, text=_tr(field.label)).grid(
-                row=row, column=0, sticky="nw", padx=(0, 10), pady=5
+        return rows
+
+    def _render_field(self, draft, field, page, row):
+        """Render one typed field without changing the draft or its inheritance state."""
+        import tkinter as tk
+        from tkinter import ttk
+
+        raw = draft.values[field.path]
+        if field.kind == "bool":
+            var = tk.BooleanVar(page, value=raw)
+            ttk.Checkbutton(page, text=_tr(field.label), variable=var).grid(
+                row=row, column=0, columnspan=2, sticky="w", pady=5
             )
-            holder = ttk.Frame(page)
-            holder.grid(row=row, column=1, sticky="ew", pady=4)
-            holder.columnconfigure(0, weight=1)
-            if field.kind == "lines":
-                control = tk.Text(holder, height=3, width=28, wrap="none", undo=True)
-                control.insert("1.0", raw)
-                self.texts[field.path] = control
-                control.grid(row=0, column=0, sticky="ew")
-                scroll = ttk.Scrollbar(holder, orient="vertical", command=control.yview)
-                scroll.grid(row=0, column=1, sticky="ns")
-                control.configure(yscrollcommand=scroll.set)
-                continue
-            var = tk.StringVar(page, value=raw)
             self.variables[field.path] = var
-            if field.choices:
-                control = ttk.Combobox(
-                    holder, textvariable=var, values=field.choices, state="readonly", width=27
-                )
-            else:
-                control = ttk.Entry(holder, textvariable=var, width=28)
+            return
+        ttk.Label(page, text=_tr(field.label)).grid(
+            row=row, column=0, sticky="nw", padx=(0, 10), pady=5
+        )
+        holder = ttk.Frame(page)
+        holder.grid(row=row, column=1, sticky="ew", pady=4)
+        holder.columnconfigure(0, weight=1)
+        if field.kind == "lines":
+            control = tk.Text(holder, height=3, width=28, wrap="none", undo=True)
+            control.insert("1.0", raw)
+            self.texts[field.path] = control
             control.grid(row=0, column=0, sticky="ew")
-            browse = None
-            if field.browse:
-                browse = ttk.Button(
-                    holder,
-                    text=_tr("参照…"),
-                    width=7,
-                    command=lambda v=var, k=field.browse: browse_path(
-                        self.frame, v, k, self.app_dir
-                    ),
-                )
-                browse.grid(row=0, column=1, padx=(6, 0))
-            if field.inherit:
-                inherit = tk.BooleanVar(page, value=draft.inherited[field.path])
-                self.inherited[field.path] = inherit
+            scroll = ttk.Scrollbar(holder, orient="vertical", command=control.yview)
+            scroll.grid(row=0, column=1, sticky="ns")
+            control.configure(yscrollcommand=scroll.set)
+            return
+        var = tk.StringVar(page, value=raw)
+        self.variables[field.path] = var
+        if field.choices:
+            control = ttk.Combobox(
+                holder, textvariable=var, values=field.choices, state="readonly", width=27
+            )
+        else:
+            control = ttk.Entry(holder, textvariable=var, width=28)
+        control.grid(row=0, column=0, sticky="ew")
+        browse = None
+        if field.browse:
+            browse = ttk.Button(
+                holder,
+                text=_tr("参照…"),
+                width=7,
+                command=lambda v=var, k=field.browse: browse_path(
+                    self.frame, v, k, self.app_dir
+                ),
+            )
+            browse.grid(row=0, column=1, padx=(6, 0))
+        if field.inherit:
+            inherit = tk.BooleanVar(page, value=draft.inherited[field.path])
+            self.inherited[field.path] = inherit
 
-                def state(v=inherit, c=control, b=browse):
-                    c.state(["disabled"] if v.get() else ["!disabled"])
-                    if b is not None:
-                        b.state(["disabled"] if v.get() else ["!disabled"])
+            def state(v=inherit, c=control, b=browse):
+                c.state(["disabled"] if v.get() else ["!disabled"])
+                if b is not None:
+                    b.state(["disabled"] if v.get() else ["!disabled"])
 
-                ttk.Checkbutton(
-                    holder, text=_tr("共通／既定を使用"), variable=inherit, command=state
-                ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
-                state()
-        self.render_options()
+            ttk.Checkbutton(
+                holder, text=_tr("共通／既定を使用"), variable=inherit, command=state
+            ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
+            state()
 
     def edit_start_games(self):
         from tkinter import messagebox
