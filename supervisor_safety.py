@@ -203,100 +203,117 @@ class SupervisorSafety:
         crash_phase = str(snapshot.get("phase", "")).strip()
         failure_kind = "hang" if watchdog_triggered else "crash"
 
-        if crash_system:
-            new_count = self.session_crash_counts.get(crash_system, 0) + 1
-            self.session_crash_counts[crash_system] = new_count
+        if not crash_system:
+            return
 
+        count = self._record_session_failure(crash_system, crash_rom, crash_phase, failure_kind)
+        self._record_persistent_failure(crash_system, crash_rom, crash_phase, failure_kind)
+        self._suspend_system_if_needed(crash_system, count)
+
+    def _record_session_failure(
+        self, crash_system: str, crash_rom: str, crash_phase: str, failure_kind: str
+    ) -> int:
+        """Count and quarantine the current failure, regardless of persistent whitelist."""
+        new_count = self.session_crash_counts.get(crash_system, 0) + 1
+        self.session_crash_counts[crash_system] = new_count
+
+        print(
+            f"[session-safety] {failure_kind} "
+            f"[{crash_system}] count={new_count}/"
+            f"{self.session_system_crash_limit} "
+            f"phase={crash_phase}",
+            flush=True,
+        )
+
+        if self.session_rom_quarantine_enabled and crash_rom:
+            bucket = self.session_quarantine.setdefault(
+                crash_system,
+                set(),
+            )
+            if crash_rom not in bucket:
+                bucket.add(crash_rom)
+                print(
+                    f"[session-safety] ROM quarantined [{crash_system}] {crash_rom}",
+                    flush=True,
+                )
+        return new_count
+
+    def _record_persistent_failure(
+        self, crash_system: str, crash_rom: str, crash_phase: str, failure_kind: str
+    ) -> None:
+        """Protect whitelisted ROMs or update the existing cross-session failure evidence."""
+        rom_is_whitelisted = (
+            self.persistent_rom_whitelist_enabled
+            and crash_rom
+            and _rom_in_name_map(
+                self.persistent_whitelisted,
+                crash_system,
+                crash_rom,
+            )
+        )
+
+        if rom_is_whitelisted:
             print(
-                f"[session-safety] {failure_kind} "
-                f"[{crash_system}] count={new_count}/"
-                f"{self.session_system_crash_limit} "
-                f"phase={crash_phase}",
+                f"[persistent-safety] WHITELIST protects "
+                f"[{crash_system}] {crash_rom}; "
+                "persistent failure evidence unchanged "
+                "(session quarantine still applies)",
                 flush=True,
             )
-
-            if self.session_rom_quarantine_enabled and crash_rom:
-                bucket = self.session_quarantine.setdefault(
-                    crash_system,
-                    set(),
-                )
-                if crash_rom not in bucket:
-                    bucket.add(crash_rom)
-                    print(
-                        f"[session-safety] ROM quarantined [{crash_system}] {crash_rom}",
-                        flush=True,
-                    )
-
-            rom_is_whitelisted = (
-                self.persistent_rom_whitelist_enabled
-                and crash_rom
-                and _rom_in_name_map(
-                    self.persistent_whitelisted,
-                    crash_system,
-                    crash_rom,
-                )
+        elif self.persistent_rom_blacklist_enabled and crash_rom:
+            (
+                persistent_failures,
+                newly_blacklisted,
+                already_recorded,
+            ) = _record_persistent_rom_failure(
+                self.persistent_rom_state,
+                self.persistent_rom_blacklist_path,
+                self.persistent_session_id,
+                self.persistent_rom_blacklist_threshold_sessions,
+                crash_system,
+                crash_rom,
+                crash_phase,
+                failure_kind,
             )
 
-            if rom_is_whitelisted:
+            if already_recorded:
                 print(
-                    f"[persistent-safety] WHITELIST protects "
-                    f"[{crash_system}] {crash_rom}; "
-                    "persistent failure evidence unchanged "
-                    "(session quarantine still applies)",
+                    f"[persistent-safety] evidence already "
+                    f"recorded this session "
+                    f"[{crash_system}] {crash_rom} "
+                    f"sessions={persistent_failures}/"
+                    f"{self.persistent_rom_blacklist_threshold_sessions}",
                     flush=True,
                 )
-            elif self.persistent_rom_blacklist_enabled and crash_rom:
-                (
-                    persistent_failures,
-                    newly_blacklisted,
-                    already_recorded,
-                ) = _record_persistent_rom_failure(
-                    self.persistent_rom_state,
-                    self.persistent_rom_blacklist_path,
-                    self.persistent_session_id,
-                    self.persistent_rom_blacklist_threshold_sessions,
-                    crash_system,
-                    crash_rom,
-                    crash_phase,
-                    failure_kind,
-                )
-
-                if already_recorded:
-                    print(
-                        f"[persistent-safety] evidence already "
-                        f"recorded this session "
-                        f"[{crash_system}] {crash_rom} "
-                        f"sessions={persistent_failures}/"
-                        f"{self.persistent_rom_blacklist_threshold_sessions}",
-                        flush=True,
-                    )
-                elif newly_blacklisted:
-                    print(
-                        f"[persistent-safety] ROM BLACKLISTED "
-                        f"[{crash_system}] {crash_rom} "
-                        f"after {persistent_failures} separate "
-                        "screen-saver sessions",
-                        flush=True,
-                    )
-                else:
-                    print(
-                        f"[persistent-safety] failure evidence "
-                        f"[{crash_system}] {crash_rom} "
-                        f"sessions={persistent_failures}/"
-                        f"{self.persistent_rom_blacklist_threshold_sessions}; "
-                        "ROM will be retried next screen-saver session",
-                        flush=True,
-                    )
-
-            if (
-                new_count >= self.session_system_crash_limit
-                and crash_system not in self.session_disabled_systems
-            ):
-                self.session_disabled_systems.add(crash_system)
+            elif newly_blacklisted:
                 print(
-                    f"[session-safety] SYSTEM SUSPENDED "
-                    f"[{crash_system}] after {new_count} "
-                    "runtime/startup crash/hang event(s); it will return "
-                    "next time the screen saver starts",
+                    f"[persistent-safety] ROM BLACKLISTED "
+                    f"[{crash_system}] {crash_rom} "
+                    f"after {persistent_failures} separate "
+                    "screen-saver sessions",
                     flush=True,
                 )
+            else:
+                print(
+                    f"[persistent-safety] failure evidence "
+                    f"[{crash_system}] {crash_rom} "
+                    f"sessions={persistent_failures}/"
+                    f"{self.persistent_rom_blacklist_threshold_sessions}; "
+                    "ROM will be retried next screen-saver session",
+                    flush=True,
+                )
+
+    def _suspend_system_if_needed(self, crash_system: str, new_count: int) -> None:
+        """Suspend only once after the configured session crash limit is reached."""
+        if (
+            new_count >= self.session_system_crash_limit
+            and crash_system not in self.session_disabled_systems
+        ):
+            self.session_disabled_systems.add(crash_system)
+            print(
+                f"[session-safety] SYSTEM SUSPENDED "
+                f"[{crash_system}] after {new_count} "
+                "runtime/startup crash/hang event(s); it will return "
+                "next time the screen saver starts",
+                flush=True,
+            )

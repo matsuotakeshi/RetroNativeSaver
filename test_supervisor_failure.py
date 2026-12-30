@@ -174,6 +174,29 @@ class SupervisorFailureTests(unittest.TestCase):
         for reply in ((1, False, False), (2, True, False), (2, False, True), (2, True, True)):
             self.compare([({"system": "A", "rom": "x", "phase": "RUN_ENTER"}, False)], reply=reply)
 
+    def test_mixed_systems_and_whitelist_keep_separate_session_state(self):
+        sequence = [
+            ({"system": "A", "rom": "safe.zip", "phase": "START_ENTER"}, True),
+            ({"system": "B", "rom": "bad.zip", "phase": "RUN_ENTER"}, False),
+            ({"system": "A", "rom": "other.zip", "phase": "RUN_ENTER"}, False),
+        ]
+        result = self.compare(
+            sequence,
+            {
+                "session_system_crash_limit": 2,
+                "persistent_whitelisted": {"A": {"safe.zip"}},
+            },
+        )
+        state, calls, errors, log = result
+        self.assertEqual(state["session_crash_counts"], {"A": 2, "B": 1})
+        self.assertEqual(
+            state["session_quarantine"], {"A": {"safe.zip", "other.zip"}, "B": {"bad.zip"}}
+        )
+        self.assertEqual(state["session_disabled_systems"], {"A"})
+        self.assertEqual([call[3:5] for call in calls], [("B", "bad.zip"), ("A", "other.zip")])
+        self.assertEqual(errors, [None, None, None])
+        self.assertLess(log.index("WHITELIST protects"), log.index("SYSTEM SUSPENDED"))
+
     def test_record_failure_keeps_partial_state(self):
         r = self.compare(
             [({"system": "A", "rom": "x", "phase": "RUN_ENTER"}, False)],
