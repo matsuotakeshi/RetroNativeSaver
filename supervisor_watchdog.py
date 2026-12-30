@@ -114,8 +114,7 @@ class WorkerWatchdog:
             "CLOSE_EXIT_ENTER",
         }:
             print(
-                "[watchdog] frontend stalled; closing session "
-                "without ROM penalty or restart loop",
+                "[watchdog] frontend stalled; closing session without ROM penalty or restart loop",
                 flush=True,
             )
             return 1
