@@ -136,24 +136,7 @@ def _load_persistent_rom_whitelist(path, seed_path=None):
         return _empty_persistent_rom_whitelist()
 
     if not path.exists() and seed_path is not None and seed_path.exists():
-        try:
-            seed_raw = json.loads(seed_path.read_text(encoding="utf-8"))
-            if not isinstance(seed_raw, dict):
-                raise ValueError("seed root is not an object")
-            from file_transaction import file_lock
-
-            with file_lock(path):
-                if not path.exists():
-                    _write_state_json(path, seed_raw)
-            print(
-                f"[persistent-safety] seeded whitelist from {seed_path} -> {path}",
-                flush=True,
-            )
-        except Exception as exc:
-            print(
-                f"[persistent-safety] could not seed whitelist from {seed_path}: {exc}",
-                flush=True,
-            )
+        _seed_persistent_rom_whitelist(path, seed_path)
 
     if not path.exists():
         return _empty_persistent_rom_whitelist()
@@ -166,6 +149,28 @@ def _load_persistent_rom_whitelist(path, seed_path=None):
             flush=True,
         )
         return _empty_persistent_rom_whitelist()
+
+
+def _seed_persistent_rom_whitelist(path, seed_path):
+    """Attempt first-run seeding; never replace a file created while waiting for the lock."""
+    try:
+        seed_raw = json.loads(seed_path.read_text(encoding="utf-8"))
+        if not isinstance(seed_raw, dict):
+            raise ValueError("seed root is not an object")
+        from file_transaction import file_lock
+
+        with file_lock(path):
+            if not path.exists():
+                _write_state_json(path, seed_raw)
+        print(
+            f"[persistent-safety] seeded whitelist from {seed_path} -> {path}",
+            flush=True,
+        )
+    except Exception as exc:
+        print(
+            f"[persistent-safety] could not seed whitelist from {seed_path}: {exc}",
+            flush=True,
+        )
 
 
 def _record_failure_in_state(

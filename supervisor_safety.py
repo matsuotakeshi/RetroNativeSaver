@@ -85,26 +85,8 @@ class SupervisorSafety:
         )
 
     def load(self):
-        self.persistent_rom_state = _empty_persistent_rom_state()
-        persistent_blacklisted = {}
-
-        if self.persistent_rom_blacklist_enabled:
-            self.persistent_rom_state = _load_persistent_rom_state(
-                self.persistent_rom_blacklist_path
-            )
-            persistent_blacklisted = _persistent_blacklisted_roms(self.persistent_rom_state)
-
-        persistent_rom_whitelist_state = _empty_persistent_rom_whitelist()
-        self.persistent_whitelisted = {}
-        if self.persistent_rom_whitelist_enabled:
-            persistent_rom_whitelist_state = _load_persistent_rom_whitelist(
-                self.persistent_rom_whitelist_path,
-                self.persistent_rom_whitelist_seed_path,
-            )
-            self.persistent_whitelisted = _persistent_whitelisted_roms(
-                persistent_rom_whitelist_state
-            )
-
+        persistent_blacklisted = self._load_blacklist()
+        self._load_whitelist()
         effective_persistent_blacklisted, whitelist_rescued = _apply_persistent_whitelist(
             persistent_blacklisted,
             self.persistent_whitelisted,
@@ -117,6 +99,45 @@ class SupervisorSafety:
         self.session_crash_counts = {}
         self.session_disabled_systems = set()
 
+        self._log_loaded_policy(
+            persistent_blacklisted, effective_persistent_blacklisted, whitelist_rescued
+        )
+
+        return (
+            self.persistent_rom_state,
+            self.persistent_whitelisted,
+            self.session_quarantine,
+            self.session_crash_counts,
+            self.session_disabled_systems,
+        )
+
+    def _load_blacklist(self):
+        self.persistent_rom_state = _empty_persistent_rom_state()
+        persistent_blacklisted = {}
+
+        if self.persistent_rom_blacklist_enabled:
+            self.persistent_rom_state = _load_persistent_rom_state(
+                self.persistent_rom_blacklist_path
+            )
+            persistent_blacklisted = _persistent_blacklisted_roms(self.persistent_rom_state)
+
+        return persistent_blacklisted
+
+    def _load_whitelist(self):
+        persistent_rom_whitelist_state = _empty_persistent_rom_whitelist()
+        self.persistent_whitelisted = {}
+        if self.persistent_rom_whitelist_enabled:
+            persistent_rom_whitelist_state = _load_persistent_rom_whitelist(
+                self.persistent_rom_whitelist_path,
+                self.persistent_rom_whitelist_seed_path,
+            )
+            self.persistent_whitelisted = _persistent_whitelisted_roms(
+                persistent_rom_whitelist_state
+            )
+
+    def _log_loaded_policy(
+        self, persistent_blacklisted, effective_persistent_blacklisted, whitelist_rescued
+    ):
         persistent_blacklist_total = sum(len(names) for names in persistent_blacklisted.values())
         effective_blacklist_total = sum(
             len(names) for names in effective_persistent_blacklisted.values()
@@ -160,14 +181,6 @@ class SupervisorSafety:
             f"start_hang_timeout={self.worker_start_hang_timeout_seconds:.1f}s "
             f"poll={self.worker_watchdog_poll_seconds:.2f}s",
             flush=True,
-        )
-
-        return (
-            self.persistent_rom_state,
-            self.persistent_whitelisted,
-            self.session_quarantine,
-            self.session_crash_counts,
-            self.session_disabled_systems,
         )
 
     def apply_session_environment(
