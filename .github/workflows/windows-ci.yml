@@ -156,3 +156,81 @@ jobs:
           path: dist/RetroNativeSaver-update/
           if-no-files-found: error
           retention-days: 7
+      - name: Prepare versioned release candidate
+        id: release_package
+        shell: pwsh
+        run: |
+          $version = python -c "from app_version import APP_VERSION; print(APP_VERSION)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "docs/releases/$version.md")) {
+            Write-Host "No release notes for $version; skipping release candidate."
+            exit 0
+          }
+          python tools/package_release.py RetroNativeSaver $version $env:GITHUB_SHA (Join-Path $env:RUNNER_TEMP 'release-assets')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "ready=true" >> $env:GITHUB_OUTPUT
+      - name: Upload versioned release candidate
+        if: ${{ steps.release_package.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/release-assets/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    name: Publish versioned release
+    needs: [quality, regression]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a version change and matching release notes
+        id: version
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- app_version.py | grep -qx app_version.py; then
+            echo "No version change; skipping publication."
+            exit 0
+          fi
+          version=$(python -c 'from app_version import APP_VERSION; print(APP_VERSION)')
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          test -f "docs/releases/$version.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: ${{ steps.version.outputs.version != '' }}
+        with:
+          name: release-candidate-${{ github.sha }}
+          path: release-assets
+      - name: Verify and publish release
+        if: ${{ steps.version.outputs.version != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd release-assets && sha256sum --check SHA256SUMS.txt)
+          gh release create "$VERSION" release-assets/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "RetroNativeSaver $VERSION" \
+            --notes-file "docs/releases/$VERSION.md" --draft
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,targetCommitish > release-draft.json
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          draft = json.loads(Path("release-draft.json").read_text(encoding="utf-8"))
+          expected = {path.name: path.stat().st_size for path in Path("release-assets").iterdir()}
+          actual = {asset["name"]: asset["size"] for asset in draft["assets"]}
+          if not draft["isDraft"] or draft["targetCommitish"] != os.environ["GITHUB_SHA"] or actual != expected:
+              raise SystemExit("Release draft did not match the verified build")
+          PY
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest

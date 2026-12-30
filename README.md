@@ -2,9 +2,9 @@
 
 # RetroNativeSaver
 
-A Windows screensaver that displays multiple games in a tiled layout. Each tile runs a libretro core in its own child process. Grouped mode supports **up to 64 simultaneous game displays across multiple monitors**. Current version: **v0.23**.
+A Windows screensaver that displays multiple games in a tiled layout. Each tile runs a libretro core in its own child process. Grouped mode supports **up to 64 simultaneous game displays across multiple monitors**. Current version: **v0.24**.
 
-In v0.23, independent tile processes load the configured libretro DLL directly for every system. ROM selection uses the existing catalogs and settings.
+Since v0.23, independent tile processes load the configured libretro DLL directly for every system. ROM selection uses the existing catalogs and settings.
 
 The project is licensed under **GNU GPL v3 (GPL-3.0-only)**. Third-party code, including X1/libretro components, retains its [own licenses](THIRD_PARTY_NOTICES.md).
 
