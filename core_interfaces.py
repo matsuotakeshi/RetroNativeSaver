@@ -256,6 +256,101 @@ def get_variable(self, data):
     return True
 
 
+def _set_rotation(self, data):
+    # Beetle WonderSwan rotates pixels and updates geometry itself
+    # when frontend rotation is unavailable. Do not claim support.
+    if self.system_info is not None and "WonderSwan" in decode_cstr(self.system_info.library_name):
+        return False
+    if (
+        self.system_info is not None
+        and decode_cstr(self.system_info.library_name) == "FinalBurn Neo"
+    ):
+        if not data:
+            return False
+        rotation = ctypes.cast(data, POINTER(ctypes.c_uint))[0]
+        if rotation > 3:
+            return False
+        if rotation != getattr(self, "_software_rotation", 0):
+            print(
+                f"[video-rotation] FBNeo software rotation={rotation * 90} degrees counter-clockwise",
+                flush=True,
+            )
+        self._software_rotation = rotation
+        # FBNeo already reports its intended display aspect ratio.
+        # Only its software pixels/dimensions/pitch need rotation.
+        return True
+    # Dreamcast content used here is horizontal; accept the request.
+    return True
+
+
+def _get_preferred_hw_render(self, data):
+    if self.render_backend == "glcore":
+        ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_OPENGL_CORE
+        print("[hw] preferred libretro HW context=OpenGL Core", flush=True)
+        return True
+    if self.render_backend == "opengl":
+        ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_OPENGL
+        print("[hw] preferred libretro HW context=OpenGL", flush=True)
+        return True
+    ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_NONE
+    return False
+
+
+def _set_pixel_format(self, data):
+    fmt = int(ctypes.cast(data, POINTER(c_uint))[0])
+    if fmt in (
+        RETRO_PIXEL_FORMAT_0RGB1555,
+        RETRO_PIXEL_FORMAT_XRGB8888,
+        RETRO_PIXEL_FORMAT_RGB565,
+    ):
+        self.pixel_format = fmt
+        print(f"[libretro] pixel format={fmt}")
+        return True
+    return False
+
+
+def _set_geometry(self, data):
+    try:
+        geo = ctypes.cast(data, POINTER(RetroGameGeometry))[0]
+        if float(geo.aspect_ratio) > 0:
+            self.display_aspect = float(geo.aspect_ratio)
+    except Exception:
+        pass
+    return True
+
+
+def _set_system_av_info(self, data):
+    try:
+        av = ctypes.cast(data, POINTER(RetroSystemAVInfo))[0]
+        if float(av.geometry.aspect_ratio) > 0:
+            self.display_aspect = float(av.geometry.aspect_ratio)
+    except Exception:
+        pass
+    return True
+
+
+def _handle_core_options(self, cmd, data):
+    if cmd == RETRO_ENVIRONMENT_SET_VARIABLES:
+        return self._set_variables(data)
+    if cmd == RETRO_ENVIRONMENT_GET_VARIABLE:
+        return self._get_variable(data)
+    if cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+        ctypes.cast(data, POINTER(c_bool))[0] = False
+        return True
+    if cmd == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+        ctypes.cast(data, POINTER(c_uint))[0] = 0
+        return True
+    if cmd in (
+        RETRO_ENVIRONMENT_SET_CORE_OPTIONS,
+        RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL,
+    ):
+        return False
+    if cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
+        # UI-only hint. Native Saver has no options UI, so accept as no-op.
+        return True
+    return False
+
+
 def handle_environment(self, cmd, data, env_names):
     if self.env_trace_frames > 0 and 0 < self._run_frame_index <= self.env_trace_frames:
         print(
@@ -278,32 +373,7 @@ def handle_environment(self, cmd, data, env_names):
         return True
 
     if cmd == RETRO_ENVIRONMENT_SET_ROTATION:
-        # Beetle WonderSwan rotates pixels and updates geometry itself
-        # when frontend rotation is unavailable. Do not claim support.
-        if self.system_info is not None and "WonderSwan" in decode_cstr(
-            self.system_info.library_name
-        ):
-            return False
-        if (
-            self.system_info is not None
-            and decode_cstr(self.system_info.library_name) == "FinalBurn Neo"
-        ):
-            if not data:
-                return False
-            rotation = ctypes.cast(data, POINTER(ctypes.c_uint))[0]
-            if rotation > 3:
-                return False
-            if rotation != getattr(self, "_software_rotation", 0):
-                print(
-                    f"[video-rotation] FBNeo software rotation={rotation * 90} degrees counter-clockwise",
-                    flush=True,
-                )
-            self._software_rotation = rotation
-            # FBNeo already reports its intended display aspect ratio.
-            # Only its software pixels/dimensions/pitch need rotation.
-            return True
-        # Dreamcast content used here is horizontal; accept the request.
-        return True
+        return _set_rotation(self, data)
 
     if cmd == RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
         # No gameplay input UI is exposed by the screen saver.
@@ -360,65 +430,28 @@ def handle_environment(self, cmd, data, env_names):
         return True
 
     if cmd == RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
-        if self.render_backend == "glcore":
-            ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_OPENGL_CORE
-            print("[hw] preferred libretro HW context=OpenGL Core", flush=True)
-            return True
-        if self.render_backend == "opengl":
-            ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_OPENGL
-            print("[hw] preferred libretro HW context=OpenGL", flush=True)
-            return True
-        ctypes.cast(data, POINTER(c_uint))[0] = RETRO_HW_CONTEXT_NONE
-        return False
+        return _get_preferred_hw_render(self, data)
 
     if cmd == RETRO_ENVIRONMENT_SET_HW_RENDER:
         return self._register_hw_render(data)
 
     if cmd == RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
-        fmt = int(ctypes.cast(data, POINTER(c_uint))[0])
-        if fmt in (
-            RETRO_PIXEL_FORMAT_0RGB1555,
-            RETRO_PIXEL_FORMAT_XRGB8888,
-            RETRO_PIXEL_FORMAT_RGB565,
-        ):
-            self.pixel_format = fmt
-            print(f"[libretro] pixel format={fmt}")
-            return True
-        return False
-    if cmd == RETRO_ENVIRONMENT_SET_VARIABLES:
-        return self._set_variables(data)
-    if cmd == RETRO_ENVIRONMENT_GET_VARIABLE:
-        return self._get_variable(data)
-    if cmd == RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-        ctypes.cast(data, POINTER(c_bool))[0] = False
-        return True
-    if cmd == RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
-        ctypes.cast(data, POINTER(c_uint))[0] = 0
-        return True
+        return _set_pixel_format(self, data)
+
     if cmd in (
+        RETRO_ENVIRONMENT_SET_VARIABLES,
+        RETRO_ENVIRONMENT_GET_VARIABLE,
+        RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE,
+        RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION,
         RETRO_ENVIRONMENT_SET_CORE_OPTIONS,
         RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL,
+        RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY,
     ):
-        return False
-    if cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
-        # UI-only hint. Native Saver has no options UI, so accept as no-op.
-        return True
+        return _handle_core_options(self, cmd, data)
     if cmd == RETRO_ENVIRONMENT_SET_GEOMETRY:
-        try:
-            geo = ctypes.cast(data, POINTER(RetroGameGeometry))[0]
-            if float(geo.aspect_ratio) > 0:
-                self.display_aspect = float(geo.aspect_ratio)
-        except Exception:
-            pass
-        return True
+        return _set_geometry(self, data)
 
     if cmd == RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
-        try:
-            av = ctypes.cast(data, POINTER(RetroSystemAVInfo))[0]
-            if float(av.geometry.aspect_ratio) > 0:
-                self.display_aspect = float(av.geometry.aspect_ratio)
-        except Exception:
-            pass
-        return True
+        return _set_system_av_info(self, data)
 
     return False
